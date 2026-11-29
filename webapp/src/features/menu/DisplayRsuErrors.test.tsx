@@ -188,7 +188,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
       </ThemeProvider>
     )
 
-  it('renders Healthy in SCMS status accordion when health === true', () => {
+  it('renders Healthy in the device health summary when health === true', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: true, expiration: VALID_EXPIRATION_ISO } },
     } as any)
@@ -198,7 +198,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0)
   })
 
-  it('renders Unhealthy in SCMS status accordion when health === false', () => {
+  it('renders Unhealthy in the device health summary when health === false', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: false, expiration: '2025-01-01T00:00:00Z' } },
     } as any)
@@ -416,4 +416,37 @@ describe('DisplayRsuErrors health-state regressions', () => {
     expect(errorReport.queryByText(TEST_IP)).not.toBeInTheDocument()
   })
 
+})
+
+describe('DisplayRsuErrors list navigation', () => {
+  it('restores the fleet table sort, page, filters, and focus after viewing details', () => {
+    mockRsuOnline()
+    mockUseGetScmsStatusQuery.mockReturnValue({ currentData: {} } as any)
+    const fleet = Array.from({ length: 6 }, (_, index) => ({
+      ...testRsu,
+      id: index + 1,
+      properties: { ...testRsu.properties, ipv4_address: `10.0.0.${index + 1}`, milepost: index + 1 },
+    }))
+    renderComponent({
+      ...rsuPreloadedState,
+      rsu: { value: { ...rsuPreloadedState.rsu.value, rsuData: fleet } },
+    })
+    const search = screen.getByRole('textbox', { name: 'Search RSUs' })
+    fireEvent.change(search, { target: { value: '10.0.0.' } })
+    const sort = screen.getByText('Location', { selector: '[aria-sort]' })
+    fireEvent.click(sort)
+    fireEvent.click(sort)
+    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+    const details = screen.getByRole('button', { name: 'View details for 10.0.0.1' })
+    fireEvent.click(details)
+    expect(screen.getByRole('button', { name: 'Send Error Summary Email' })).toBeVisible()
+    const back = screen.getByRole('button', { name: 'Back to RSU list' })
+    expect(back).toHaveFocus()
+    fireEvent.click(back)
+    expect(search).toHaveValue('10.0.0.')
+    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    expect(details).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'View details for 10.0.0.6' })).not.toBeInTheDocument()
+  })
 })

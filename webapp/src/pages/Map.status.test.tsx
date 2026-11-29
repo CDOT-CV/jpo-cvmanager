@@ -15,10 +15,22 @@ import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
+const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions) => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
+const jumpTo = vi.fn()
+
 vi.mock('react-map-gl', async () => {
-  const { forwardRef } = await import('react')
+  const { forwardRef, useImperativeHandle } = await import('react')
   return {
-    default: forwardRef(({ children }: any, ref) => <div data-map-ref={Boolean(ref)}>{children}</div>),
+    default: forwardRef(({ children }: any, ref) => {
+      useImperativeHandle(ref, () => ({
+        getCenter: () => ({ lng: -104.9, lat: 39.7 }),
+        getZoom: () => 10,
+        getContainer: () => document.querySelector('[data-testid=map-canvas]'),
+        cameraForBounds,
+        jumpTo,
+      }))
+      return <div data-testid="map-canvas">{children}</div>
+    }),
     Popup: ({ children }: any) => <div data-testid="rsu-popup">{children}</div>,
     Source: ({ id, data, children }: any) => <div data-testid={id} data-source={JSON.stringify(data)}>{children}</div>,
     Layer: () => null,
@@ -75,6 +87,8 @@ const markerColor = () => JSON.parse(screen.getByTestId('rsu-source').getAttribu
 
 describe('main map device health', () => {
   beforeEach(() => {
+    cameraForBounds.mockClear()
+    jumpTo.mockClear()
     EnvironmentVars.ENABLE_RSU_FEATURES = true
     vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [rsu] })
     vi.spyOn(RsuApi, 'getWzdxData').mockResolvedValue({ features: [] } as any)
@@ -263,6 +277,65 @@ describe('main map device health', () => {
     vi.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [ip, otherIp] } as any)
     fireEvent.click(screen.getByRole('button', { name: 'Configure RSUs' }))
     await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+  })
+
+  it('reveals the RSU layer and fits only the filtered results', async () => {
+    const other: RsuInfo = {
+      ...rsu,
+      id: 2,
+      geometry: { type: 'Point', coordinates: [-104.3, 40.1] },
+      properties: { ...rsu.properties, ipv4_address: '10.0.0.2', milepost: 2 },
+    }
+    vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, other] })
+    await renderMap(true, 2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+    expect(screen.getByRole('checkbox', { name: 'RSU Viewer' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to results' }))
+    expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, other.geometry.coordinates])
+    cameraForBounds.mockClear()
+
+    const search = screen.getByRole('textbox', { name: 'Search RSUs' })
+    fireEvent.change(search, { target: { value: 'no match' } })
+    expect(screen.getByRole('button', { name: 'Fit to results' })).toBeDisabled()
+    fireEvent.change(search, { target: { value: ip } })
+    expect(cameraForBounds).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to results' }))
+    expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, rsu.geometry.coordinates])
+    expect(jumpTo).toHaveBeenLastCalledWith({ center: [-104.9, 39.7], zoom: 15, bearing: 0 })
+
+  })
+
+  it('locates a device clear of the overlays on a compact map', async () => {
+    await renderMap(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+
+    const canvas = screen.getByTestId('map-canvas')
+    const panel = document.getElementById('rsu-status-panel')!
+    const layers = document.querySelector('.menu-container')!
+    const rectangles = [
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 375, 700)),
+      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 420, 325, 364)),
+      vi.spyOn(layers, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 144, 280, 440)),
+    ]
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /I-25 Mile 1/i }))
+      expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
+        padding: { top: 32, left: 321, right: 32, bottom: 396 },
+        maxZoom: 15,
+      })
+      const data = JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
+      expect(data.features[0].properties.located).toBe(true)
+      expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Search RSUs' })).toBeVisible()
+    } finally {
+      rectangles.forEach((rectangle) => rectangle.mockRestore())
+    }
   })
 
   it('preserves polygon-selection and clear actions in the configuration controls', async () => {
