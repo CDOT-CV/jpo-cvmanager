@@ -419,7 +419,7 @@ function MapPage() {
           const rightHeight = Math.max(0, usableBottom - container.top - padding.top)
           const belowHeight = Math.max(0, usableBottom - layers.bottom - 16)
           const fullWidth = Math.max(0, container.width - padding.left - padding.right)
-          if (rightWidth * rightHeight >= belowHeight * fullWidth && rightWidth > 0) {
+          if (rightWidth * rightHeight > 0 && rightWidth * rightHeight >= belowHeight * fullWidth) {
             padding.left = Math.max(padding.left, layers.right - container.left + 16)
           } else if (belowHeight > 0) {
             padding.top = Math.max(padding.top, layers.bottom - container.top + 16)
@@ -435,8 +435,11 @@ function MapPage() {
     }
 
     const camera = map.cameraForBounds(bounds, { padding, maxZoom: 15 })
-      ?? map.cameraForBounds(bounds, { padding: 24, maxZoom: 15 })
-    if (camera) map.jumpTo(camera)
+    if (camera) {
+      map.jumpTo(camera)
+    } else {
+      toast.error('Not enough visible map space. Try closing a map panel or widening the window.')
+    }
 
     dispatch(clearRsuNavigation())
   }, [dispatch, rsuNavigation])

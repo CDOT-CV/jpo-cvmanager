@@ -10,12 +10,14 @@ import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
 import { selectActiveLayers } from './mapSlice'
+import { navigateToRsus } from './mapSlice'
+import { toast } from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
-const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions) => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
+const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions): import('mapbox-gl').CameraOptions | undefined => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
 const jumpTo = vi.fn()
 
 vi.mock('react-map-gl', async () => {
@@ -335,6 +337,23 @@ describe('main map device health', () => {
       expect(screen.getByRole('textbox', { name: 'Search RSUs' })).toBeVisible()
     } finally {
       rectangles.forEach((rectangle) => rectangle.mockRestore())
+    }
+  })
+
+  it('keeps the camera in place when results cannot fit the visible map', async () => {
+    const store = await renderMap()
+    const notify = vi.spyOn(toast, 'error')
+    cameraForBounds.mockReturnValueOnce(undefined)
+    jumpTo.mockClear()
+
+    try {
+      act(() => { store.dispatch(navigateToRsus({ coordinates: [[-104.9, 39.7]] })) })
+      expect(cameraForBounds).toHaveBeenCalledTimes(1)
+      expect(jumpTo).not.toHaveBeenCalled()
+      expect(notify).toHaveBeenCalledWith(expect.stringContaining('Not enough visible map space'))
+      expect(store.getState().map.value.rsuNavigation).toBeNull()
+    } finally {
+      notify.mockRestore()
     }
   })
 
