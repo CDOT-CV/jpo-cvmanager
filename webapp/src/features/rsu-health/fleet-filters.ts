@@ -5,8 +5,16 @@ import { getOnlineStatus, getScmsStatus, type OnlineStatus, type ScmsStatus } fr
 export const attentionGroups = [
   { id: 'offline', label: 'Offline', matches: (online: OnlineStatus) => online === 'offline' },
   { id: 'unstable', label: 'Unstable', matches: (online: OnlineStatus) => online === 'unstable' },
-  { id: 'certificate', label: 'SCMS Unhealthy', matches: (_online: OnlineStatus, scms: ScmsStatus) => scms === 'unhealthy' },
-  { id: 'unknown', label: 'Unknown', matches: (online: OnlineStatus, scms: ScmsStatus) => online === 'unknown' || scms === 'unknown' },
+  {
+    id: 'certificate',
+    label: 'SCMS Unhealthy',
+    matches: (_online: OnlineStatus, scms: ScmsStatus) => scms === 'unhealthy',
+  },
+  {
+    id: 'unknown',
+    label: 'Unknown',
+    matches: (online: OnlineStatus, scms: ScmsStatus) => online === 'unknown' || scms === 'unknown',
+  },
 ] as const
 
 export type FleetFilters = {
@@ -16,6 +24,9 @@ export type FleetFilters = {
 }
 
 export const emptyFleetFilters: FleetFilters = { search: '', vendor: '', attention: '' }
+
+export const hasActiveFleetFilters = ({ search, vendor, attention }: FleetFilters) =>
+  Boolean(search.trim() || vendor || attention)
 
 const noRsus: RsuInfo[] = []
 
@@ -32,6 +43,7 @@ export const useFleetDevices = (
       const ip = rsu.properties.ipv4_address
       return { rsu, online: getOnlineStatus(ip, onlineQuery), scms: getScmsStatus(ip, scmsQuery) }
     })
+
     const terms = normalizeSearch(filters.search).trim().split(/\s+/).filter(Boolean)
     const candidates = devices.filter(({ rsu: { properties } }) => {
       if (filters.vendor && properties.manufacturer_name !== filters.vendor) return false
@@ -41,6 +53,7 @@ export const useFleetDevices = (
       )
       return terms.every((term) => searchable.includes(term))
     })
+
     const matches = (group: typeof attentionGroups[number], device: typeof devices[number]) =>
       group.matches(device.online, device.scms)
     const selected = attentionGroups.find(({ id }) => id === filters.attention)

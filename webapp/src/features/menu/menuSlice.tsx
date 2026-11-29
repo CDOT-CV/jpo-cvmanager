@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { PayloadAction, createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import { RootState } from '../../store'
 import { MessageType } from '../../models/RsuApi'
 import dayjs from 'dayjs'
+import { changeOrganization, changeOrganizationName, logout } from '../../generalSlices/userSlice'
 import { emptyFleetFilters, type FleetFilters } from '../rsu-health/fleet-filters'
 
 const initialState = {
@@ -78,9 +79,13 @@ export const menuSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(toggleMapMenuSelection.fulfilled, (state, action) => {
-      state.value.menuSelection = action.payload
-    })
+    builder
+      .addCase(toggleMapMenuSelection.fulfilled, (state, action) => {
+        state.value.menuSelection = action.payload
+      })
+      .addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
+        state.value.fleetFilters = emptyFleetFilters
+      })
   },
 })
 

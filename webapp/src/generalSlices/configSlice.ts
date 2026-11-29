@@ -383,13 +383,12 @@ export const startFirmwareUpgrade = createAsyncThunk(
 
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
-  async (selection: string | { vendor: string; visibleIps: string[] }, { getState, rejectWithValue }) => {
+  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, rejectWithValue }) => {
     const currentState = getState() as RootState
     const token = selectToken(currentState)
     const organization = selectOrganizationName(currentState)
     const configCoordinates = selectConfigCoordinates(currentState)
 
-    const vendor = typeof selection === 'string' ? selection : selection.vendor
     const response = await RsuApi.postRsuGeo(token, organization, {
       geometry: configCoordinates,
       vendor,
@@ -397,10 +396,10 @@ export const geoRsuQuery = createAsyncThunk(
     if (response?.status !== 200) {
       return rejectWithValue(response?.message || 'Failed to query RSUs by geometry')
     }
-    if (typeof selection === 'string') return response
+    if (!visibleIps) return response
 
-    const visibleIps = new Set(selection.visibleIps)
-    return { ...response, body: (response.body ?? []).filter((ip) => visibleIps.has(ip)) }
+    const visibleIpSet = new Set(visibleIps)
+    return { ...response, body: (response.body ?? []).filter((ip) => visibleIpSet.has(ip)) }
   },
   {
     // Will guard thunk from being executed

@@ -7,7 +7,7 @@ import '../../components/css/SnmpwalkMenu.css'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import MaterialTable from '@material-table/core'
 import { RootState } from '../../store'
-import { emptyFleetFilters, useFleetDevices } from '../rsu-health/fleet-filters'
+import { emptyFleetFilters, hasActiveFleetFilters, useFleetDevices } from '../rsu-health/fleet-filters'
 import { useRsuHealth } from '../rsu-health/useRsuHealth'
 import { RsuHealthSummary } from '../rsu-health/RsuHealthSummary'
 import { selectOrganizationName } from '../../generalSlices/userSlice'
@@ -266,7 +266,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
               <Button
                 size="small"
                 sx={{ textTransform: 'none' }}
-                disabled={!filters.search && !filters.vendor && !filters.attention}
+                disabled={!hasActiveFleetFilters(filters) && !filters.search}
                 onClick={() => dispatch(setFleetFilters(emptyFleetFilters))}
               >
                 Clear filters

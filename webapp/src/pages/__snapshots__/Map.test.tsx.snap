@@ -326,20 +326,32 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
         </div>
       </div>
     </div>
-    <button
-      class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-      tabindex="0"
-      type="button"
+    <div
+      class="MuiBox-root css-vawpfp"
     >
-      Message Counts
-    </button>
-    <button
-      class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-      tabindex="0"
-      type="button"
-    >
-      RSU Status
-    </button>
+      <span
+        aria-label=""
+        class=""
+        data-mui-internal-clone-element="true"
+        style="display: inline-flex;"
+      >
+        <button
+          aria-expanded="false"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+          tabindex="0"
+          type="button"
+        >
+          RSU Status
+        </button>
+      </span>
+      <button
+        class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+        tabindex="0"
+        type="button"
+      >
+        Message Counts
+      </button>
+    </div>
     <div
       class="container-fluid"
       style="width: 100%; height: calc(100vh - 119px); display: flex;"
@@ -759,7 +771,7 @@ exports[`snapshot bsmData clicked 1`] = `
                   <input
                     checked=""
                     class="PrivateSwitchBase-input css-mocked-MuiSwitchBase-root"
-                    name="mui-10"
+                    name="mui-11"
                     type="radio"
                     value="online"
                   />
@@ -804,7 +816,7 @@ exports[`snapshot bsmData clicked 1`] = `
                 >
                   <input
                     class="PrivateSwitchBase-input css-mocked-MuiSwitchBase-root"
-                    name="mui-10"
+                    name="mui-11"
                     type="radio"
                     value="scms"
                   />
@@ -846,20 +858,33 @@ exports[`snapshot bsmData clicked 1`] = `
         </div>
       </section>
     </div>
-    <button
-      class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-      tabindex="0"
-      type="button"
+    <div
+      class="MuiBox-root css-vawpfp"
     >
-      Message Counts
-    </button>
-    <button
-      class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-      tabindex="0"
-      type="button"
-    >
-      RSU Status
-    </button>
+      <span
+        aria-label="Close bulk configuration to open RSU Status"
+        class=""
+        data-mui-internal-clone-element="true"
+        style="display: inline-flex;"
+      >
+        <button
+          aria-expanded="false"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary Mui-disabled MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+          disabled=""
+          tabindex="-1"
+          type="button"
+        >
+          RSU Status
+        </button>
+      </span>
+      <button
+        class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+        tabindex="0"
+        type="button"
+      >
+        Message Counts
+      </button>
+    </div>
     <div
       class="container-fluid"
       style="width: 100%; height: calc(100vh - 119px); display: flex;"
