@@ -417,3 +417,35 @@ describe('DisplayRsuErrors health-state regressions', () => {
   })
 
 })
+
+describe('DisplayRsuErrors list navigation', () => {
+  it('restores the fleet table sort, page, filters, and focus after viewing details', () => {
+    mockRsuOnline()
+    mockUseGetScmsStatusQuery.mockReturnValue({ currentData: {} } as any)
+    const fleet = Array.from({ length: 6 }, (_, index) => ({
+      ...testRsu,
+      id: index + 1,
+      properties: { ...testRsu.properties, ipv4_address: `10.0.0.${index + 1}`, milepost: index + 1 },
+    }))
+    renderComponent({
+      ...rsuPreloadedState,
+      rsu: { value: { ...rsuPreloadedState.rsu.value, rsuData: fleet } },
+    })
+    const search = screen.getByRole('textbox', { name: 'Search RSUs' })
+    fireEvent.change(search, { target: { value: '10.0.0.' } })
+    const sort = screen.getByText('Location', { selector: '[aria-sort]' })
+    fireEvent.click(sort)
+    fireEvent.click(sort)
+    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+    const location = screen.getByRole('button', { name: /I-25 Mile 1/i })
+    fireEvent.click(location)
+    const back = screen.getByRole('button', { name: 'Back to RSU list' })
+    expect(document.activeElement).toContainElement(back)
+    fireEvent.click(back)
+    expect(search).toHaveValue('10.0.0.')
+    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    expect(location).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /I-25 Mile 6/i })).not.toBeInTheDocument()
+  })
+})

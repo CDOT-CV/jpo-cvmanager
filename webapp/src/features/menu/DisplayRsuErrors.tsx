@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 
 import { selectRsuData } from '../../generalSlices/rsuSlice'
@@ -43,6 +43,23 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   const rsuData = useSelector(selectRsuData)
   const organization = useSelector(selectOrganizationName)
   const [selectedRSU, setSelectedRSU] = useState<RsuInfo | undefined>(initialSelectedRsu)
+  const locationTrigger = useRef<HTMLButtonElement | null>(null)
+  const statusHeading = useRef<HTMLDivElement | null>(null)
+  const searchInput = useRef<HTMLInputElement | null>(null)
+
+  useLayoutEffect(() => {
+    const trigger = locationTrigger.current
+    if (!trigger) return
+
+    if (selectedRSU) {
+      statusHeading.current?.focus()
+    } else {
+      const target = trigger.isConnected ? trigger : searchInput.current
+      target?.focus()
+      locationTrigger.current = null
+    }
+  }, [selectedRSU])
+
   const selectedRsuIp = selectedRSU?.properties.ipv4_address ?? ''
   const health = useRsuHealth(organization, selectedRsuIp)
   const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
@@ -126,6 +143,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   const statusHeader = (
     <SideBarHeader
       mapHeading
+      closeButtonLabel={selectedRSU ? 'Back to RSU list' : 'Close RSU Status'}
       onClick={() => {
         if (selectedRSU) setSelectedRSU(undefined)
         else dispatch(toggleMapMenuSelection('Display RSU Status'))
@@ -150,10 +168,12 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   return (
     <div style={containerStyle}>
-      {selectedRSU !== undefined ? (
+      <Stack ref={statusHeading} tabIndex={-1} spacing={1} sx={{ px: 1, pb: 1 }}>
+        {statusHeader}
+        {healthErrors}
+      </Stack>
+      {selectedRSU && (
         <Stack direction="column" spacing={1} sx={{ pl: 1, pr: 1, width: '100%' }}>
-          {statusHeader}
-          {healthErrors}
           <div className="accordion">
             <Accordion elevation={0}>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -212,155 +232,154 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             </Button>
           </div>
         </Stack>
-      ) : (
-        <Stack direction="column" spacing={1} sx={{ px: 1 }}>
-          {statusHeader}
-          {healthErrors}
-          <Stack direction="row" spacing={1} justifyContent="flex-end" role="group" aria-label="Fleet reports" sx={{ px: 1 }}>
-            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
-              Print Full Report
-            </Button>
-            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
-              Print Error Report
-            </Button>
-          </Stack>
-          <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
-            <Stack direction="row" gap={0.5} flexWrap="wrap" aria-label="Filter by health" role="group">
-              {counts.map(({ id, label, count }) => (
-                <Button
-                  key={id}
-                  size="small"
-                  variant={filters.attention === id ? 'contained' : 'outlined'}
-                  aria-pressed={filters.attention === id}
-                  sx={{ textTransform: 'none' }}
-                  onClick={() => dispatch(setFleetFilters({ attention: filters.attention === id ? '' : id }))}
-                >
-                  {label} ({count})
-                </Button>
-              ))}
-            </Stack>
-            <Stack direction="row" spacing={1} sx={{ pt: 1 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Search RSUs"
-                placeholder="Search"
-                value={filters.search}
-                onChange={(event) => dispatch(setFleetFilters({ search: event.target.value }))}
-              />
-              <TextField
-                select
-                size="small"
-                label="Vendor"
-                sx={{ minWidth: 140 }}
-                value={filters.vendor}
-                onChange={(event) => dispatch(setFleetFilters({ vendor: event.target.value }))}
-              >
-                <MenuItem value="">All Vendors</MenuItem>
-                {[...new Set([...vendors, filters.vendor].filter(Boolean))].map((vendor) => (
-                  <MenuItem key={vendor} value={vendor}>{vendor}</MenuItem>
-                ))}
-              </TextField>
-            </Stack>
-            <Stack direction="row" justifyContent="flex-end">
+      )}
+      <Stack direction="column" spacing={1} sx={{ px: 1, display: selectedRSU ? 'none' : 'flex' }}>
+        <Stack direction="row" spacing={1} justifyContent="flex-end" role="group" aria-label="Fleet reports" sx={{ px: 1 }}>
+          <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
+            Print Full Report
+          </Button>
+          <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
+            Print Error Report
+          </Button>
+        </Stack>
+        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
+          <Stack direction="row" gap={0.5} flexWrap="wrap" aria-label="Filter by health" role="group">
+            {counts.map(({ id, label, count }) => (
               <Button
+                key={id}
                 size="small"
+                variant={filters.attention === id ? 'contained' : 'outlined'}
+                aria-pressed={filters.attention === id}
                 sx={{ textTransform: 'none' }}
-                disabled={!hasActiveFleetFilters(filters) && !filters.search}
-                onClick={() => dispatch(setFleetFilters(emptyFleetFilters))}
+                onClick={() => dispatch(setFleetFilters({ attention: filters.attention === id ? '' : id }))}
               >
-                Clear filters
+                {label} ({count})
               </Button>
-            </Stack>
+            ))}
           </Stack>
-          <AdminTable
-            toolbar={false}
-            search={false}
-            actions={[]}
-            columns={[
-              {
-                title: 'Location',
-                field: 'milepost',
-                width: '30%',
-                render: (rowData) => (
-                  <Button
-                    onClick={() => {
-                      dispatch(setMapViewState({ latitude: rowData.lat, longitude: rowData.lon, zoom: 15 }))
-                      setSelectedRSU(rsuData.find((rsu) => rsu.properties.ipv4_address === rowData.rsu))
-                    }}
-                    variant="text"
-                    endIcon={<GpsFixedSharp />}
-                    color="info"
+          <Stack direction="row" spacing={1} sx={{ pt: 1 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Search RSUs"
+              inputRef={searchInput}
+              placeholder="Search"
+              value={filters.search}
+              onChange={(event) => dispatch(setFleetFilters({ search: event.target.value }))}
+            />
+            <TextField
+              select
+              size="small"
+              label="Vendor"
+              sx={{ minWidth: 140 }}
+              value={filters.vendor}
+              onChange={(event) => dispatch(setFleetFilters({ vendor: event.target.value }))}
+            >
+              <MenuItem value="">All Vendors</MenuItem>
+              {[...new Set([...vendors, filters.vendor].filter(Boolean))].map((vendor) => (
+                <MenuItem key={vendor} value={vendor}>{vendor}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+          <Stack direction="row" justifyContent="flex-end">
+            <Button
+              size="small"
+              sx={{ textTransform: 'none' }}
+              disabled={!hasActiveFleetFilters(filters) && !filters.search}
+              onClick={() => dispatch(setFleetFilters(emptyFleetFilters))}
+            >
+              Clear filters
+            </Button>
+          </Stack>
+        </Stack>
+        <AdminTable
+          toolbar={false}
+          search={false}
+          actions={[]}
+          columns={[
+            {
+              title: 'Location',
+              field: 'milepost',
+              width: '30%',
+              render: (rowData) => (
+                <Button
+                  onClick={(event) => {
+                    locationTrigger.current = event.currentTarget
+                    dispatch(setMapViewState({ latitude: rowData.lat, longitude: rowData.lon, zoom: 15 }))
+                    setSelectedRSU(rsuData.find((rsu) => rsu.properties.ipv4_address === rowData.rsu))
+                  }}
+                  variant="text"
+                  endIcon={<GpsFixedSharp />}
+                  color="info"
+                  sx={{
+                    '&:hover': {
+                      backgroundColor: 'transparent',
+                    },
+                  }}
+                >
+                  <Typography
+                    fontSize="small"
                     sx={{
                       '&:hover': {
-                        backgroundColor: 'transparent',
+                        textDecoration: 'underline',
                       },
                     }}
                   >
-                    <Typography
-                      fontSize="small"
-                      sx={{
-                        '&:hover': {
-                          textDecoration: 'underline',
-                        },
-                      }}
-                    >
-                      {rowData.primary_route} Mile {rowData.milepost}
-                    </Typography>
-                  </Button>
-                ),
-              },
-              {
-                title: 'Online Status',
-                field: 'online_status',
-                render: (rowData) => (
-                  <Box
-                    style={{
-                      color: theme.palette.getContrastText(getStatusColor(rowData.online_status, theme)),
-                      backgroundColor: getStatusColor(rowData.online_status, theme),
-                      minWidth: '4rem',
-                      padding: '0 8px',
-                      height: '1.5rem',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      borderRadius: '1rem',
+                    {rowData.primary_route} Mile {rowData.milepost}
+                  </Typography>
+                </Button>
+              ),
+            },
+            {
+              title: 'Online Status',
+              field: 'online_status',
+              render: (rowData) => (
+                <Box
+                  style={{
+                    color: theme.palette.getContrastText(getStatusColor(rowData.online_status, theme)),
+                    backgroundColor: getStatusColor(rowData.online_status, theme),
+                    minWidth: '4rem',
+                    padding: '0 8px',
+                    height: '1.5rem',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderRadius: '1rem',
+                  }}
+                >
+                  <Typography fontSize="medium">{getStatusLabel(rowData.online_status)}</Typography>
+                </Box>
+              ),
+            },
+            {
+              title: 'SCMS Status',
+              field: 'scms_status',
+              render: (rowData) => (
+                <>
+                  <Typography
+                    fontSize="medium"
+                    sx={{
+                      color: getStatusTextColor(rowData.scms_status, theme),
                     }}
                   >
-                    <Typography fontSize="medium">{getStatusLabel(rowData.online_status)}</Typography>
-                  </Box>
-                ),
-              },
-              {
-                title: 'SCMS Status',
-                field: 'scms_status',
-                render: (rowData) => (
-                  <>
-                    <Typography
-                      fontSize="medium"
-                      sx={{
-                        color: getStatusTextColor(rowData.scms_status, theme),
-                      }}
-                    >
-                      {getStatusLabel(rowData.scms_status)}
-                    </Typography>
-                    <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
-                      {rowData.cert_expiration}
-                    </Typography>
-                  </>
-                ),
-              },
-              { title: 'RSU IP', field: 'rsu' },
-            ]}
-            data={rsuTableData.filter(({ rsu }) => visibleIps.has(rsu))}
-            title=""
-            selection={false}
-            defaultPageSize={5}
-            tableLayout="auto"
-            pageSizeOptions={[]}
-          />
-        </Stack>
-      )}
+                    {getStatusLabel(rowData.scms_status)}
+                  </Typography>
+                  <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
+                    {rowData.cert_expiration}
+                  </Typography>
+                </>
+              ),
+            },
+            { title: 'RSU IP', field: 'rsu' },
+          ]}
+          data={rsuTableData.filter(({ rsu }) => visibleIps.has(rsu))}
+          title=""
+          selection={false}
+          defaultPageSize={5}
+          tableLayout="auto"
+          pageSizeOptions={[]}
+        />
+      </Stack>
       <div style={{ display: 'none' }}>
         <div
           ref={contentRef}

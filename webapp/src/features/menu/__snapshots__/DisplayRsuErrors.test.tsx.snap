@@ -7,6 +7,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
   >
     <div
       class="MuiStack-root css-mocked-MuiStack-root"
+      tabindex="-1"
     >
       <div
         class="MuiStack-root css-mocked-MuiStack-root"
@@ -31,6 +32,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             </span>
           </div>
           <button
+            aria-label="Close RSU Status"
             class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-mocked-MuiButtonBase-root-MuiIconButton-root"
             tabindex="0"
             type="button"
@@ -49,6 +51,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
           </button>
         </div>
       </div>
+    </div>
+    <div
+      class="MuiStack-root css-mocked-MuiStack-root"
+    >
       <div
         aria-label="Fleet reports"
         class="MuiStack-root css-mocked-MuiStack-root"
@@ -132,8 +138,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-107"
-              id="mui-107-label"
+              for="mui-155"
+              id="mui-155-label"
             >
               Search RSUs
             </label>
@@ -142,7 +148,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             >
               <input
                 class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-107"
+                id="mui-155"
                 placeholder="Search"
                 type="text"
                 value=""
@@ -167,8 +173,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-109"
-              id="mui-109-label"
+              for="mui-157"
+              id="mui-157-label"
             >
               Vendor
             </label>
@@ -178,9 +184,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
               <div
                 aria-expanded="false"
                 aria-haspopup="listbox"
-                aria-labelledby="mui-109-label mui-109"
+                aria-labelledby="mui-157-label mui-157"
                 class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiNativeSelect-root-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-109"
+                id="mui-157"
                 role="combobox"
                 tabindex="0"
               >
@@ -267,10 +273,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: 30%;"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="0"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="0"
                             draggable="false"
                             role="button"
@@ -309,10 +315,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="1"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="1"
                             draggable="false"
                             role="button"
@@ -351,10 +357,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="2"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="2"
                             draggable="false"
                             role="button"
@@ -393,10 +399,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="3"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="3"
                             draggable="false"
                             role="button"
@@ -752,10 +758,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="0"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="0"
                               draggable="false"
                               role="button"
@@ -794,10 +800,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="1"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="1"
                               draggable="false"
                               role="button"
@@ -836,10 +842,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="2"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="2"
                               draggable="false"
                               role="button"
@@ -878,10 +884,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="3"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="3"
                               draggable="false"
                               role="button"
@@ -1039,10 +1045,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="0"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="0"
                               draggable="false"
                               role="button"
@@ -1081,10 +1087,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="1"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="1"
                               draggable="false"
                               role="button"
@@ -1123,10 +1129,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="2"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="2"
                               draggable="false"
                               role="button"
@@ -1165,10 +1171,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="3"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="3"
                               draggable="false"
                               role="button"
