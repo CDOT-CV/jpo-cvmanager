@@ -4,11 +4,12 @@ import { useSelector } from 'react-redux'
 import { selectSelectedRsu } from '../../generalSlices/rsuSlice'
 import { selectConfigList } from '../../generalSlices/configSlice'
 import { selectDisplayCounts, selectDisplayRsuErrors } from './menuSlice'
+import { RSU_STATUS_COMPACT_WIDTH, RSU_STATUS_PANEL_ID } from '../../pages/mapSlice'
 import DisplayCounts from './DisplayCounts'
 import DisplayRsuErrors from './DisplayRsuErrors'
 import ConfigureRSU from './ConfigureRSU'
 import { headerTabHeight } from '../../styles/index'
-import { useTheme } from '@mui/material'
+import { Box, useTheme } from '@mui/material'
 import { selectIsOperatorOrAbove } from '../../generalSlices/userSlice'
 
 const menuTopOffset = headerTabHeight + 91
@@ -50,9 +51,22 @@ const Menu = () => {
         </div>
       )}
       {displayRsuErrors === true && !selectedRsu && selectedRsuList?.length === 0 && (
-        <div style={{ ...menuStyle, width: '570px' }} className="visibleProp map-control-container">
+        <Box
+          id={RSU_STATUS_PANEL_ID}
+          className="visibleProp map-control-container"
+          sx={{
+            ...menuStyle,
+            width: 570,
+            maxWidth: 'calc(100% - 50px)',
+            [`@media (max-width: ${RSU_STATUS_COMPACT_WIDTH}px)`]: {
+              top: 'auto',
+              bottom: 16,
+              maxHeight: '45dvh',
+            },
+          }}
+        >
           <DisplayRsuErrors />
-        </div>
+        </Box>
       )}
       {isOperatorOrAbove && (selectedRsu || selectedRsuList?.length > 0) && (
         <div
