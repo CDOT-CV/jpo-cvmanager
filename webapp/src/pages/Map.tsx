@@ -409,6 +409,7 @@ function MapPage() {
     const panel = document.getElementById(RSU_STATUS_PANEL_ID)?.getBoundingClientRect()
     const padding = { top: 32, left: 32, right: 32, bottom: 32 }
 
+    let hasVisibleSpace = true
     if (panel && panel.width && panel.height) {
       const layers = document.querySelector('.menu-container.map-control-container')?.getBoundingClientRect()
       if (window.innerWidth <= RSU_STATUS_COMPACT_WIDTH) {
@@ -426,6 +427,8 @@ function MapPage() {
           } else if (layers.top - container.top > 24) {
             padding.top = 12
             padding.bottom = Math.max(padding.bottom, container.bottom - layers.top + 12)
+          } else {
+            hasVisibleSpace = false
           }
         }
       } else {
@@ -434,7 +437,7 @@ function MapPage() {
       }
     }
 
-    const camera = map.cameraForBounds(bounds, { padding, maxZoom: 15 })
+    const camera = hasVisibleSpace ? map.cameraForBounds(bounds, { padding, maxZoom: 15 }) : undefined
     if (camera) {
       map.jumpTo(camera)
     } else {

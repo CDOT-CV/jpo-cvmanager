@@ -312,7 +312,10 @@ describe('main map device health', () => {
 
   })
 
-  it('locates a device clear of the overlays on a compact map', async () => {
+  it.each([
+    { width: 375, top: 100, fits: true },
+    { width: 320, top: 125, fits: false },
+  ])('respects the overlay space on a compact map ($width px wide)', async ({ width, top, fits }) => {
     await renderMap(true)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
 
@@ -320,17 +323,21 @@ describe('main map device health', () => {
     const panel = document.getElementById('rsu-status-panel')!
     const layers = document.querySelector('.menu-container')!
     const rectangles = [
-      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 375, 700)),
-      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 420, 325, 364)),
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, width, 800 - top)),
+      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 420, width - 50, 364)),
       vi.spyOn(layers, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 144, 280, 440)),
     ]
 
     try {
       fireEvent.click(screen.getByRole('button', { name: /I-25 Mile 1/i }))
-      expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
-        padding: { top: 32, left: 321, right: 32, bottom: 396 },
-        maxZoom: 15,
-      })
+      if (fits) {
+        expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
+          padding: { top: 32, left: 321, right: 32, bottom: 396 },
+          maxZoom: 15,
+        })
+      } else {
+        expect(cameraForBounds).not.toHaveBeenCalled()
+      }
       const data = JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
       expect(data.features[0].properties.located).toBe(true)
       expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
