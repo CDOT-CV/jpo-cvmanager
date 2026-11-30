@@ -3,6 +3,7 @@ package us.dot.its.jpo.ode.api.controllers.admin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -154,6 +155,13 @@ class AdminObuFirmwareControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
                 .param("file_name", "x".repeat(129))).andExpect(status().isBadRequest());
+        // Names the upload request would reject are rejected here too, before the service
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", " " + FILE_NAME + " ")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "ota/Commsignia")
+                .param("file_name", FILE_NAME)).andExpect(status().isBadRequest());
+        verify(uploadService, never()).checkFileName("Commsignia", " " + FILE_NAME + " ");
+        verify(uploadService, never()).checkFileName("ota/Commsignia", FILE_NAME);
     }
 
     @Test

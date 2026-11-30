@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -76,8 +77,14 @@ public class AdminObuFirmwareController {
     @GetMapping(value = "/file-name-check", produces = "application/json")
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     public FileNameCheck checkFileName(
-            @RequestParam(name = "manufacturer_name") @NotBlank @Size(max = 128) String manufacturerName,
-            @RequestParam(name = "file_name") @NotBlank @Size(max = 128) String fileName) {
+            // The same parameter rules as the signed-upload-url request body
+            @RequestParam(name = "manufacturer_name") @NotBlank @Size(max = 128)
+            @Pattern(regexp = "^[^/\\\\\\p{Cntrl}]+$",
+                    message = "must not contain path separators or control characters") String manufacturerName,
+            @RequestParam(name = "file_name") @NotBlank @Size(max = 128)
+            @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                    message = "must start with an alphanumeric character and contain only letters, numbers, dots, underscores, or hyphens")
+            String fileName) {
         return uploadService.checkFileName(manufacturerName, fileName);
     }
 
