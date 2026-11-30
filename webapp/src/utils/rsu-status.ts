@@ -38,7 +38,9 @@ export const getScmsStatus = (ip: string, query: StatusQuery<ScmsHealthStatus>):
   const queryStatus = getQueryStatus(query)
   if (queryStatus) return queryStatus
   const health = query.currentData?.[ip]?.health
-  return health === true ? 'healthy' : health === false ? 'unhealthy' : 'unknown'
+  if (health === true) return 'healthy'
+  if (health === false) return 'unhealthy'
+  return 'unknown'
 }
 
 export const getStatusLabel = (status: RsuHealthStatus): string =>
