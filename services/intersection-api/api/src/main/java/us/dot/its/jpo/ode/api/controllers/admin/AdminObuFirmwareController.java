@@ -66,7 +66,8 @@ public class AdminObuFirmwareController {
 
     @Operation(summary = "Check an OBU firmware file name before uploading it",
             description = "Applies the file name checks of signed-upload-url and returns the details read from "
-                    + "the name. Nothing is reserved or written.")
+                    + "the name. Nothing is reserved or written, and storage is not checked, so the upload request "
+                    + "can still return 409 for a file already in storage.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "The name is accepted"),
             @ApiResponse(responseCode = "400", description = "The name is not accepted for upload; detail explains why"),

@@ -405,7 +405,10 @@ firmware folder, and uploads through this API do not reach OBUs.
    checks as the next step and returns what the API reads from the name
    (`device_type`, `variant`, `release_version`, `writable_system_partition`,
    `secure_boot`), or the `400`/`404`/`409` the upload request would return. It
-   reserves and writes nothing.
+   reserves and writes nothing, and it checks the name against the catalog and
+   uploads in progress only, not storage. A passing check does not guarantee the
+   upload: a file already in storage without catalog or upload records still makes
+   the next step return `409`, and another upload can take the name in between.
 3. Request `POST /signed-upload-url` with `manufacturer_name`, `file_name`,
    `content_length`, `checksum_algorithm`, `checksum`, and optionally
    `content_type` (default `application/octet-stream`). Upload the file to the
