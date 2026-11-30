@@ -3,7 +3,7 @@ import './Menu.css'
 import { useSelector } from 'react-redux'
 import { selectSelectedRsu } from '../../generalSlices/rsuSlice'
 import { selectConfigList } from '../../generalSlices/configSlice'
-import { selectFleetPanel } from './menuSlice'
+import { selectVisibleFleetPanel } from './menuSlice'
 import { RSU_STATUS_COMPACT_WIDTH, RSU_STATUS_PANEL_ID } from '../../pages/map-layout'
 import DisplayCounts from './DisplayCounts'
 import DisplayRsuErrors from './DisplayRsuErrors'
@@ -31,13 +31,13 @@ const Menu = () => {
   const theme = useTheme()
   const selectedRsu = useSelector(selectSelectedRsu)
   const selectedRsuList = useSelector(selectConfigList)
-  const fleetPanel = useSelector(selectFleetPanel)
+  const fleetPanel = useSelector(selectVisibleFleetPanel)
   const hasDeviceSelection = Boolean(selectedRsu || selectedRsuList?.length)
   const isOperatorOrAbove = useSelector(selectIsOperatorOrAbove)
 
   return (
     <div>
-      {fleetPanel === 'messageCounts' && !hasDeviceSelection && (
+      {fleetPanel === 'messageCounts' && (
         <div
           style={{
             ...menuStyle,
@@ -50,7 +50,7 @@ const Menu = () => {
           <DisplayCounts />
         </div>
       )}
-      {fleetPanel === 'rsuStatus' && !hasDeviceSelection && (
+      {fleetPanel === 'rsuStatus' && (
         <Box
           id={RSU_STATUS_PANEL_ID}
           className="visibleProp map-control-container"

@@ -379,20 +379,38 @@ describe('main map device health', () => {
     expect(screen.getByLabelText('Search RSUs')).toBeVisible()
   })
 
-  it('closes an active fleet panel when an RSU is selected and does not reopen it on deselection', async () => {
+  it('restores RSU Status after device selection without queuing Message Counts', async () => {
     const store = await renderMap(true)
+    act(() => { store.dispatch(setFleetFilters({ search: ip })) })
     fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
-    expect(screen.getByLabelText('Search RSUs')).toBeVisible()
 
     act(() => { store.dispatch(selectRsu(rsu)) })
+    expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
     act(() => { store.dispatch(selectRsu(null)) })
-    expect(selectFleetPanel(store.getState())).toBeNull()
-    expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
+
+    expect(screen.getByLabelText('Search RSUs')).toHaveValue(ip)
     expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
   })
 
-  it('protects bulk configuration without queuing fleet panels', async () => {
+  it('restores Message Counts after inspecting a device and lets it close while the heatmap stays visible', async () => {
+    vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+    const store = await renderMap(true)
+    const heatmap = screen.getByLabelText('Heatmap', { exact: true })
+    fireEvent.click(heatmap)
+    expect(screen.getByLabelText('Select start date')).toBeVisible()
+
+    act(() => { store.dispatch(selectRsu(rsu)) })
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+    act(() => { store.dispatch(selectRsu(null)) })
+    expect(screen.getByLabelText('Select start date')).toBeVisible()
+
+    fireEvent.click(screen.getByText('Message Counts', { selector: 'button' }))
+    expect(heatmap).toBeChecked()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('restores the fleet panel after bulk configuration without letting the heatmap replace it', async () => {
     const store = await renderMap(true)
     fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
     act(() => {
@@ -404,13 +422,26 @@ describe('main map device health', () => {
     const counts = screen.getByText('Message Counts', { selector: 'button' })
     expect(status).toBeDisabled()
     expect(counts).toBeDisabled()
-    expect(screen.getByLabelText('Clear selected RSUs')).toBeVisible()
+    expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
     fireEvent.click(screen.getByLabelText('Clear selected RSUs'))
 
     expect(status).toBeEnabled()
     expect(counts).toBeEnabled()
+    expect(screen.getByLabelText('Search RSUs')).toBeVisible()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('leaves the fleet panel closed when Heatmap is enabled during bulk configuration started from the map', async () => {
+    const store = await renderMap(true)
+    act(() => {
+      store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
+    })
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    fireEvent.click(screen.getByLabelText('Clear selected RSUs'))
+
     expect(selectFleetPanel(store.getState())).toBeNull()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
   })
 
   it('reveals the hidden RSU layer from the fleet status panel', async () => {
