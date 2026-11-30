@@ -23,6 +23,10 @@ export const MockAdminTable = ({
       queryRef.current = nextQuery
       setQuery(nextQuery)
       const result = await handleQueryChange(nextQuery)
+      // Like Material Table, keep the query passed to the load, with the returned page,
+      // as the table's query once the load settles
+      queryRef.current = { ...nextQuery, page: result.page }
+      setQuery(queryRef.current)
       setRows(result.data)
       setTotalCount(result.totalCount)
     },

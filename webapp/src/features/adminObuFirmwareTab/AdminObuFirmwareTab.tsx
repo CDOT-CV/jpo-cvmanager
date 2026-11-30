@@ -304,11 +304,12 @@ const AdminObuFirmwareTab = () => {
   const handleQueryChange = useCallback(
     async (query: Query<ObuFirmwareObject>) => {
       try {
-        // Only the newest query's rows reach the table, even if an older load finishes last
-        const { query: shown, result } = await loadLatest(query)
+        // Only the newest query's rows, sort, and search reach the table, even if an
+        // older load finishes last
+        const result = await loadLatest(query)
         setStorageAvailable(result.storage_available)
 
-        return { data: result.objects, page: shown.page, totalCount: result.total_elements }
+        return { data: result.objects, page: query.page, totalCount: result.total_elements }
       } catch (error) {
         if (isLatest(query)) {
           console.error('Failed to fetch OBU firmware:', error)

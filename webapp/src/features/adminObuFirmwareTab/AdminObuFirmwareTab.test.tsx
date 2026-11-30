@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material'
 import toast from 'react-hot-toast'
 import { vi } from 'vitest'
@@ -360,6 +360,26 @@ describe('OBU firmware tab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
+  })
+
+  it('keeps the newest search for the next page when an older search load finishes last', async () => {
+    renderTab()
+    await screen.findByLabelText('verified.tar.sig')
+    let finishOlderLoad: (page: unknown) => void = () => undefined
+    const olderLoad = new Promise((resolve) => {
+      finishOlderLoad = resolve
+    })
+    list.mockImplementationOnce(() => ({ unwrap: () => olderLoad }))
+
+    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'y20.47' } })
+    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'y20.48' } })
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'y20.48' })))
+    await act(async () => {
+      finishOlderLoad({ provider: 'gcp', storage_available: true, objects, total_elements: 26 })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, search: 'y20.48' })))
   })
 
   it('opens the upload form and reloads the list after an upload', async () => {

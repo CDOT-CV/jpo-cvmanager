@@ -31,17 +31,33 @@ describe('useLatestQuery', () => {
     const load = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
     const { result } = renderHook(() => useLatestQuery(load))
 
-    const olderQuery = { page: 0 }
-    const newerQuery = { page: 1 }
+    const olderQuery = { page: 0, search: 'older' }
+    const newerQuery = { page: 1, search: 'newer' }
     const olderLoad = result.current.loadLatest(olderQuery)
     const newerLoad = result.current.loadLatest(newerQuery)
     newer.resolve('newer rows')
     older.resolve('older rows')
 
-    await expect(olderLoad).resolves.toEqual({ query: newerQuery, result: 'newer rows' })
-    await expect(newerLoad).resolves.toEqual({ query: newerQuery, result: 'newer rows' })
+    await expect(olderLoad).resolves.toBe('newer rows')
+    await expect(newerLoad).resolves.toBe('newer rows')
     expect(result.current.isLatest(newerQuery)).toBe(true)
     expect(result.current.isLatest(olderQuery)).toBe(false)
+  })
+
+  it('copies the newest query onto the query of a load it replaced, which the table keeps', async () => {
+    const older = deferred<string>()
+    const load = vi.fn().mockReturnValueOnce(older.promise).mockResolvedValueOnce('newer rows')
+    const { result } = renderHook(() => useLatestQuery(load))
+
+    const olderQuery = { page: 0, search: 'older', orderBy: 'obu_sn' }
+    const newerQuery = { page: 0, search: 'newer', orderBy: 'request_datetime' }
+    const olderLoad = result.current.loadLatest(olderQuery)
+    await expect(result.current.loadLatest(newerQuery)).resolves.toBe('newer rows')
+    older.resolve('older rows')
+
+    await expect(olderLoad).resolves.toBe('newer rows')
+    expect(olderQuery).toEqual({ page: 0, search: 'newer', orderBy: 'request_datetime' })
+    expect(newerQuery).toEqual({ page: 0, search: 'newer', orderBy: 'request_datetime' })
   })
 
   it('ignores a failed older load and reports a failed newest load to every caller', async () => {
@@ -50,8 +66,8 @@ describe('useLatestQuery', () => {
     const load = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
     const { result } = renderHook(() => useLatestQuery(load))
 
-    const olderLoad = result.current.loadLatest('older')
-    const newerLoad = result.current.loadLatest('newer')
+    const olderLoad = result.current.loadLatest({ search: 'older' })
+    const newerLoad = result.current.loadLatest({ search: 'newer' })
     older.reject(new Error('older failed'))
     newer.reject(new Error('newer failed'))
 
@@ -63,6 +79,8 @@ describe('useLatestQuery', () => {
     const load = vi.fn().mockResolvedValue('rows')
     const { result } = renderHook(() => useLatestQuery(load))
 
-    await expect(result.current.loadLatest('only')).resolves.toEqual({ query: 'only', result: 'rows' })
+    const query = { search: 'only' }
+    await expect(result.current.loadLatest(query)).resolves.toBe('rows')
+    expect(query).toEqual({ search: 'only' })
   })
 })
