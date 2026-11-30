@@ -7,20 +7,29 @@ type Load<Query, Result> = { query: Query; request: Promise<Result> }
  * for an earlier query can replace the rows of a newer one, such as after a filter
  * changes. The returned function starts a load and settles with the result of the
  * newest load started by then, waiting for newer loads that start meanwhile, so
- * every load shows the latest query's rows. `isLatest` tells whether a query is
- * still the newest, so only its handler reports a failure.
+ * every load shows the latest query's rows.
+ *
+ * Material Table also keeps the query object it passed to a load as its state once
+ * the load settles, and reuses it for the next page, refresh, or filter. When a
+ * newer load replaced this one, that load's query fields (sort, search, page size,
+ * and page) are copied onto the given query, so the newest sort and search stay in
+ * effect. `isLatest` tells whether a query is still the newest, so only its handler
+ * reports a failure.
  */
-export const useLatestQuery = <Query, Result>(load: (query: Query) => Promise<Result>) => {
+export const useLatestQuery = <Query extends object, Result>(load: (query: Query) => Promise<Result>) => {
   const latest = useRef<Load<Query, Result> | null>(null)
 
   const loadLatest = useCallback(
-    async (query: Query): Promise<{ query: Query; result: Result }> => {
+    async (query: Query): Promise<Result> => {
       let current: Load<Query, Result> = { query, request: load(query) }
       latest.current = current
       for (;;) {
         try {
           const result = await current.request
-          if (latest.current === current) return { query: current.query, result }
+          if (latest.current === current) {
+            if (current.query !== query) Object.assign(query, current.query)
+            return result
+          }
         } catch (error) {
           if (latest.current === current) throw error
         }

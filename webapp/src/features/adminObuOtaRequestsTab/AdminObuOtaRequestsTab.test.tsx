@@ -135,6 +135,32 @@ describe('AdminObuOtaRequestsTab', () => {
     expect(screen.getByText('OBU-NEWER')).toBeInTheDocument()
   })
 
+  it('keeps the newest sort for the next page when an older sort load finishes last', async () => {
+    renderTab()
+    await screen.findByText('OBU-0001')
+    let finishOlderLoad: (page: unknown) => void = () => undefined
+    const olderLoad = new Promise((resolve) => {
+      finishOlderLoad = resolve
+    })
+    list.mockImplementationOnce(() => ({ unwrap: () => olderLoad }))
+
+    fireEvent.click(screen.getByText('Serial Number'))
+    fireEvent.click(screen.getByText('Requested Firmware'))
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'requested_firmware_version,asc' }))
+    )
+    await act(async () => {
+      finishOlderLoad({ items: requests, total_elements: 30 })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, sort: 'requested_firmware_version,asc' })
+      )
+    )
+  })
+
   it('sorts by the API fields and pages through results', async () => {
     renderTab()
     await screen.findByText('OBU-0001')

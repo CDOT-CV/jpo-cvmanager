@@ -95,9 +95,10 @@ const AdminObuOtaRequestsTab = () => {
   const handleQueryChange = useCallback(
     async (query: Query<ObuOtaRequest>) => {
       try {
-        // Only the newest query's rows reach the table, even if an older load finishes last
-        const { query: shown, result } = await loadLatest(query)
-        return { data: result.items, page: shown.page, totalCount: result.total_elements }
+        // Only the newest query's rows, sort, and search reach the table, even if an
+        // older load finishes last
+        const result = await loadLatest(query)
+        return { data: result.items, page: query.page, totalCount: result.total_elements }
       } catch (error) {
         if (isLatest(query)) {
           console.error('Failed to fetch OBU update requests:', error)
