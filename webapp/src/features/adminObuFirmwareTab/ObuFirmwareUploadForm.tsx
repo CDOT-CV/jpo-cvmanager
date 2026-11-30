@@ -128,6 +128,8 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
 
   const selectFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0] ?? null
+    // Clear the input so choosing the same file again checks its name again
+    event.target.value = ''
     resetFile()
     if (!selectedFile || !manufacturer) return
     setFile(selectedFile)
