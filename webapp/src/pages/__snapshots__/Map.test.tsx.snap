@@ -343,6 +343,21 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
           type="button"
         >
           RSU Status
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
       <span
@@ -358,6 +373,21 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
           type="button"
         >
           Message Counts
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
     </div>
@@ -885,6 +915,21 @@ exports[`snapshot bsmData clicked 1`] = `
           type="button"
         >
           RSU Status
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
       <span
@@ -901,6 +946,21 @@ exports[`snapshot bsmData clicked 1`] = `
           type="button"
         >
           Message Counts
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
     </div>
