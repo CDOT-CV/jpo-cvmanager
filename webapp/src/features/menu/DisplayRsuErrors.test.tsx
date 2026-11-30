@@ -188,7 +188,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
       </ThemeProvider>
     )
 
-  it('renders Healthy in SCMS status accordion when health === true', () => {
+  it('renders Healthy in the device health summary when health === true', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: true, expiration: VALID_EXPIRATION_ISO } },
     } as any)
@@ -198,7 +198,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0)
   })
 
-  it('renders Unhealthy in SCMS status accordion when health === false', () => {
+  it('renders Unhealthy in the device health summary when health === false', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: false, expiration: '2025-01-01T00:00:00Z' } },
     } as any)
@@ -431,21 +431,22 @@ describe('DisplayRsuErrors list navigation', () => {
       ...rsuPreloadedState,
       rsu: { value: { ...rsuPreloadedState.rsu.value, rsuData: fleet } },
     })
-    const search = screen.getByRole('textbox', { name: 'Search RSUs' })
+    const search = screen.getByLabelText('Search RSUs')
     fireEvent.change(search, { target: { value: '10.0.0.' } })
     const sort = screen.getByText('Location', { selector: '[aria-sort]' })
     fireEvent.click(sort)
     fireEvent.click(sort)
     expect(sort).toHaveAttribute('aria-sort', 'descending')
-    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
-    const location = screen.getByRole('button', { name: /I-25 Mile 1/i })
-    fireEvent.click(location)
-    const back = screen.getByRole('button', { name: 'Back to RSU list' })
-    expect(document.activeElement).toContainElement(back)
+    fireEvent.click(screen.getByLabelText('Next Page', { selector: 'button' }))
+    const details = screen.getByLabelText('View details for 10.0.0.1')
+    fireEvent.click(details)
+    expect(screen.getByText('Send Error Summary Email', { selector: 'button' })).toBeVisible()
+    const back = screen.getByText('Back to RSU list', { selector: 'button' })
+    expect(back).toHaveFocus()
     fireEvent.click(back)
     expect(search).toHaveValue('10.0.0.')
     expect(sort).toHaveAttribute('aria-sort', 'descending')
-    expect(location).toHaveFocus()
-    expect(screen.queryByRole('button', { name: /I-25 Mile 6/i })).not.toBeInTheDocument()
+    expect(details).toHaveFocus()
+    expect(screen.queryByLabelText('View details for 10.0.0.6')).not.toBeInTheDocument()
   })
 })

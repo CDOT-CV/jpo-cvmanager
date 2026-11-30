@@ -24,6 +24,8 @@ const initialState: RootState['map'] = {
       zoom: 0,
     },
     activeLayers: [],
+    rsuNavigation: null,
+    locatedRsuId: undefined,
   },
 }
 
@@ -43,6 +45,8 @@ describe('setMapViewState', () => {
           zoom: 0,
         },
         activeLayers: [],
+        rsuNavigation: null,
+        locatedRsuId: undefined,
       },
     }
     const action = {
@@ -62,6 +66,8 @@ describe('setMapViewState', () => {
           zoom: 1,
         },
         activeLayers: [],
+        rsuNavigation: null,
+        locatedRsuId: undefined,
       },
     })
   })

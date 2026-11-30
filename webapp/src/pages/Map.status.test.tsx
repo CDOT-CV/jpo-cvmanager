@@ -1,4 +1,3 @@
-import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { setFleetFilters } from '../features/menu/menuSlice'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
@@ -12,15 +11,30 @@ import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
 import { selectActiveLayers } from './mapSlice'
+import { navigateToRsus } from './mapSlice'
+import { toast } from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
+import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
+const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions): import('mapbox-gl').CameraOptions | undefined => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
+const jumpTo = vi.fn()
+
 vi.mock('react-map-gl', async () => {
-  const { forwardRef } = await import('react')
+  const { forwardRef, useImperativeHandle } = await import('react')
   return {
-    default: forwardRef(({ children }: any, ref) => <div data-map-ref={Boolean(ref)}>{children}</div>),
+    default: forwardRef(({ children }: any, ref) => {
+      useImperativeHandle(ref, () => ({
+        getCenter: () => ({ lng: -104.9, lat: 39.7 }),
+        getZoom: () => 10,
+        getContainer: () => document.querySelector('[data-testid=map-canvas]'),
+        cameraForBounds,
+        jumpTo,
+      }))
+      return <div data-testid="map-canvas">{children}</div>
+    }),
     Popup: ({ children }: any) => <div data-testid="rsu-popup">{children}</div>,
     Source: ({ id, data, children }: any) => <div data-testid={id} data-source={JSON.stringify(data)}>{children}</div>,
     Layer: () => null,
@@ -77,6 +91,8 @@ const markerColor = () => JSON.parse(screen.getByTestId('rsu-source').getAttribu
 
 describe('main map device health', () => {
   beforeEach(() => {
+    cameraForBounds.mockClear()
+    jumpTo.mockClear()
     EnvironmentVars.ENABLE_RSU_FEATURES = true
     vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [rsu] })
     vi.spyOn(RsuApi, 'getWzdxData').mockResolvedValue({ features: [] } as any)
@@ -186,32 +202,30 @@ describe('main map device health', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('hides map controls and stops placement while preserving configuration and fleet access', async () => {
-    const store = await renderMap(true)
-    fireEvent.click(screen.getByRole('radio', { name: 'SCMS Status' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add Points' }))
+  it('hides map controls and stops placement while preserving configuration', async () => {
+    const store = await renderMap()
+    const viewer = screen.getByLabelText('RSU Viewer')
+    fireEvent.click(screen.getByLabelText('SCMS Status'))
+    fireEvent.click(screen.getByLabelText('Add Points'))
     const coordinates = [[-105, 39], [-104, 39], [-104, 40], [-105, 39]]
     act(() => {
       store.dispatch(updateConfigPoints(coordinates))
       store.dispatch(selectRsu(rsu))
     })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    expect(screen.queryByRole('region', { name: 'RSU Health' })).not.toBeInTheDocument()
+    fireEvent.click(viewer)
+    expect(screen.queryByLabelText('RSU Health')).not.toBeInTheDocument()
     expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
     expect(useGetRsuOnlineStatusesQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: true }))
     expect(useGetScmsStatusQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: true }))
     expect(screen.queryByText('RSU Configuration')).not.toBeInTheDocument()
     expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
     expect(store.getState().config.value.configCoordinates).toEqual(coordinates)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-    expect(screen.getByRole('region', { name: 'Fleet filters' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'RSU Viewer' })).not.toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    expect(screen.getByRole('checkbox', { name: 'Add Points' })).not.toBeChecked()
+    fireEvent.click(viewer)
+    expect(screen.getByLabelText('Add Points')).not.toBeChecked()
     expect(useGetRsuOnlineStatusesQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: false }))
     expect(useGetScmsStatusQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: false }))
-    expect(screen.getByRole('radio', { name: 'SCMS Status' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'Clear configuration points' })).toBeEnabled()
+    expect(screen.getByLabelText('SCMS Status')).toBeChecked()
+    expect(screen.getByLabelText('Clear configuration points')).toBeEnabled()
   })
 
   describe('fleet filters', () => {
@@ -301,6 +315,104 @@ describe('main map device health', () => {
       fireEvent.click(configure)
       await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
     })
+  })
+
+  it('reveals the hidden RSU layer from the fleet status panel', async () => {
+    await renderMap(true)
+    const viewer = screen.getByLabelText('RSU Viewer')
+    fireEvent.click(viewer)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
+
+    const panel = within(document.getElementById('rsu-status-panel')!)
+    expect(panel.getByLabelText('Search RSUs')).toBeVisible()
+    expect(viewer).not.toBeChecked()
+    fireEvent.click(panel.getByText('Show on map', { selector: 'button' }))
+    expect(viewer).toBeChecked()
+    expect(screen.getByTestId('rsu-source')).toBeInTheDocument()
+  })
+
+  it('fits only the filtered RSU results', async () => {
+    const other: RsuInfo = {
+      ...rsu,
+      id: 2,
+      geometry: { type: 'Point', coordinates: [-104.3, 40.1] },
+      properties: { ...rsu.properties, ipv4_address: '10.0.0.2', milepost: 2 },
+    }
+    vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, other] })
+    await renderMap(true, 2)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+
+    const panel = within(document.getElementById('rsu-status-panel')!)
+    const fit = panel.getByRole('button', { name: 'Fit to results' })
+    fireEvent.click(fit)
+    expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, other.geometry.coordinates])
+    cameraForBounds.mockClear()
+
+    const search = panel.getByLabelText('Search RSUs')
+    fireEvent.change(search, { target: { value: 'no match' } })
+    expect(fit).toBeDisabled()
+    fireEvent.change(search, { target: { value: ip } })
+    expect(cameraForBounds).not.toHaveBeenCalled()
+
+    fireEvent.click(fit)
+    expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, rsu.geometry.coordinates])
+    expect(jumpTo).toHaveBeenLastCalledWith({ center: [-104.9, 39.7], zoom: 15, bearing: 0 })
+  })
+
+  it.each([
+    { width: 375, top: 100, fits: true },
+    { width: 320, top: 125, fits: false },
+  ])('respects the overlay space on a compact map ($width px wide)', async ({ width, top, fits }) => {
+    await renderMap(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+
+    const canvas = screen.getByTestId('map-canvas')
+    const panel = document.getElementById('rsu-status-panel')!
+    const layers = document.querySelector('.menu-container')!
+    const notify = vi.spyOn(toast, 'error')
+    const rectangles = [
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, width, 800 - top)),
+      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 420, width - 50, 364)),
+      vi.spyOn(layers, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 144, 280, 440)),
+    ]
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /I-25 Mile 1/i }))
+      if (fits) {
+        expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
+          padding: { top: 32, left: 321, right: 32, bottom: 396 },
+          maxZoom: 15,
+        })
+      } else {
+        expect(cameraForBounds).not.toHaveBeenCalled()
+        expect(notify).toHaveBeenCalledWith(expect.stringContaining('Cannot locate the RSU: not enough visible map space'))
+      }
+      const data = JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
+      expect(data.features[0].properties.located).toBe(fits ? true : undefined)
+      expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Search RSUs' })).toBeVisible()
+    } finally {
+      notify.mockRestore()
+      rectangles.forEach((rectangle) => rectangle.mockRestore())
+    }
+  })
+
+  it('keeps the camera in place when results cannot fit the visible map', async () => {
+    const store = await renderMap()
+    const notify = vi.spyOn(toast, 'error')
+    cameraForBounds.mockReturnValueOnce(undefined)
+    jumpTo.mockClear()
+
+    try {
+      act(() => { store.dispatch(navigateToRsus({ coordinates: [[-104.9, 39.7]] })) })
+      expect(cameraForBounds).toHaveBeenCalledTimes(1)
+      expect(jumpTo).not.toHaveBeenCalled()
+      expect(notify).toHaveBeenCalledWith(expect.stringContaining('Cannot fit the RSU results: not enough visible map space'))
+      expect(store.getState().map.value.rsuNavigation).toBeNull()
+    } finally {
+      notify.mockRestore()
+    }
   })
 
   it('preserves polygon-selection and clear actions in the configuration controls', async () => {

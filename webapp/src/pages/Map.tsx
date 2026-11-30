@@ -10,7 +10,7 @@ const mapStyles: { [key: string]: any } = {
   'mapbox-styles/main-dark.json': mainDark,
   'intersectionMapStyle.json': intersectionStyle,
 }
-import { CircleLayer, FillLayer, LineLayer } from 'mapbox-gl' // This is a dependency of react-map-gl even if you didn't explicitly install it
+import { CircleLayer, FillLayer, LineLayer, LngLatBounds } from 'mapbox-gl' // This is a dependency of react-map-gl even if you didn't explicitly install it
 import Map, { Popup, Source, Layer, MapRef } from 'react-map-gl'
 import { Container } from 'reactstrap'
 import EnvironmentVars from '../EnvironmentVars'
@@ -98,11 +98,17 @@ import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import { RootState } from '../store'
 import { headerTabHeight } from '../styles/index'
 import {
+  finishRsuNavigation,
   getClusterColorStops,
   getClusterLabelSizeStops,
   getClusterRadiusStops,
   getHeatmapCountsStops,
+  RSU_LAYER_ID,
+  RSU_STATUS_COMPACT_WIDTH,
+  RSU_STATUS_PANEL_ID,
   selectActiveLayers,
+  selectLocatedRsuId,
+  selectRsuNavigation,
   selectViewState,
   setMapViewState,
   toggleLayerActive,
@@ -249,8 +255,6 @@ const calculateTimeWindow = (baseDate: string | Date, offset: number, step: numb
   return { start, end }
 }
 
-const RSU_LAYER_ID = 'rsu-layer'
-
 type LegendProps = {
   layers: MapLayer[]
   activeLayers: string[]
@@ -327,6 +331,8 @@ function MapPage() {
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
   const menuSelection = useSelector(selectMenuSelection)
+  const rsuNavigation = useSelector(selectRsuNavigation)
+  const locatedRsuId = useSelector(selectLocatedRsuId)
 
   // RSU layer local state variables
   const [displayType, setDisplayType] = useState('online')
@@ -390,6 +396,63 @@ function MapPage() {
   useEffect(() => {
     syncMapToViewState()
   }, [syncMapToViewState])
+
+  const frameRsus = React.useCallback(() => {
+    const map = mapRef.current
+    if (!map || !rsuNavigation) return
+
+    const [first, ...rest] = rsuNavigation.coordinates
+    if (!first) return
+
+    const bounds = new LngLatBounds(first, first)
+    for (const coordinate of rest) bounds.extend(coordinate)
+
+    const container = map.getContainer().getBoundingClientRect()
+    const panel = document.getElementById(RSU_STATUS_PANEL_ID)?.getBoundingClientRect()
+    const padding = { top: 32, left: 32, right: 32, bottom: 32 }
+
+    let hasVisibleSpace = true
+    if (panel && panel.width && panel.height) {
+      const layers = document.querySelector('.menu-container.map-control-container')?.getBoundingClientRect()
+      if (window.innerWidth <= RSU_STATUS_COMPACT_WIDTH) {
+        padding.bottom = Math.max(32, container.bottom - panel.top + 16)
+        if (layers?.width && layers.height) {
+          const usableBottom = container.bottom - padding.bottom
+          const rightWidth = Math.max(0, container.right - padding.right - layers.right - 16)
+          const rightHeight = Math.max(0, usableBottom - container.top - padding.top)
+          const belowHeight = Math.max(0, usableBottom - layers.bottom - 16)
+          const fullWidth = Math.max(0, container.width - padding.left - padding.right)
+          if (rightWidth * rightHeight > 0 && rightWidth * rightHeight >= belowHeight * fullWidth) {
+            padding.left = Math.max(padding.left, layers.right - container.left + 16)
+          } else if (belowHeight > 0) {
+            padding.top = Math.max(padding.top, layers.bottom - container.top + 16)
+          } else if (layers.top - container.top > 24) {
+            padding.top = 12
+            padding.bottom = Math.max(padding.bottom, container.bottom - layers.top + 12)
+          } else {
+            hasVisibleSpace = false
+          }
+        }
+      } else {
+        padding.right = Math.max(32, container.right - panel.left + 16)
+        if (layers?.width) padding.left = Math.max(32, layers.right - container.left + 16)
+      }
+    }
+
+    const camera = hasVisibleSpace ? map.cameraForBounds(bounds, { padding, maxZoom: 15 }) : undefined
+    if (camera) {
+      map.jumpTo(camera)
+    } else {
+      const action = rsuNavigation.rsuId === undefined ? 'Cannot fit the RSU results' : 'Cannot locate the RSU'
+      toast.error(`${action}: not enough visible map space. Try collapsing Map Layers or widening the window.`)
+    }
+
+    dispatch(finishRsuNavigation(Boolean(camera)))
+  }, [dispatch, rsuNavigation])
+
+  useEffect(() => {
+    frameRsus()
+  }, [frameRsus])
 
   const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
   const queryDurationExceeded = countsEndDate.getTime() - countsStartDate.getTime() > maxDurationMs
@@ -696,11 +759,12 @@ function MapPage() {
         geometry: rsu.geometry,
         properties: {
           ipv4_address: rsu.properties.ipv4_address,
+          ...(locatedRsuId === rsu.id ? { located: true } : {}),
           display_color: getStatusMarkerColor(displayType === 'online' ? online : scms),
         },
       })),
     }),
-    [displayType, visibleDevices]
+    [displayType, locatedRsuId, visibleDevices]
   )
 
   const intersectionPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
@@ -1212,6 +1276,7 @@ function MapPage() {
           onLoad={() => {
             syncMapToViewState()
             ensureMapIcons()
+            frameRsus()
           }}
           onStyleData={ensureMapIcons}
           onMoveEnd={(evt) => dispatch(setMapViewState(evt.viewState))}
