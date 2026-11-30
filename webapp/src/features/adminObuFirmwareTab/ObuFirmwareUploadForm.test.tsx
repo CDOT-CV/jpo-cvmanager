@@ -65,6 +65,7 @@ const verification = {
   obu_firmware_id: 42,
 }
 
+// A string body is sent as is, such as a proxy's HTML error page; anything else as JSON
 type Route = { status?: number; body: unknown }
 
 // Answers each API path with a fixed response, or with a list of responses in turn
@@ -79,7 +80,8 @@ const routeApi = (routes: Record<string, Route | Route[]>) => {
     const call = calls[key] ?? 0
     calls[key] = call + 1
     const response = responses[Math.min(call, responses.length - 1)]
-    return { status: response.status ?? 200, body: JSON.stringify(response.body) }
+    const body = typeof response.body === 'string' ? response.body : JSON.stringify(response.body)
+    return { status: response.status ?? 200, body }
   })
 }
 
@@ -248,6 +250,36 @@ describe('ObuFirmwareUploadForm', () => {
     expect(uploadFileToSignedUrl).toHaveBeenCalledTimes(1)
   })
 
+  it('offers to retry verification after a proxy returns an HTML gateway timeout', async () => {
+    routeApi({
+      'obu-firmware/upload-options': { body: ONE_VENDOR },
+      'obu-firmware/file-name-check': { body: nameCheck },
+      'obu-firmware/signed-upload-url': { body: signedUpload },
+      'obu-firmware/uploads/': [
+        { status: 504, body: '<html><body><h1>504 Gateway Time-out</h1></body></html>' },
+        { body: verification },
+      ],
+    })
+    const { onSuccess } = renderForm()
+    await screen.findByText(`.tar.sig file, for example ${FILE_NAME}`)
+    chooseFile(FILE_NAME)
+    await screen.findByLabelText('Firmware details')
+
+    fireEvent.click(addButton())
+
+    expect(
+      await screen.findByText(
+        'The firmware API returned an unexpected response (HTTP 504). The file was uploaded. Retry verification to add it.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Verification' }))
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    expect(requests('/complete')).toHaveLength(2)
+    expect(requests('signed-upload-url')).toHaveLength(1)
+    expect(uploadFileToSignedUrl).toHaveBeenCalledTimes(1)
+  })
+
   it('does not offer to retry a verification the API rejected', async () => {
     routeApi({
       'obu-firmware/upload-options': { body: ONE_VENDOR },
@@ -304,6 +336,9 @@ describe('isTransientError', () => {
     expect(isTransientError({ status: 'TIMEOUT_ERROR', error: 'timed out' })).toBe(true)
     expect(isTransientError({ status: 502, data: {} })).toBe(true)
     expect(isTransientError({ status: 409, data: {} })).toBe(false)
+    expect(isTransientError({ status: 'PARSING_ERROR', originalStatus: 504, data: '<html></html>' })).toBe(true)
+    expect(isTransientError({ status: 'PARSING_ERROR', originalStatus: 200, data: 'not json' })).toBe(false)
+    expect(isTransientError({ status: 'PARSING_ERROR', originalStatus: 404, data: '<html></html>' })).toBe(false)
     expect(isTransientError(new Error('not verified'))).toBe(false)
     expect(isTransientError(null)).toBe(false)
   })
