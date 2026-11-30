@@ -150,6 +150,7 @@ import {
   WzdxMapLayer,
 } from '../components/map-layers/WzdxMapLayer'
 import { attentionGroups, hasActiveFleetFilters, useFleetDevices } from '../features/rsu-health/fleet-filters'
+import { mapOverlayHeadingSx } from '../styles/map-overlay-heading'
 import { useRsuHealth } from '../features/rsu-health/useRsuHealth'
 import { RsuHealthControls } from '../features/rsu-health/RsuHealthControls'
 import { useGetGeoMsgDataMutation } from '../features/api/geoMsgApiSlice'
@@ -294,7 +295,9 @@ function MapPage() {
   const rsuData = useSelector(selectRsuData)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
-  const health = useRsuHealth(organization, rsuIpv4 ?? '')
+  const activeLayers = useSelector(selectActiveLayers)
+  const rsuLayerVisible = activeLayers.includes(RSU_LAYER_ID)
+  const health = useRsuHealth(organization, rsuIpv4 ?? '', rsuLayerVisible)
   const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
   const addConfigPoint = useSelector(selectAddConfigPoint)
   const configCoordinates = useSelector(selectConfigCoordinates)
@@ -328,7 +331,6 @@ function MapPage() {
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
   const menuSelection = useSelector(selectMenuSelection)
-  const activeLayers = useSelector(selectActiveLayers)
   const rsuNavigation = useSelector(selectRsuNavigation)
   const locatedRsuId = useSelector(selectLocatedRsuId)
 
@@ -1110,7 +1112,7 @@ function MapPage() {
             aria-controls="panel1-content"
             id="panel1-header"
           >
-            <Typography component="span" className="museo-slab" variant="subtitle2" sx={{ fontSize: '1rem', fontWeight: 500, fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }} color={theme.palette.text.primary}>
+            <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
               Map Layers
             </Typography>
           </AccordionSummary>
@@ -1119,7 +1121,7 @@ function MapPage() {
               layers={Object.values(MAP_LAYERS)}
               activeLayers={activeLayers}
               onToggleLayer={toggleLayer}
-              rsuLayerSummary={hasFleetFilters && activeLayers.includes(RSU_LAYER_ID) && (
+              rsuLayerSummary={hasFleetFilters && rsuLayerVisible && (
                 <Box sx={{ pl: 3.5, pb: 0.5 }}>
                   <Typography variant="caption" display="block">
                     {`${activeAttention ? activeAttention.label + ' · ' : ''}Showing ${visibleDevices.length} of ${devices.length} RSUs`}
@@ -1130,7 +1132,7 @@ function MapPage() {
           </AccordionDetails>
         </Accordion>
         <ConditionalRenderRsu>
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && (
+          {rsuLayerVisible && (
             <>
               <Divider />
               <RsuHealthControls health={health}>
@@ -1166,7 +1168,7 @@ function MapPage() {
         </ConditionalRenderRsu>
 
         <ConditionalRenderRsu>
-          {isAdminOrAbove && activeLayers.includes(MAP_LAYERS.RSU.id) && (
+          {isAdminOrAbove && rsuLayerVisible && (
             <Accordion
               style={{ backgroundColor: theme.palette.background.paper }}
               disableGutters={true}
@@ -1179,7 +1181,7 @@ function MapPage() {
                 aria-controls="rsu-config-content"
                 id="rsu-config-header"
               >
-                <Typography component="span" className="museo-slab" variant="subtitle2" sx={{ fontSize: '1rem', fontWeight: 500, fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }} color={theme.palette.text.primary}>
+                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
                   RSU Configuration
                 </Typography>
               </AccordionSummary>
@@ -1368,7 +1370,7 @@ function MapPage() {
         >
           {/* Add preview sources and layers */}
           {activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id) ||
-            (activeLayers.includes(MAP_LAYERS.RSU.id) && previewPoint && (
+            (rsuLayerVisible && previewPoint && (
               <Source id="preview-point" type="geojson" data={previewPoint}>
                 <Layer
                   id="preview-point-layer"
@@ -1383,7 +1385,7 @@ function MapPage() {
               </Source>
             ))}
 
-          {activeLayers.includes(RSU_LAYER_ID) && (
+          {rsuLayerVisible && (
             <div>
               {configCoordinates.length >= 1 ? (
                 <Source id={MAP_LAYERS.RSU.id + '-fill'} type="geojson" data={configPolygonSource}>
@@ -1647,7 +1649,7 @@ function MapPage() {
               onIncidentClose={() => setSelectedHaasIncident(null)}
             />
           )}
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && <RsuMapLayer data={rsuPointData} />}
+          {rsuLayerVisible && <RsuMapLayer data={rsuPointData} />}
         </Map>
       </Container>
 
