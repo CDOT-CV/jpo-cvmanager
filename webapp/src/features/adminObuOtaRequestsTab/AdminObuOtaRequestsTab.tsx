@@ -3,6 +3,7 @@ import { Action, Column, Query } from '@material-table/core'
 import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Tooltip, Typography } from '@mui/material'
 import toast from 'react-hot-toast'
 import AdminTable from '../../components/AdminTable'
+import { useLatestQuery } from '../../hooks/useLatestQuery'
 import { ObuOtaRequest } from '../../models/ObuFirmware'
 import { useGetObuFirmwareUploadOptionsQuery, useLazyListObuOtaRequestsQuery } from '../api/obuFirmwareApiSlice'
 import '../adminRsuTab/Admin.css'
@@ -75,28 +76,39 @@ const AdminObuOtaRequestsTab = () => {
     })
   }, [])
 
-  const handleQueryChange = useCallback(
-    async (query: Query<ObuOtaRequest>) => {
-      try {
-        const result = await listObuOtaRequests({
+  // Filters are read when a load starts, so each load matches the filters shown then
+  const { loadLatest, isLatest } = useLatestQuery(
+    useCallback(
+      (query: Query<ObuOtaRequest>) =>
+        listObuOtaRequests({
           page: query.page,
           size: query.pageSize,
           serial: query.search || undefined,
           manufacturer: manufacturerRef.current || undefined,
           status: statusRef.current || undefined,
           sort: requestSort(query),
-        }).unwrap()
+        }).unwrap(),
+      [listObuOtaRequests]
+    )
+  )
 
-        return { data: result.items, page: query.page, totalCount: result.total_elements }
+  const handleQueryChange = useCallback(
+    async (query: Query<ObuOtaRequest>) => {
+      try {
+        // Only the newest query's rows reach the table, even if an older load finishes last
+        const { query: shown, result } = await loadLatest(query)
+        return { data: result.items, page: shown.page, totalCount: result.total_elements }
       } catch (error) {
-        console.error('Failed to fetch OBU update requests:', error)
-        toast.error('Failed to fetch OBU update requests')
+        if (isLatest(query)) {
+          console.error('Failed to fetch OBU update requests:', error)
+          toast.error('Failed to fetch OBU update requests')
+        }
         throw error
       } finally {
         setIsRefreshing(false)
       }
     },
-    [listObuOtaRequests]
+    [loadLatest, isLatest]
   )
 
   // Copies, because the table records its own state on each column object
