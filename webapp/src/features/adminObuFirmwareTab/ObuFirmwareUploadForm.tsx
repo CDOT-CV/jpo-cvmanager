@@ -33,6 +33,14 @@ export const OBU_FIRMWARE_CONFLICT_MESSAGE =
 
 const ERROR_ALERT_SX = { color: 'error.light', borderColor: 'error.light', '& .MuiAlert-icon': { color: 'error.light' } }
 
+// A network failure, timeout, or server error may succeed when retried; a 4xx
+// response describes a problem with the upload that a retry would not fix
+export const isTransientError = (error: unknown) => {
+  if (typeof error !== 'object' || error === null || !('status' in error)) return false
+  const status = (error as { status: unknown }).status
+  return status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || (typeof status === 'number' && status >= 500)
+}
+
 type NameCheck =
   | { state: 'none' }
   | { state: 'checking' }
@@ -83,6 +91,11 @@ const FileNameDetails = ({ details }: { details: ObuFirmwareFileNameCheck }) => 
   </Box>
 )
 
+const submitLabel = (isWorking: boolean, retrying: boolean) => {
+  if (isWorking) return retrying ? 'Verifying...' : 'Uploading...'
+  return retrying ? 'Retry Verification' : 'Add Firmware'
+}
+
 type ObuFirmwareUploadFormProps = {
   open: boolean
   onClose: () => void
@@ -98,6 +111,9 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
   const [errorMessage, setErrorMessage] = useState('')
   // Only the latest file's check may update the form
   const latestCheck = useRef(0)
+  // The upload whose file is in storage but whose verification failed, so it can
+  // be verified again without uploading the file again
+  const [unverifiedUploadId, setUnverifiedUploadId] = useState<string | null>(null)
 
   const [checkFileName] = useLazyCheckObuFirmwareFileNameQuery()
   const [createUploadUrl] = useCreateObuFirmwareUploadUrlMutation()
@@ -124,6 +140,7 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
     setErrorMessage('')
     setProgress(0)
     setStage('idle')
+    setUnverifiedUploadId(null)
   }
 
   const selectFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -153,24 +170,72 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
     }
   }
 
+  const finishUpload = () => {
+    toast.success('OBU firmware uploaded and verified. Publish it to offer it to OBUs.')
+    onSuccess()
+  }
+
+  // Keeps an upload that reached storage for another verification attempt when the
+  // failure may be temporary, such as a timeout of the completion request
+  const handleVerificationFailure = (uploadId: string, error: unknown) => {
+    setStage('idle')
+    if (isTransientError(error)) {
+      setUnverifiedUploadId(uploadId)
+      const message = getErrorMessage(error)
+      const sentence = /[.!?]$/.test(message) ? message : `${message}.`
+      setErrorMessage(`${sentence} The file was uploaded. Retry verification to add it.`)
+    } else {
+      setUnverifiedUploadId(null)
+      setErrorMessage(getErrorMessage(error))
+    }
+  }
+
+  const retryVerification = async () => {
+    if (!unverifiedUploadId) return
+    setErrorMessage('')
+    setStage('verifying')
+    try {
+      const verification = await completeUpload(unverifiedUploadId).unwrap()
+      if (verification.status !== 'VERIFIED') {
+        throw new Error('The firmware API did not verify the uploaded file.')
+      }
+      setStage('complete')
+      finishUpload()
+    } catch (error) {
+      handleVerificationFailure(unverifiedUploadId, error)
+    }
+  }
+
   const submitUpload = async (event: FormEvent) => {
     event.preventDefault()
     if (!file || !manufacturer || nameCheck.state !== 'accepted') return
+    if (unverifiedUploadId) {
+      await retryVerification()
+      return
+    }
     setErrorMessage('')
     setProgress(0)
 
+    // Set once the file is in storage and its verification is requested
+    const uploaded: { id: string | null } = { id: null }
     try {
       await runSignedUpload({
         file,
         requestUploadUrl: (upload) => createUploadUrl({ manufacturer_name: manufacturer.name, ...upload }).unwrap(),
-        completeUpload: (uploadId) => completeUpload(uploadId).unwrap(),
+        completeUpload: (uploadId) => {
+          uploaded.id = uploadId
+          return completeUpload(uploadId).unwrap()
+        },
         onStage: setStage,
         onProgress: setProgress,
         conflictMessage: OBU_FIRMWARE_CONFLICT_MESSAGE,
       })
-      toast.success('OBU firmware uploaded and verified. Publish it to offer it to OBUs.')
-      onSuccess()
+      finishUpload()
     } catch (error) {
+      if (uploaded.id) {
+        handleVerificationFailure(uploaded.id, error)
+        return
+      }
       setStage('idle')
       setErrorMessage(getErrorMessage(error))
     }
@@ -286,7 +351,7 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
           className="museo-slab capital-case"
           disabled={isWorking || nameCheck.state !== 'accepted'}
         >
-          {isWorking ? 'Uploading...' : 'Add Firmware'}
+          {submitLabel(isWorking, unverifiedUploadId != null)}
         </Button>
       </DialogActions>
     </Dialog>
