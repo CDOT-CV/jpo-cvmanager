@@ -364,6 +364,7 @@ describe('main map device health', () => {
     const canvas = screen.getByTestId('map-canvas')
     const panel = document.getElementById('rsu-status-panel')!
     const layers = document.querySelector('.menu-container')!
+    const notify = vi.spyOn(toast, 'error')
     const rectangles = [
       vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, width, 800 - top)),
       vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 420, width - 50, 364)),
@@ -379,12 +380,14 @@ describe('main map device health', () => {
         })
       } else {
         expect(cameraForBounds).not.toHaveBeenCalled()
+        expect(notify).toHaveBeenCalledWith(expect.stringContaining('Cannot locate the RSU: not enough visible map space'))
       }
       const data = JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
-      expect(data.features[0].properties.located).toBe(true)
+      expect(data.features[0].properties.located).toBe(fits ? true : undefined)
       expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
       expect(screen.getByRole('textbox', { name: 'Search RSUs' })).toBeVisible()
     } finally {
+      notify.mockRestore()
       rectangles.forEach((rectangle) => rectangle.mockRestore())
     }
   })
@@ -399,7 +402,7 @@ describe('main map device health', () => {
       act(() => { store.dispatch(navigateToRsus({ coordinates: [[-104.9, 39.7]] })) })
       expect(cameraForBounds).toHaveBeenCalledTimes(1)
       expect(jumpTo).not.toHaveBeenCalled()
-      expect(notify).toHaveBeenCalledWith(expect.stringContaining('Not enough visible map space'))
+      expect(notify).toHaveBeenCalledWith(expect.stringContaining('Cannot fit the RSU results: not enough visible map space'))
       expect(store.getState().map.value.rsuNavigation).toBeNull()
     } finally {
       notify.mockRestore()

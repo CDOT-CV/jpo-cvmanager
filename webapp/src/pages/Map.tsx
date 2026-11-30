@@ -98,7 +98,7 @@ import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import { RootState } from '../store'
 import { headerTabHeight } from '../styles/index'
 import {
-  clearRsuNavigation,
+  finishRsuNavigation,
   getClusterColorStops,
   getClusterLabelSizeStops,
   getClusterRadiusStops,
@@ -441,10 +441,11 @@ function MapPage() {
     if (camera) {
       map.jumpTo(camera)
     } else {
-      toast.error('Not enough visible map space. Try closing a map panel or widening the window.')
+      const action = rsuNavigation.rsuId === undefined ? 'Cannot fit the RSU results' : 'Cannot locate the RSU'
+      toast.error(`${action}: not enough visible map space. Try collapsing Map Layers or widening the window.`)
     }
 
-    dispatch(clearRsuNavigation())
+    dispatch(finishRsuNavigation(Boolean(camera)))
   }, [dispatch, rsuNavigation])
 
   useEffect(() => {
