@@ -16,6 +16,11 @@ type StatusRetryAlertProps = {
 export const StatusRetryAlert = ({ statusName, query, canRetry = true, stale = false, compact = false }: StatusRetryAlertProps) => {
   if (!query.isError && !stale) return null
 
+  let message = 'Data may be outdated'
+  if (query.isError) {
+    message = compact ? 'Update failed' : `${statusName} update failed`
+  }
+
   return (
     <Alert severity="warning" aria-label={compact ? `${statusName} health warning` : undefined} sx={compact ? {
       mt: 0.5, px: 1, py: 0, alignItems: 'center', fontSize: '0.75rem',
@@ -25,7 +30,7 @@ export const StatusRetryAlert = ({ statusName, query, canRetry = true, stale = f
     } : undefined} action={
       <HealthRetryButton size="small" disabled={query.isFetching || !canRetry} onClick={() => query.refetch()}>Retry</HealthRetryButton>
     }>
-      {query.isError ? compact ? 'Update failed' : `${statusName} update failed` : 'Data may be outdated'}
+      {message}
     </Alert>
   )
 }

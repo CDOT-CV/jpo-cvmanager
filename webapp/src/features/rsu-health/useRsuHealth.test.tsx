@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { setupListeners } from '@reduxjs/toolkit/query'
 import fetchMock from 'jest-fetch-mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupStore } from '../../store'
@@ -16,10 +15,9 @@ const onlineBody = JSON.stringify({ onlineStatusByIp: { [ip]: { current_status: 
 const scmsBody = JSON.stringify({ scmsHealthByIp: { [ip]: { health: true, expiration: null } } })
 const originalFlag = EnvironmentVars.ENABLE_RSU_FEATURES
 let store: ReturnType<typeof setupStore>
-let removeListeners: () => void
 
-const Probe = ({ organization = 'TestOrg', selectedIp = '', id = 'health' }) => {
-  const health = useRsuHealth(organization, selectedIp)
+const Probe = ({ organization = 'TestOrg', selectedIp = '', id = 'health', active = true }) => {
+  const health = useRsuHealth(organization, selectedIp, active)
   return <div data-testid={id} aria-busy={health.isPending}>
     <span>{getOnlineStatus(ip, health.onlineStatusQuery)}</span>
     <output>{health.summary.join(' | ')}</output>
@@ -51,12 +49,10 @@ describe('shared RSU health refresh', () => {
     store = setupStore({ user: { value: {
       authLoginData: { token: 'test-token' }, organization: { name: 'TestOrg', role: 'admin' },
     } } })
-    removeListeners = setupListeners(store.dispatch)
   })
 
   afterEach(() => {
     cleanup()
-    removeListeners()
     store.dispatch(rsuOnlineStatusApiSlice.util.resetApiState())
     store.dispatch(scmsApiSlice.util.resetApiState())
     vi.clearAllTimers()
@@ -80,6 +76,37 @@ describe('shared RSU health refresh', () => {
     await advance(240_000)
     expect(requestCount('/online-status')).toBe(6)
     expect(requestCount('/scms/status')).toBe(2)
+  })
+
+  it('pauses an inactive consumer and refreshes due feeds when it becomes active again', async () => {
+    const view = (active: boolean, panelOpen = false) => (
+      <Provider store={store}>
+        <Probe active={active} />
+        {panelOpen && <Probe id="panel" />}
+      </Provider>
+    )
+    const { rerender } = render(view(true))
+    await advance()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    rerender(view(false))
+    fireEvent(window, new Event('focus'))
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    rerender(view(false, true))
+    await advance(60_000)
+    expect(requestCount('/online-status')).toBe(3)
+    expect(requestCount('/scms/status')).toBe(2)
+
+    rerender(view(false))
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+
+    rerender(view(true))
+    await advance()
+    expect(requestCount('/online-status')).toBe(4)
+    expect(requestCount('/scms/status')).toBe(3)
   })
 
   it('advances Updated after an automatic online poll even when SCMS has not polled again', async () => {

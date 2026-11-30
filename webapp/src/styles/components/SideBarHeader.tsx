@@ -1,5 +1,6 @@
 import { useTheme, Stack, IconButton, Typography } from '@mui/material'
 import type { ReactNode } from 'react'
+import { mapOverlayHeadingSx } from '../map-overlay-heading'
 import CloseIcon from '@mui/icons-material/Close'
 
 type SideBarHeaderProps = {
@@ -21,11 +22,7 @@ export const SideBarHeader = (props: SideBarHeaderProps) => {
     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
       <Typography variant={props.mapHeading ? 'subtitle2' : 'body1'} sx={{
         color: theme.palette.text.primary,
-        ...(props.mapHeading && {
-          fontFamily: '"museo-slab", Arial, Helvetica, sans-serif',
-          fontSize: '1rem',
-          fontWeight: 500,
-        }),
+        ...(props.mapHeading && mapOverlayHeadingSx),
       }}>
         {props.title}
       </Typography>
