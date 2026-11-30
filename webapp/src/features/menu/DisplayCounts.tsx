@@ -13,7 +13,7 @@ import {
   setCountsEndDate,
   setCountsMsgType,
   setCountsStartDate,
-  toggleMapMenuSelection,
+  setFleetPanel,
 } from './menuSlice'
 
 import '../../components/css/SnmpwalkMenu.css'
@@ -195,7 +195,7 @@ const DisplayCounts = () => {
     <Paper sx={{ pb: 1, pl: 1, pr: 1 }}>
       <SideBarHeader
         mapHeading
-        onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
+        onClick={() => dispatch(setFleetPanel(null))}
         title="Message Counts"
       />
       <Stack direction="column" spacing={2}>

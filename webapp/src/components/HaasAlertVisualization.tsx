@@ -27,7 +27,6 @@ import WarningAmber from '@mui/icons-material/WarningAmber'
 import './css/HaasAlertVisualization.css'
 
 interface HaasAlertVisualizationProps {
-  menuSelection: string[]
   haasLocationData: any
   theme: any
   selectedIncident: Feature<Point, HaasLocationProperties> | null
@@ -48,7 +47,6 @@ const haasAlertLayer: SymbolLayer = {
 }
 
 export const HaasAlertVisualization: React.FC<HaasAlertVisualizationProps> = ({
-  menuSelection,
   haasLocationData,
   theme,
   selectedIncident,
@@ -75,20 +73,13 @@ export const HaasAlertVisualization: React.FC<HaasAlertVisualizationProps> = ({
   return (
     <>
       <Paper
-        className={menuSelection.includes('Configure RSUs') ? 'expandedControl' : 'control'}
+        className="control"
         style={{
           backgroundColor: theme.palette.custom.mapLegendBackground,
           padding: '10px',
           position: 'absolute',
           right: '10px',
-          top:
-            menuSelection.includes('V2X Message Viewer') && menuSelection.includes('Configure RSUs')
-              ? '540px'
-              : menuSelection.includes('V2X Message Viewer')
-              ? '380px'
-              : menuSelection.includes('Configure RSUs')
-              ? '180px'
-              : '30px',
+          top: '30px',
           width: '250px',
           zIndex: 1,
         }}
