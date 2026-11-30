@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material'
 import toast from 'react-hot-toast'
 import { vi } from 'vitest'
@@ -108,6 +108,31 @@ describe('AdminObuOtaRequestsTab', () => {
 
     await chooseFilter('Status', 'All requests')
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined })))
+  })
+
+  it("shows only the newest filter's requests when an older load finishes last", async () => {
+    renderTab()
+    await screen.findByText('OBU-0001')
+    let finishOlderLoad: (page: unknown) => void = () => undefined
+    const olderLoad = new Promise((resolve) => {
+      finishOlderLoad = resolve
+    })
+    list
+      .mockImplementationOnce(() => ({ unwrap: () => olderLoad }))
+      .mockImplementationOnce(() => ({
+        unwrap: () =>
+          Promise.resolve({ items: [request({ request_id: 3, obu_sn: 'OBU-NEWER', status: 'error' })], total_elements: 1 }),
+      }))
+
+    await chooseFilter('Manufacturer', 'Vendor')
+    await chooseFilter('Status', 'Error')
+    expect(await screen.findByText('OBU-NEWER')).toBeInTheDocument()
+
+    await act(async () => {
+      finishOlderLoad({ items: [request({ request_id: 4, obu_sn: 'OBU-OLDER' })], total_elements: 1 })
+    })
+    expect(screen.queryByText('OBU-OLDER')).not.toBeInTheDocument()
+    expect(screen.getByText('OBU-NEWER')).toBeInTheDocument()
   })
 
   it('sorts by the API fields and pages through results', async () => {

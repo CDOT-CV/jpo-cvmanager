@@ -6,6 +6,7 @@ import { confirmAlert } from 'react-confirm-alert'
 import toast from 'react-hot-toast'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable from '../../components/AdminTable'
+import { useLatestQuery } from '../../hooks/useLatestQuery'
 import { ObuFirmwareObject, ObuFirmwarePublication, ObuFirmwareVerificationStatus } from '../../models/ObuFirmware'
 import {
   useDeleteObuFirmwareObjectMutation,
@@ -284,29 +285,41 @@ const AdminObuFirmwareTab = () => {
     )
   }
 
-  const handleQueryChange = useCallback(
-    async (query: Query<ObuFirmwareObject>) => {
-      try {
-        const result = await listObuFirmwareObjects({
+  // Filters are read when a load starts, so each load matches the filters shown then
+  const { loadLatest, isLatest } = useLatestQuery(
+    useCallback(
+      (query: Query<ObuFirmwareObject>) =>
+        listObuFirmwareObjects({
           page: query.page,
           size: query.pageSize,
           search: query.search || '',
           manufacturer: manufacturerRef.current || undefined,
           published: publishedRef.current === '' ? undefined : publishedRef.current === 'true',
           sort: obuFirmwareSort(query),
-        }).unwrap()
+        }).unwrap(),
+      [listObuFirmwareObjects]
+    )
+  )
+
+  const handleQueryChange = useCallback(
+    async (query: Query<ObuFirmwareObject>) => {
+      try {
+        // Only the newest query's rows reach the table, even if an older load finishes last
+        const { query: shown, result } = await loadLatest(query)
         setStorageAvailable(result.storage_available)
 
-        return { data: result.objects, page: query.page, totalCount: result.total_elements }
+        return { data: result.objects, page: shown.page, totalCount: result.total_elements }
       } catch (error) {
-        console.error('Failed to fetch OBU firmware:', error)
-        toast.error('Failed to fetch OBU firmware')
+        if (isLatest(query)) {
+          console.error('Failed to fetch OBU firmware:', error)
+          toast.error('Failed to fetch OBU firmware')
+        }
         throw error
       } finally {
         setIsRefreshing(false)
       }
     },
-    [listObuFirmwareObjects]
+    [loadLatest, isLatest]
   )
 
   const columns: Column<ObuFirmwareObject>[] = COLUMN_LAYOUT.map((column) => ({
