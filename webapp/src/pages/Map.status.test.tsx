@@ -1,3 +1,4 @@
+import { setFleetFilters } from '../features/menu/menuSlice'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -13,6 +14,7 @@ import { selectActiveLayers } from './mapSlice'
 import { navigateToRsus } from './mapSlice'
 import { toast } from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
+import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
@@ -222,63 +224,91 @@ describe('main map device health', () => {
     expect(screen.getByRole('button', { name: 'Clear configuration points' })).toBeEnabled()
   })
 
-  it('shares RSU Status search, vendor and health filters with the map and leaves reports fleet-wide', async () => {
+  describe('fleet filters', () => {
     const otherIp = '10.0.0.2'
-    vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, {
-      ...rsu,
-      id: 2,
-      properties: { ...rsu.properties, ipv4_address: otherIp, primary_route: 'US-36', milepost: 12, manufacturer_name: 'Yunex' },
-    }] })
-    vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({
-      currentData: { [ip]: { current_status: 'offline' }, [otherIp]: { current_status: 'unstable' } },
-    } as any)
 
-    const store = await renderMap(true, 2)
+    beforeEach(() => {
+      vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, {
+        ...rsu,
+        id: 2,
+        properties: { ...rsu.properties, ipv4_address: otherIp, primary_route: 'US-36', milepost: 12, manufacturer_name: 'Yunex' },
+      }] })
+      vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({
+        currentData: { [ip]: { current_status: 'offline' }, [otherIp]: { current_status: 'unstable' } },
+      } as any)
+    })
+
     const mapIps = () => JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
       .features.map((feature) => feature.properties.ipv4_address)
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-    const filters = within(screen.getByRole('region', { name: 'Fleet filters' }))
-    const search = filters.getByRole('textbox', { name: 'Search RSUs' })
-    const table = within(screen.getByRole('button', { name: /I-25 Mile 1/i }).closest('.admin-table') as HTMLElement)
-    const report = within(screen.getByText('RSU Summary').parentElement!)
+    const openFleetFilters = async () => {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+      return within(screen.getByRole('region', { name: 'Fleet filters' }))
+    }
 
-    expect(filters.getByRole('button', { name: 'Unknown (2)' })).toBeInTheDocument()
-    fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
-    expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
-    expect(mapIps()).toEqual([otherIp])
-    expect(table.queryByText(ip)).not.toBeInTheDocument()
-    expect(table.getByText(otherIp)).toBeInTheDocument()
-    expect(report.getByText(ip)).toBeInTheDocument()
+    it('filters the map and table by route and milepost while keeping reports fleet-wide', async () => {
+      await renderMap(true, 2)
+      const filters = await openFleetFilters()
+      const search = filters.getByRole('textbox', { name: 'Search RSUs' })
+      const table = within(screen.getByText('Location', { selector: '[aria-sort]' }).closest('table')!)
+      const report = within(screen.getByText('RSU Summary').parentElement!)
 
-    fireEvent.click(filters.getByRole('button', { name: 'Clear filters' }))
-    fireEvent.mouseDown(filters.getByRole('combobox', { name: 'Vendor' }))
-    fireEvent.click(screen.getByRole('option', { name: 'Acme' }))
-    fireEvent.click(filters.getByRole('button', { name: 'Offline (1)' }))
-    const summary = screen.getByText(/Offline.*Showing 1 of 2 RSUs/)
-    expect(screen.getByRole('checkbox', { name: 'RSU Viewer' }).closest('.MuiFormControlLabel-root')?.parentElement?.parentElement).toContainElement(summary)
-    expect(mapIps()).toEqual([ip])
-    expect(table.getByText(ip)).toBeInTheDocument()
-    fireEvent.change(search, { target: { value: otherIp } })
-    expect(mapIps()).toEqual([])
-    act(() => { store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]])) })
-    expect(screen.getByRole('button', { name: 'Configure RSUs' })).toBeDisabled()
-    fireEvent.click(filters.getByRole('button', { name: 'Clear filters' }))
-    expect(mapIps()).toEqual([ip, otherIp])
+      expect(filters.getByRole('button', { name: 'Unknown (2)' })).toBeInTheDocument()
+      fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
+      expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
+      expect(mapIps()).toEqual([otherIp])
+      expect(table.queryByText(ip)).not.toBeInTheDocument()
+      expect(table.getByText(otherIp)).toBeInTheDocument()
+      expect(report.getByText(ip)).toBeInTheDocument()
+    })
 
-    fireEvent.change(search, { target: { value: otherIp } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument())
-    expect(mapIps()).toEqual([otherIp])
-    act(() => { store.dispatch(selectRsu(rsu)) })
-    expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-    expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Search RSUs' })).toHaveValue(otherIp)
+    it('combines vendor and health filters and clears them together', async () => {
+      await renderMap(true, 2)
+      const filters = await openFleetFilters()
+      fireEvent.mouseDown(filters.getByRole('combobox', { name: 'Vendor' }))
+      fireEvent.click(screen.getByRole('option', { name: 'Acme' }))
+      fireEvent.click(filters.getByRole('button', { name: 'Offline (1)' }))
 
-    vi.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [ip, otherIp] } as any)
-    fireEvent.click(screen.getByRole('button', { name: 'Configure RSUs' }))
-    await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+      const summary = screen.getByText(/Offline.*Showing 1 of 2 RSUs/)
+      expect(screen.getByRole('checkbox', { name: 'RSU Viewer' }).closest('.MuiFormControlLabel-root')?.parentElement?.parentElement).toContainElement(summary)
+      expect(mapIps()).toEqual([ip])
+      expect(within(screen.getByText('Location', { selector: '[aria-sort]' }).closest('table')!).getByText(ip)).toBeInTheDocument()
+      fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
+      expect(mapIps()).toEqual([])
+      fireEvent.click(filters.getByRole('button', { name: 'Clear filters' }))
+      expect(mapIps()).toEqual([ip, otherIp])
+    })
+
+    it('keeps filters when reopening RSU Status from a map selection', async () => {
+      vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+      const store = await renderMap(true, 2)
+      const filters = await openFleetFilters()
+      fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+      expect(mapIps()).toEqual([otherIp])
+
+      act(() => { store.dispatch(selectRsu(rsu)) })
+      expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
+      const reopenedFilters = await openFleetFilters()
+      expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+      expect(reopenedFilters.getByRole('textbox', { name: 'Search RSUs' })).toHaveValue(otherIp)
+    })
+
+    it('limits bulk configuration to polygon matches visible through fleet filters', async () => {
+      vi.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [ip, otherIp] } as any)
+      const store = await renderMap(false, 2)
+      act(() => {
+        store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
+        store.dispatch(setFleetFilters({ search: 'no matching device' }))
+      })
+      const configure = screen.getByRole('button', { name: 'Configure RSUs' })
+      expect(configure).toBeDisabled()
+
+      act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
+      fireEvent.click(configure)
+      await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+    })
   })
 
   it('reveals the RSU layer and fits only the filtered results', async () => {
