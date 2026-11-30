@@ -28,17 +28,16 @@ export const emptyFleetFilters: FleetFilters = { search: '', vendor: '', attenti
 export const hasActiveFleetFilters = ({ search, vendor, attention }: FleetFilters) =>
   Boolean(search.trim() || vendor || attention)
 
-const noRsus: RsuInfo[] = []
-
-const normalizeSearch = (text: string) => text.toLowerCase().replace(/-/g, '')
+const normalizeSearch = (text: string) => text.toLowerCase().replaceAll('-', '')
 
 export const useFleetDevices = (
-  rsus: RsuInfo[] = noRsus,
+  rsuData: RsuInfo[] | undefined,
   filters: FleetFilters,
   onlineQuery: Parameters<typeof getOnlineStatus>[1],
   scmsQuery: Parameters<typeof getScmsStatus>[1]
 ) => {
   return useMemo(() => {
+    const rsus = rsuData ?? []
     const devices = rsus.map((rsu) => {
       const ip = rsu.properties.ipv4_address
       return { rsu, online: getOnlineStatus(ip, onlineQuery), scms: getScmsStatus(ip, scmsQuery) }
@@ -65,7 +64,8 @@ export const useFleetDevices = (
         ...group,
         count: candidates.filter((device) => matches(group, device)).length,
       })),
-      vendors: [...new Set(rsus.map(({ properties }) => properties.manufacturer_name).filter(Boolean))].sort(),
+      vendors: [...new Set(rsus.map(({ properties }) => properties.manufacturer_name).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b)),
     }
-  }, [rsus, filters, onlineQuery, scmsQuery])
+  }, [rsuData, filters, onlineQuery, scmsQuery])
 }

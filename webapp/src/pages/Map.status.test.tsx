@@ -233,7 +233,7 @@ describe('main map device health', () => {
       vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, {
         ...rsu,
         id: 2,
-        properties: { ...rsu.properties, ipv4_address: otherIp, primary_route: 'US-36', milepost: 12, manufacturer_name: 'Yunex' },
+        properties: { ...rsu.properties, ipv4_address: otherIp, primary_route: 'US-36', milepost: 12, manufacturer_name: 'abbott' },
       }] })
       vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({
         currentData: { [ip]: { current_status: 'offline' }, [otherIp]: { current_status: 'unstable' } },
@@ -268,6 +268,8 @@ describe('main map device health', () => {
       await renderMap(true, 2)
       const filters = await openFleetFilters()
       fireEvent.mouseDown(filters.getByRole('combobox', { name: 'Vendor' }))
+      const vendors = within(screen.getByRole('listbox')).getAllByRole('option')
+      expect(vendors.slice(1).map((option) => option.textContent)).toEqual(['abbott', 'Acme'])
       fireEvent.click(screen.getByRole('option', { name: 'Acme' }))
       fireEvent.click(filters.getByRole('button', { name: 'Offline (1)' }))
 
