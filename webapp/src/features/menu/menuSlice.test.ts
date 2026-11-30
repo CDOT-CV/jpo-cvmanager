@@ -1,27 +1,21 @@
 import reducer, {
-  // thunks
-  toggleMapMenuSelection,
-
   // reducers
   setFleetFilters,
   setCountsMsgType,
   setCountsStartDate,
   setCountsEndDate,
-  setDisplay,
+  setFleetPanel,
 
   // selectors
   selectLoading,
   selectCountsMsgType,
-  selectDisplayCounts,
-  selectDisplayRsuErrors,
-  selectMenuSelection,
+  selectFleetPanel,
   selectCountsStartDate,
   selectCountsEndDate,
 } from './menuSlice'
 import { changeOrganization } from '../../generalSlices/userSlice'
 import { emptyFleetFilters } from '../rsu-health/fleet-filters'
 import { RootState } from '../../store'
-import { configureStore } from '@reduxjs/toolkit'
 import { vi } from 'vitest'
 
 // Mock dayjs to ensure consistent test results
@@ -55,9 +49,7 @@ describe('menu reducer', () => {
         countsMsgType: 'BSM',
         countsStartDate: expect.any(Date),
         countsEndDate: expect.any(Date),
-        displayCounts: false,
-        displayRsuErrors: false,
-        menuSelection: [],
+        activePanel: null,
         fleetFilters: emptyFleetFilters,
       },
     }
@@ -79,9 +71,7 @@ describe('reducers', () => {
       countsMsgType: 'BSM',
       countsStartDate: new Date('2024-01-14T12:00:00.000Z'),
       countsEndDate: new Date('2024-01-15T12:00:00.000Z'),
-      displayCounts: false,
-      displayRsuErrors: false,
-      menuSelection: [],
+      activePanel: null,
       fleetFilters: emptyFleetFilters,
     },
   }
@@ -124,164 +114,12 @@ describe('reducers', () => {
     })
   })
 
-  it('setDisplay reducer updates displayCounts correctly', () => {
-    expect(reducer(initialState, setDisplay('displayCounts'))).toEqual({
-      ...initialState,
-      value: {
-        ...initialState.value,
-        displayCounts: true,
-        displayRsuErrors: false,
-      },
-    })
-  })
-
-  it('setDisplay reducer updates displayRsuErrors correctly', () => {
-    expect(reducer(initialState, setDisplay('displayRsuErrors'))).toEqual({
-      ...initialState,
-      value: {
-        ...initialState.value,
-        displayCounts: false,
-        displayRsuErrors: true,
-      },
-    })
-  })
-
-  it('setDisplay reducer sets both to false for other values', () => {
-    expect(reducer(initialState, setDisplay('somethingElse'))).toEqual({
-      ...initialState,
-      value: {
-        ...initialState.value,
-        displayCounts: false,
-        displayRsuErrors: false,
-      },
-    })
-
-    expect(reducer(initialState, setDisplay(null))).toEqual({
-      ...initialState,
-      value: {
-        ...initialState.value,
-        displayCounts: false,
-        displayRsuErrors: false,
-      },
-    })
-  })
-})
-
-describe('thunks', () => {
-  let store
-
-  beforeEach(() => {
-    store = configureStore({
-      reducer: {
-        menu: reducer,
-      },
-    })
-  })
-
-  describe('toggleMapMenuSelection', () => {
-    it('adds "Display Message Counts" to menu selection and sets displayCounts', async () => {
-      const result = await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      expect(result.payload).toEqual(['Display Message Counts'])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Display Message Counts'])
-      expect(state.menu.value.displayCounts).toBe(true)
-      expect(state.menu.value.displayRsuErrors).toBe(false)
-    })
-
-    it('adds "Display RSU Status" to menu selection and sets displayRsuErrors', async () => {
-      const result = await store.dispatch(toggleMapMenuSelection('Display RSU Status'))
-
-      expect(result.payload).toEqual(['Display RSU Status'])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Display RSU Status'])
-      expect(state.menu.value.displayCounts).toBe(false)
-      expect(state.menu.value.displayRsuErrors).toBe(true)
-    })
-
-    it('removes "Display Message Counts" from menu selection', async () => {
-      // First add it
-      await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      // Then remove it
-      const result = await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      expect(result.payload).toEqual([])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual([])
-      expect(state.menu.value.displayCounts).toBe(false)
-      expect(state.menu.value.displayRsuErrors).toBe(false)
-    })
-
-    it('switches from "Display RSU Status" to "Display Message Counts"', async () => {
-      // First add RSU Status
-      await store.dispatch(toggleMapMenuSelection('Display RSU Status'))
-
-      // Then toggle Message Counts (should replace RSU Status)
-      const result = await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      expect(result.payload).toEqual(['Display Message Counts'])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Display Message Counts'])
-      expect(state.menu.value.displayCounts).toBe(true)
-      expect(state.menu.value.displayRsuErrors).toBe(false)
-    })
-
-    it('switches from "Display Message Counts" to "Display RSU Status"', async () => {
-      // First add Message Counts
-      await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      // Then toggle RSU Status (should replace Message Counts)
-      const result = await store.dispatch(toggleMapMenuSelection('Display RSU Status'))
-
-      expect(result.payload).toEqual(['Display RSU Status'])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Display RSU Status'])
-      expect(state.menu.value.displayCounts).toBe(false)
-      expect(state.menu.value.displayRsuErrors).toBe(true)
-    })
-
-    it('handles adding other menu items without affecting displays', async () => {
-      const result = await store.dispatch(toggleMapMenuSelection('Some Other Item'))
-
-      expect(result.payload).toEqual(['Some Other Item'])
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Some Other Item'])
-      expect(state.menu.value.displayCounts).toBe(false)
-      expect(state.menu.value.displayRsuErrors).toBe(false)
-    })
-
-    it('can toggle other menu items on and off', async () => {
-      // Add item
-      await store.dispatch(toggleMapMenuSelection('Some Other Item'))
-      let state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual(['Some Other Item'])
-
-      // Remove item
-      await store.dispatch(toggleMapMenuSelection('Some Other Item'))
-      state = store.getState() as RootState
-      expect(state.menu.value.menuSelection).toEqual([])
-    })
-
-    it('maintains other selections when toggling display items', async () => {
-      // Add other item first
-      await store.dispatch(toggleMapMenuSelection('Other Item'))
-
-      // Add Display Message Counts
-      const result = await store.dispatch(toggleMapMenuSelection('Display Message Counts'))
-
-      expect(result.payload).toContain('Other Item')
-      expect(result.payload).toContain('Display Message Counts')
-
-      const state = store.getState() as RootState
-      expect(state.menu.value.menuSelection.length).toBe(2)
-    })
+  it('switches between fleet panels and closes the active panel', () => {
+    const status = reducer(initialState, setFleetPanel('rsuStatus'))
+    const counts = reducer(status, setFleetPanel('messageCounts'))
+    expect(status.value.activePanel).toBe('rsuStatus')
+    expect(counts.value.activePanel).toBe('messageCounts')
+    expect(reducer(counts, setFleetPanel(null)).value.activePanel).toBeNull()
   })
 })
 
@@ -296,9 +134,7 @@ describe('selectors', () => {
         countsMsgType: 'SPAT',
         countsStartDate: mockStartDate,
         countsEndDate: mockEndDate,
-        displayCounts: true,
-        displayRsuErrors: false,
-        menuSelection: ['Display Message Counts', 'Other Item'],
+        activePanel: 'messageCounts',
       },
     },
   } as RootState
@@ -326,43 +162,8 @@ describe('selectors', () => {
     expect(selectCountsMsgType(bsmState)).toBe('BSM')
   })
 
-  it('selectDisplayCounts returns the correct value', () => {
-    expect(selectDisplayCounts(initialState)).toBe(true)
-
-    const falseState = {
-      ...initialState,
-      menu: {
-        ...initialState.menu,
-        value: { ...initialState.menu.value, displayCounts: false },
-      },
-    }
-    expect(selectDisplayCounts(falseState)).toBe(false)
-  })
-
-  it('selectDisplayRsuErrors returns the correct value', () => {
-    expect(selectDisplayRsuErrors(initialState)).toBe(false)
-
-    const trueState = {
-      ...initialState,
-      menu: {
-        ...initialState.menu,
-        value: { ...initialState.menu.value, displayRsuErrors: true },
-      },
-    }
-    expect(selectDisplayRsuErrors(trueState)).toBe(true)
-  })
-
-  it('selectMenuSelection returns the correct value', () => {
-    expect(selectMenuSelection(initialState)).toEqual(['Display Message Counts', 'Other Item'])
-
-    const emptyState = {
-      ...initialState,
-      menu: {
-        ...initialState.menu,
-        value: { ...initialState.menu.value, menuSelection: [] },
-      },
-    }
-    expect(selectMenuSelection(emptyState)).toEqual([])
+  it('selects the active fleet panel', () => {
+    expect(selectFleetPanel(initialState)).toBe('messageCounts')
   })
 
   it('selectCountsStartDate returns the correct value', () => {
@@ -381,9 +182,7 @@ describe('selectors', () => {
           countsMsgType: undefined,
           countsStartDate: undefined,
           countsEndDate: undefined,
-          displayCounts: undefined,
-          displayRsuErrors: undefined,
-          menuSelection: undefined,
+          activePanel: undefined,
         },
       },
     } as any
@@ -391,9 +190,7 @@ describe('selectors', () => {
     // Selectors should not throw, but return undefined values
     expect(() => selectLoading(undefinedState)).not.toThrow()
     expect(() => selectCountsMsgType(undefinedState)).not.toThrow()
-    expect(() => selectDisplayCounts(undefinedState)).not.toThrow()
-    expect(() => selectDisplayRsuErrors(undefinedState)).not.toThrow()
-    expect(() => selectMenuSelection(undefinedState)).not.toThrow()
+    expect(selectFleetPanel(undefinedState)).toBeNull()
     expect(() => selectCountsStartDate(undefinedState)).not.toThrow()
     expect(() => selectCountsEndDate(undefinedState)).not.toThrow()
   })

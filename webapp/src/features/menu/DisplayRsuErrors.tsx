@@ -22,7 +22,7 @@ import { Box, Button, MenuItem, Stack, TextField, Typography, useTheme } from '@
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { selectFleetFilters, setFleetFilters, toggleMapMenuSelection } from './menuSlice'
+import { selectFleetFilters, setFleetFilters, setFleetPanel } from './menuSlice'
 import toast from 'react-hot-toast'
 import { useSendRsuErrorSummaryEmailMutation } from '../api/emailApiSlice'
 import { selectEmail } from '../../generalSlices/userSlice'
@@ -153,7 +153,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     <SideBarHeader
       mapHeading
       closeButtonLabel="Close RSU Status"
-      onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))}
+      onClick={() => dispatch(setFleetPanel(null))}
       title={selectedRSU ? `${selectedRSU.properties.ipv4_address} Status` : 'RSU Status'}
     >
       <RsuHealthSummary health={health} />
