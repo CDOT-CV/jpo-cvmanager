@@ -151,7 +151,26 @@ describe('main map device health', () => {
     expect(refetch).toHaveBeenCalledOnce()
   })
 
-  it('keeps health coloring and unrelated layers intact when switching modes or inspecting fetch details', async () => {
+  it('switches RSU marker colors without changing the heatmap layer', async () => {
+    vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({
+      currentData: { [ip]: { current_status: 'online' } },
+    } as any)
+    vi.mocked(useGetScmsStatusQuery).mockReturnValue({
+      currentData: { [ip]: { health: false, expiration: null } },
+    } as any)
+
+    const store = await renderMap()
+    const healthControls = within(screen.getByRole('region', { name: 'RSU Health' }))
+    expect(healthControls.getByRole('radiogroup', { name: 'RSU status view' })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    fireEvent.click(healthControls.getByLabelText('SCMS Status'))
+    expect(markerColor()).toBe('#E94F37')
+    fireEvent.click(healthControls.getByLabelText('Online Status'))
+    expect(markerColor()).toBe('#A1D363')
+    expect(selectActiveLayers(store.getState())).toEqual(expect.arrayContaining(['rsu-layer', 'heatmap-layer']))
+  })
+
+  it('opens fetch details without refreshing health or changing the status view', async () => {
     const refreshOnline = vi.fn()
     const refreshScms = vi.fn()
     vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({
@@ -160,34 +179,16 @@ describe('main map device health', () => {
     vi.mocked(useGetScmsStatusQuery).mockReturnValue({
       currentData: { [ip]: { health: false, expiration: null } }, refetch: refreshScms,
     } as any)
+
     const store = await renderMap()
     const healthControls = within(screen.getByRole('region', { name: 'RSU Health' }))
-    expect(healthControls.getByRole('radiogroup', { name: 'RSU status view' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Heatmap' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
-
-    expect(screen.queryByRole('region', { name: 'RSU Health' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'RSU Health' })).getByRole('radio', { name: 'SCMS Status' }))
-    expect(selectActiveLayers(store.getState())).toEqual(expect.arrayContaining(['rsu-layer', 'heatmap-layer']))
-    expect(markerColor()).toBe('#E94F37')
-    fireEvent.click(within(screen.getByRole('region', { name: 'RSU Health' })).getByRole('radio', { name: 'Online Status' }))
-    expect(markerColor()).toBe('#A1D363')
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'RSU Health' })).getByRole('radio', { name: 'Online Status' }))
-    expect(markerColor()).toBe('#A1D363')
-
-    const restoredControls = within(screen.getByRole('region', { name: 'RSU Health' }))
-    fireEvent.click(restoredControls.getByRole('button', { name: 'Show health data details' }))
-    expect(restoredControls.queryByRole('button', { name: 'Refresh health data' })).not.toBeInTheDocument()
+    const activeLayers = selectActiveLayers(store.getState())
+    fireEvent.click(healthControls.getByRole('button', { name: 'Show health data details' }))
+    expect(healthControls.queryByRole('button', { name: 'Refresh health data' })).not.toBeInTheDocument()
     expect(refreshOnline).not.toHaveBeenCalled()
     expect(refreshScms).not.toHaveBeenCalled()
-    expect(restoredControls.getByRole('radio', { name: 'Online Status' })).toBeChecked()
-    expect(selectActiveLayers(store.getState())).toEqual(expect.arrayContaining(['rsu-layer', 'heatmap-layer']))
+    expect(healthControls.getByLabelText('Online Status')).toBeChecked()
+    expect(selectActiveLayers(store.getState())).toEqual(activeLayers)
     expect(markerColor()).toBe('#A1D363')
   })
 
@@ -212,6 +213,7 @@ describe('main map device health', () => {
     })
     fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
     expect(screen.queryByRole('region', { name: 'RSU Health' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
     expect(screen.queryByText('RSU Configuration')).not.toBeInTheDocument()
     expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
     expect(store.getState().config.value.configCoordinates).toEqual(coordinates)
@@ -311,7 +313,20 @@ describe('main map device health', () => {
     })
   })
 
-  it('reveals the RSU layer and fits only the filtered results', async () => {
+  it('reveals the hidden RSU layer from the fleet status panel', async () => {
+    await renderMap(true)
+    const viewer = screen.getByLabelText('RSU Viewer')
+    fireEvent.click(viewer)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
+
+    const panel = within(document.getElementById('rsu-status-panel')!)
+    fireEvent.click(panel.getByRole('button', { name: 'Show on map' }))
+    expect(viewer).toBeChecked()
+    expect(screen.getByTestId('rsu-source')).toBeInTheDocument()
+  })
+
+  it('fits only the filtered RSU results', async () => {
     const other: RsuInfo = {
       ...rsu,
       id: 2,
@@ -320,26 +335,23 @@ describe('main map device health', () => {
     }
     vi.mocked(RsuApi.getRsuInfo).mockResolvedValue({ rsuList: [rsu, other] })
     await renderMap(true, 2)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-    expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
-    expect(screen.getByRole('checkbox', { name: 'RSU Viewer' })).toBeChecked()
-    fireEvent.click(screen.getByRole('button', { name: 'Fit to results' }))
+    const panel = within(document.getElementById('rsu-status-panel')!)
+    const fit = panel.getByRole('button', { name: 'Fit to results' })
+    fireEvent.click(fit)
     expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, other.geometry.coordinates])
     cameraForBounds.mockClear()
 
-    const search = screen.getByRole('textbox', { name: 'Search RSUs' })
+    const search = panel.getByLabelText('Search RSUs')
     fireEvent.change(search, { target: { value: 'no match' } })
-    expect(screen.getByRole('button', { name: 'Fit to results' })).toBeDisabled()
+    expect(fit).toBeDisabled()
     fireEvent.change(search, { target: { value: ip } })
     expect(cameraForBounds).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fit to results' }))
+    fireEvent.click(fit)
     expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, rsu.geometry.coordinates])
     expect(jumpTo).toHaveBeenLastCalledWith({ center: [-104.9, 39.7], zoom: 15, bearing: 0 })
-
   })
 
   it.each([
