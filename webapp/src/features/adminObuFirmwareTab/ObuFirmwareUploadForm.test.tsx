@@ -184,6 +184,10 @@ describe('ObuFirmwareUploadForm', () => {
     expect(await screen.findByText(reason)).toBeInTheDocument()
     expect(addButton()).toBeDisabled()
     expect(requests('signed-upload-url')).toHaveLength(0)
+    // The input is cleared, so choosing the same file again checks it again
+    expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.value).toBe('')
+    chooseFile('ob4-generic-ro-y20.48.2-b228647.tar.sig')
+    await waitFor(() => expect(requests('file-name-check')).toHaveLength(2))
   })
 
   it('reports an upload the API refuses', async () => {
