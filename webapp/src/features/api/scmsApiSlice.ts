@@ -1,6 +1,6 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import { createApi } from '@reduxjs/toolkit/query/react'
 import EnvironmentVars from '../../EnvironmentVars'
-import { RSU_HEALTH_REFRESH } from '../rsu-health/refresh-policy'
+import { createHealthBaseQuery } from './createHealthBaseQuery'
 import { RootState } from '../../store'
 import { selectToken } from '../../generalSlices/userSlice'
 
@@ -33,8 +33,7 @@ const SCMS_API_STATUS_TAG = 'ScmsStatus' as const
 
 export const scmsApiSlice = createApi({
   reducerPath: 'scmsApi',
-  baseQuery: fetchBaseQuery({
-    timeout: RSU_HEALTH_REFRESH.requestTimeout,
+  baseQuery: createHealthBaseQuery({
     baseUrl: `${EnvironmentVars.CVIZ_API_SERVER_URL}/devices/scms`,
     prepareHeaders: (headers, { getState }) => {
       const currentState = getState() as RootState
