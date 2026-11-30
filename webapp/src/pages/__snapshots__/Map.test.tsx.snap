@@ -342,15 +342,53 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
           type="button"
         >
           RSU Status
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
-      <button
-        class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-        tabindex="0"
-        type="button"
+      <span
+        aria-label=""
+        class=""
+        data-mui-internal-clone-element="true"
+        style="display: inline-flex;"
       >
-        Message Counts
-      </button>
+        <button
+          aria-expanded="true"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+          tabindex="0"
+          type="button"
+        >
+          Message Counts
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
+        </button>
+      </span>
     </div>
     <div
       class="container-fluid"
@@ -771,7 +809,7 @@ exports[`snapshot bsmData clicked 1`] = `
                   <input
                     checked=""
                     class="PrivateSwitchBase-input css-mocked-MuiSwitchBase-root"
-                    name="mui-11"
+                    name="mui-12"
                     type="radio"
                     value="online"
                   />
@@ -816,7 +854,7 @@ exports[`snapshot bsmData clicked 1`] = `
                 >
                   <input
                     class="PrivateSwitchBase-input css-mocked-MuiSwitchBase-root"
-                    name="mui-11"
+                    name="mui-12"
                     type="radio"
                     value="scms"
                   />
@@ -875,15 +913,54 @@ exports[`snapshot bsmData clicked 1`] = `
           type="button"
         >
           RSU Status
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
         </button>
       </span>
-      <button
-        class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
-        tabindex="0"
-        type="button"
+      <span
+        aria-label="Close bulk configuration to open Message Counts"
+        class=""
+        data-mui-internal-clone-element="true"
+        style="display: inline-flex;"
       >
-        Message Counts
-      </button>
+        <button
+          aria-expanded="false"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary Mui-disabled MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary museo-slab capital-case css-mocked-MuiButtonBase-root-MuiButton-root"
+          disabled=""
+          tabindex="-1"
+          type="button"
+        >
+          Message Counts
+          <span
+            class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="ExpandMoreIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"
+              />
+            </svg>
+          </span>
+        </button>
+      </span>
     </div>
     <div
       class="container-fluid"

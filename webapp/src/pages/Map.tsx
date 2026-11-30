@@ -117,10 +117,10 @@ import {
   selectCountsEndDate,
   selectCountsMsgType,
   selectCountsStartDate,
-  selectDisplayRsuErrors,
+  selectVisibleFleetPanel,
   selectFleetFilters,
-  selectMenuSelection,
-  toggleMapMenuSelection,
+  setFleetPanel,
+  type FleetPanel,
 } from '../features/menu/menuSlice'
 import { MapLayer } from '../models/MapLayer'
 import { toast } from 'react-hot-toast'
@@ -255,6 +255,11 @@ const calculateTimeWindow = (baseDate: string | Date, offset: number, step: numb
   return { start, end }
 }
 
+const fleetPanelActions = [
+  { panel: 'rsuStatus', label: 'RSU Status' },
+  { panel: 'messageCounts', label: 'Message Counts' },
+] as const
+
 type LegendProps = {
   layers: MapLayer[]
   activeLayers: string[]
@@ -330,7 +335,6 @@ function MapPage() {
   // Mapbox local state variables
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
-  const menuSelection = useSelector(selectMenuSelection)
   const rsuNavigation = useSelector(selectRsuNavigation)
   const locatedRsuId = useSelector(selectLocatedRsuId)
 
@@ -745,8 +749,9 @@ function MapPage() {
 
   const fleetFilters = useSelector(selectFleetFilters)
   const { devices, visibleDevices } = useFleetDevices(rsuData, fleetFilters, onlineStatusQuery, scmsStatusQuery)
-  const isRsuStatusOpen = useSelector(selectDisplayRsuErrors)
+  const visibleFleetPanel = useSelector(selectVisibleFleetPanel)
   const selectedConfigRsus = useSelector(selectConfigList)
+  const bulkConfigurationActive = Boolean(selectedConfigRsus?.length)
   const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
   const hasFleetFilters = hasActiveFleetFilters(fleetFilters)
 
@@ -975,23 +980,23 @@ function MapPage() {
           break
         case MAP_LAYERS.HEATMAP.id:
         case MAP_LAYERS.HEATMAP_CLUSTER.id:
-          if (!menuSelection.includes('Display Message Counts')) {
-            dispatch(toggleMapMenuSelection('Display Message Counts'))
+          if (!visibleFleetPanel && !selectedRsu && !bulkConfigurationActive) {
+            dispatch(setFleetPanel('messageCounts'))
           }
           break
       }
     }
   }
 
-  const toggleRsuStatus = () => {
+  const toggleFleetPanel = (panel: FleetPanel) => {
+    if (bulkConfigurationActive) return
+
     if (selectedRsu) {
       dispatch(selectRsu(null))
       dispatch(clearFirmware())
-
-      if (isRsuStatusOpen) return
     }
 
-    dispatch(toggleMapMenuSelection('Display RSU Status'))
+    dispatch(setFleetPanel(visibleFleetPanel === panel ? null : panel))
   }
 
   const handleButtonToggle = (event: React.SyntheticEvent<Element, Event>, origin: 'config' | 'msgViewer') => {
@@ -1239,24 +1244,22 @@ function MapPage() {
       </Box>
       <ConditionalRenderRsu>
         <Box sx={{ position: 'absolute', zIndex: 90, top: headerTabHeight + 25, right: 25, display: 'flex', gap: 2 }}>
-          <Tooltip title={selectedConfigRsus?.length ? 'Close bulk configuration to open RSU Status' : ''}>
-            <span style={{ display: 'inline-flex' }}>
-              <PrimaryButton
-                aria-expanded={isRsuStatusOpen && !selectedRsu && !selectedConfigRsus?.length}
-                disabled={Boolean(selectedConfigRsus?.length)}
-                className="museo-slab capital-case"
-                onClick={toggleRsuStatus}
-              >
-                RSU Status
-              </PrimaryButton>
-            </span>
-          </Tooltip>
-          <PrimaryButton
-            className="museo-slab capital-case"
-            onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
-          >
-            Message Counts
-          </PrimaryButton>
+          {fleetPanelActions.map(({ panel, label }) => (
+            <Tooltip key={panel} title={bulkConfigurationActive ? `Close bulk configuration to open ${label}` : ''}>
+              <span style={{ display: 'inline-flex' }}>
+                <PrimaryButton
+                  aria-expanded={visibleFleetPanel === panel}
+                  endIcon={<ExpandMoreIcon />}
+                  sx={{ '&[aria-expanded="true"] .MuiButton-endIcon': { transform: 'rotate(180deg)' } }}
+                  disabled={bulkConfigurationActive}
+                  className="museo-slab capital-case"
+                  onClick={() => toggleFleetPanel(panel)}
+                >
+                  {label}
+                </PrimaryButton>
+              </span>
+            </Tooltip>
+          ))}
         </Box>
       </ConditionalRenderRsu>
       <Container
@@ -1642,7 +1645,6 @@ function MapPage() {
           ) : null}
           {activeLayers.includes(MAP_LAYERS.HAAS_ALERT.id) && haasLocationData.data && (
             <HaasAlertVisualization
-              menuSelection={menuSelection}
               haasLocationData={haasLocationData}
               theme={theme}
               selectedIncident={selectedHaasIncident}
