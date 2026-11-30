@@ -7,7 +7,8 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <!-- CVE override: use the latest 4.0.x parent to refresh managed dependencies. -->
+        <version>4.0.10</version>
         <relativePath /> <!-- lookup parent from repository -->
     </parent>
 
@@ -25,6 +26,12 @@
         <spring-framework.version>7.0.9</spring-framework.version>
         <tomcat.version>11.0.25</tomcat.version>
         <!-- End of CVE overrides -->
+
+        <!-- CVE overrides for remaining Trivy findings; remove once resolved dependencies are patched upstream. -->
+        <testng.version>7.5.1</testng.version>
+        <snappy-java.version>1.1.10.9</snappy-java.version>
+        <lz4-java.version>1.11.4</lz4-java.version>
+        <!-- End of CVE overrides -->
          
         <jacoco.version>0.8.15</jacoco.version>
         <sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
@@ -35,6 +42,27 @@
     </properties>
 
     <dependencies>
+        <!-- CVE overrides: update transitive codecs and keep TestNG out of the runtime image. -->
+        <dependency>
+            <groupId>org.testng</groupId>
+            <artifactId>testng</artifactId>
+            <version>${testng.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial.snappy</groupId>
+            <artifactId>snappy-java</artifactId>
+            <version>${snappy-java.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>at.yawk.lz4</groupId>
+            <artifactId>lz4-java</artifactId>
+            <version>${lz4-java.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- End of CVE override dependencies -->
+
         <!-- Spring Boot Dependencies -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
