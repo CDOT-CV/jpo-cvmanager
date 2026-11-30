@@ -59,6 +59,7 @@ vi.mock('../features/api/rsuOnlineStatusApiSlice', async (importOriginal) => ({
 vi.mock('../features/api/rsuCountsApiSlice', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/api/rsuCountsApiSlice')>(),
   useGetRsuCountsQuery: () => ({ data: [] }),
+  useGetRsuCountsByIpQuery: () => ({ data: [] }),
 }))
 
 const ip = '10.0.0.1'
@@ -95,8 +96,20 @@ const renderMap = async (withMenu = false, count = 1) => {
 const markerColor = () => JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
   .features[0].properties.display_color
 
+const mockReducedMotion = (matches: boolean) => {
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    media,
+    matches: matches && media.includes('prefers-reduced-motion'),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })))
+}
+
 describe('main map device health', () => {
   beforeEach(() => {
+    mockReducedMotion(true)
     cameraForBounds.mockClear()
     jumpTo.mockClear()
     EnvironmentVars.ENABLE_RSU_FEATURES = true
@@ -110,6 +123,7 @@ describe('main map device health', () => {
   afterEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = originalRsuFeatureFlag
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it.each([
@@ -442,6 +456,59 @@ describe('main map device health', () => {
 
     expect(selectFleetPanel(store.getState())).toBeNull()
     expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('makes a closing fleet panel inert until its exit animation completes', async () => {
+    mockReducedMotion(false)
+    await renderMap(true)
+    const status = screen.getByText('RSU Status', { selector: 'button' })
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(status)
+      act(() => { vi.advanceTimersByTime(150) })
+      const panel = document.getElementById('rsu-status-panel')!
+      expect(panel).not.toHaveAttribute('inert')
+
+      fireEvent.click(status)
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toHaveAttribute('aria-hidden', 'true')
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['single', 'bulk'] as const)('keeps %s configuration visible and inert during exit', async (selection) => {
+    mockReducedMotion(false)
+    vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+    const store = await renderMap(true)
+
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        if (selection === 'single') {
+          store.dispatch(selectRsu(rsu))
+        } else {
+          store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
+        }
+        vi.advanceTimersByTime(150)
+      })
+
+      const close = selection === 'single'
+        ? screen.getByTestId('CloseIcon').closest('button')!
+        : screen.getByLabelText('Clear selected RSUs')
+      const panel = close.closest('.map-control-container')!
+      fireEvent.click(close)
+
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toContainElement(close)
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reveals the hidden RSU layer from the fleet status panel', async () => {
