@@ -7,7 +7,11 @@ import { vi } from 'vitest'
 import { setupStore } from '../../store'
 import { testTheme } from '../../styles'
 import { calculateFileChecksum, uploadFileToSignedUrl } from '../adminFirmwareTab/firmwareUpload'
-import ObuFirmwareUploadForm, { localNameError, OBU_FIRMWARE_CONFLICT_MESSAGE } from './ObuFirmwareUploadForm'
+import ObuFirmwareUploadForm, {
+  isTransientError,
+  localNameError,
+  OBU_FIRMWARE_CONFLICT_MESSAGE,
+} from './ObuFirmwareUploadForm'
 
 vi.mock('../adminFirmwareTab/firmwareUpload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../adminFirmwareTab/firmwareUpload')>()
@@ -63,13 +67,19 @@ const verification = {
 
 type Route = { status?: number; body: unknown }
 
-// Answers each API path with a fixed response and records the requests
-const routeApi = (routes: Record<string, Route>) => {
+// Answers each API path with a fixed response, or with a list of responses in turn
+// that repeats its last one, and records the requests
+const routeApi = (routes: Record<string, Route | Route[]>) => {
+  const calls: Record<string, number> = {}
   fetchMock.mockResponse(async (request) => {
     const path = new URL(request.url).pathname.replace(/^.*\/admin\//, '')
     const key = Object.keys(routes).find((route) => path.startsWith(route))
     if (!key) return { status: 500, body: '{}' }
-    return { status: routes[key].status ?? 200, body: JSON.stringify(routes[key].body) }
+    const responses = ([] as Route[]).concat(routes[key])
+    const call = calls[key] ?? 0
+    calls[key] = call + 1
+    const response = responses[Math.min(call, responses.length - 1)]
+    return { status: response.status ?? 200, body: JSON.stringify(response.body) }
   })
 }
 
@@ -209,6 +219,54 @@ describe('ObuFirmwareUploadForm', () => {
     expect(addButton()).toBeEnabled()
   })
 
+  it('retries verification of an uploaded file without uploading it again', async () => {
+    routeApi({
+      'obu-firmware/upload-options': { body: ONE_VENDOR },
+      'obu-firmware/file-name-check': { body: nameCheck },
+      'obu-firmware/signed-upload-url': { body: signedUpload },
+      'obu-firmware/uploads/': [{ status: 503, body: { detail: 'Object storage is unavailable' } }, { body: verification }],
+    })
+    const { onSuccess } = renderForm()
+    await screen.findByText(`.tar.sig file, for example ${FILE_NAME}`)
+    chooseFile(FILE_NAME)
+    await screen.findByLabelText('Firmware details')
+
+    fireEvent.click(addButton())
+
+    expect(await screen.findByText(/Object storage is unavailable\. The file was uploaded\. Retry verification/)).toBeInTheDocument()
+    expect(onSuccess).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Verification' }))
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    // The same upload is verified again; no new upload URL or storage upload
+    const completions = requests('/complete')
+    expect(completions).toHaveLength(2)
+    for (const completion of completions) {
+      expect(completion.url).toContain(`uploads/${signedUpload.upload_id}/complete`)
+    }
+    expect(requests('signed-upload-url')).toHaveLength(1)
+    expect(uploadFileToSignedUrl).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not offer to retry a verification the API rejected', async () => {
+    routeApi({
+      'obu-firmware/upload-options': { body: ONE_VENDOR },
+      'obu-firmware/file-name-check': { body: nameCheck },
+      'obu-firmware/signed-upload-url': { body: signedUpload },
+      'obu-firmware/uploads/': { status: 409, body: { detail: 'The stored object does not match the upload' } },
+    })
+    renderForm()
+    await screen.findByText(`.tar.sig file, for example ${FILE_NAME}`)
+    chooseFile(FILE_NAME)
+    await screen.findByLabelText('Firmware details')
+
+    fireEvent.click(addButton())
+
+    expect(await screen.findByText('The stored object does not match the upload')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry Verification' })).not.toBeInTheDocument()
+    expect(addButton()).toBeEnabled()
+  })
+
   it('asks for a manufacturer when several accept uploads, and clears the file when it changes', async () => {
     routeApi({
       'obu-firmware/upload-options': { body: { manufacturers: [vendor(1, 'Vendor'), vendor(2, 'Other')] } },
@@ -237,6 +295,17 @@ describe('ObuFirmwareUploadForm', () => {
 
     expect(await screen.findByText(/Unable to load OBU firmware manufacturers/)).toBeInTheDocument()
     expect(addButton()).toBeDisabled()
+  })
+})
+
+describe('isTransientError', () => {
+  it('treats network failures, timeouts, and server errors as temporary', () => {
+    expect(isTransientError({ status: 'FETCH_ERROR', error: 'TypeError: Failed to fetch' })).toBe(true)
+    expect(isTransientError({ status: 'TIMEOUT_ERROR', error: 'timed out' })).toBe(true)
+    expect(isTransientError({ status: 502, data: {} })).toBe(true)
+    expect(isTransientError({ status: 409, data: {} })).toBe(false)
+    expect(isTransientError(new Error('not verified'))).toBe(false)
+    expect(isTransientError(null)).toBe(false)
   })
 })
 
