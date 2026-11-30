@@ -244,6 +244,8 @@ const calculateTimeWindow = (baseDate: string | Date, offset: number, step: numb
   return { start, end }
 }
 
+const RSU_LAYER_ID = 'rsu-layer'
+
 type LegendProps = {
   layers: MapLayer[]
   activeLayers: string[]
@@ -282,7 +284,9 @@ function MapPage() {
   const rsuData = useSelector(selectRsuData)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
-  const health = useRsuHealth(organization, rsuIpv4 ?? '')
+  const activeLayers = useSelector(selectActiveLayers)
+  const rsuLayerVisible = activeLayers.includes(RSU_LAYER_ID)
+  const health = useRsuHealth(organization, rsuIpv4 ?? '', rsuLayerVisible)
   const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
   const addConfigPoint = useSelector(selectAddConfigPoint)
   const configCoordinates = useSelector(selectConfigCoordinates)
@@ -316,7 +320,6 @@ function MapPage() {
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
   const menuSelection = useSelector(selectMenuSelection)
-  const activeLayers = useSelector(selectActiveLayers)
 
   // RSU layer local state variables
   const [displayType, setDisplayType] = useState('online')
@@ -826,7 +829,7 @@ function MapPage() {
 
   const MAP_LAYERS: Record<string, MapLayer> = {
     RSU: {
-      id: 'rsu-layer',
+      id: RSU_LAYER_ID,
       label: 'RSU Viewer',
       type: 'symbol',
       tag: 'rsu',
@@ -1088,7 +1091,7 @@ function MapPage() {
           </AccordionDetails>
         </Accordion>
         <ConditionalRenderRsu>
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && (
+          {rsuLayerVisible && (
             <>
               <Divider />
               <RsuHealthControls health={health}>
@@ -1143,7 +1146,7 @@ function MapPage() {
         </ConditionalRenderRsu>
 
         <ConditionalRenderRsu>
-          {isAdminOrAbove && activeLayers.includes(MAP_LAYERS.RSU.id) && (
+          {isAdminOrAbove && rsuLayerVisible && (
             <Accordion
               style={{ backgroundColor: theme.palette.background.paper }}
               disableGutters={true}
@@ -1345,7 +1348,7 @@ function MapPage() {
         >
           {/* Add preview sources and layers */}
           {activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id) ||
-            (activeLayers.includes(MAP_LAYERS.RSU.id) && previewPoint && (
+            (rsuLayerVisible && previewPoint && (
               <Source id="preview-point" type="geojson" data={previewPoint}>
                 <Layer
                   id="preview-point-layer"
@@ -1360,7 +1363,7 @@ function MapPage() {
               </Source>
             ))}
 
-          {activeLayers.includes('rsu-layer') && (
+          {rsuLayerVisible && (
             <div>
               {configCoordinates.length >= 1 ? (
                 <Source id={MAP_LAYERS.RSU.id + '-fill'} type="geojson" data={configPolygonSource}>
@@ -1624,7 +1627,7 @@ function MapPage() {
               onIncidentClose={() => setSelectedHaasIncident(null)}
             />
           )}
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && <RsuMapLayer data={rsuPointData} />}
+          {rsuLayerVisible && <RsuMapLayer data={rsuPointData} />}
         </Map>
       </Container>
 

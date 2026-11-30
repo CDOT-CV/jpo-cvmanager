@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import EnvironmentVars from '../../EnvironmentVars'
 import { selectToken } from '../../generalSlices/userSlice'
@@ -13,9 +13,9 @@ const readActivity = () => ({
 })
 
 // One policy for every health consumer. RTK Query shares requests by endpoint and argument.
-export const useRsuHealth = (organization: string, ip = '') => {
+export const useRsuHealth = (organization: string, ip = '', active = true) => {
   const token = useSelector(selectToken)
-  const enabled = Boolean(organization && token && EnvironmentVars.ENABLE_RSU_FEATURES)
+  const enabled = Boolean(active && organization && token && EnvironmentVars.ENABLE_RSU_FEATURES)
   const [activity, setActivity] = useState(readActivity)
 
   useEffect(() => {
@@ -56,6 +56,11 @@ export const useRsuHealth = (organization: string, ip = '') => {
     ...(ip ? [{ label: 'Last online', query: lastOnlineQuery, interval: RSU_HEALTH_REFRESH.lastOnline }] : []),
   ]
 
+  const latestFeeds = useRef(feeds)
+  useEffect(() => {
+    latestFeeds.current = feeds
+  }, [feeds])
+
   useEffect(() => {
     if (!enabled) return
 
@@ -63,7 +68,7 @@ export const useRsuHealth = (organization: string, ip = '') => {
       const { visible, online, now } = readActivity()
       if (!visible || !online) return
 
-      for (const { query, interval } of feeds) {
+      for (const { query, interval } of latestFeeds.current) {
         if (query.isUninitialized || query.isFetching) continue
 
         // A failed request still counts toward the focus refresh interval.
@@ -83,7 +88,7 @@ export const useRsuHealth = (organization: string, ip = '') => {
       window.removeEventListener('online', refreshOnReturn)
       document.removeEventListener('visibilitychange', refreshOnReturn)
     }
-  })
+  }, [enabled])
 
   const refreshing = feeds.some(({ query }) => query.isFetching)
   const isPending = feeds.some(({ query }) =>
