@@ -34,11 +34,13 @@ export const OBU_FIRMWARE_CONFLICT_MESSAGE =
 const ERROR_ALERT_SX = { color: 'error.light', borderColor: 'error.light', '& .MuiAlert-icon': { color: 'error.light' } }
 
 // A network failure, timeout, or server error may succeed when retried; a 4xx
-// response describes a problem with the upload that a retry would not fix
+// response describes a problem with the upload that a retry would not fix. A proxy's
+// HTML error page arrives as PARSING_ERROR with the HTTP status in originalStatus.
 export const isTransientError = (error: unknown) => {
   if (typeof error !== 'object' || error === null || !('status' in error)) return false
-  const status = (error as { status: unknown }).status
-  return status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || (typeof status === 'number' && status >= 500)
+  const { status, originalStatus } = error as { status: unknown; originalStatus?: unknown }
+  const httpStatus = status === 'PARSING_ERROR' ? originalStatus : status
+  return status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || (typeof httpStatus === 'number' && httpStatus >= 500)
 }
 
 type NameCheck =
