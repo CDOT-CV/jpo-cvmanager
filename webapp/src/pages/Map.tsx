@@ -140,6 +140,7 @@ import {
   WZDX_POINT_LAYER_ID,
   WzdxMapLayer,
 } from '../components/map-layers/WzdxMapLayer'
+import { mapOverlayHeadingSx } from '../styles/map-overlay-heading'
 import { useRsuHealth } from '../features/rsu-health/useRsuHealth'
 import { RsuHealthControls } from '../features/rsu-health/RsuHealthControls'
 import { useGetGeoMsgDataMutation } from '../features/api/geoMsgApiSlice'
@@ -1082,7 +1083,7 @@ function MapPage() {
             aria-controls="panel1-content"
             id="panel1-header"
           >
-            <Typography component="span" className="museo-slab" variant="subtitle2" sx={{ fontSize: '1rem', fontWeight: 500, fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }} color={theme.palette.text.primary}>
+            <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
               Map Layers
             </Typography>
           </AccordionSummary>
@@ -1159,7 +1160,7 @@ function MapPage() {
                 aria-controls="rsu-config-content"
                 id="rsu-config-header"
               >
-                <Typography component="span" className="museo-slab" variant="subtitle2" sx={{ fontSize: '1rem', fontWeight: 500, fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }} color={theme.palette.text.primary}>
+                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
                   RSU Configuration
                 </Typography>
               </AccordionSummary>

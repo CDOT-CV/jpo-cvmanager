@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Box, IconButton, Paper, Tooltip, Typography } from '@mui/material'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
+import { mapOverlayHeadingSx } from '../../styles/map-overlay-heading'
 import { RsuHealthSummary } from './RsuHealthSummary'
 import { StatusRetryAlert } from '../../components/StatusRetryAlert'
 import type { useRsuHealth } from './useRsuHealth'
@@ -17,7 +18,7 @@ export const RsuHealthControls = ({ health, children }: { health: Health; childr
       borderBottom: 1, borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography component="h3" className="museo-slab" variant="subtitle2" sx={{ fontSize: '1rem', fontWeight: 500, fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }}>RSU Health</Typography>
+          <Typography component="h3" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx}>RSU Health</Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <RsuHealthSummary health={health} />
             <Tooltip describeChild title="Fetch times show when data was received, not when the device was checked.">
