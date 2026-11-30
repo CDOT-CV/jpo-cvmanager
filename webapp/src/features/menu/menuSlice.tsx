@@ -2,8 +2,8 @@ import { PayloadAction, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import { RootState } from '../../store'
 import { MessageType } from '../../models/RsuApi'
 import dayjs from 'dayjs'
-import { geoRsuQuery } from '../../generalSlices/configSlice'
-import { selectRsu } from '../../generalSlices/rsuSlice'
+import { selectConfigList } from '../../generalSlices/configSlice'
+import { selectSelectedRsu } from '../../generalSlices/rsuSlice'
 import { changeOrganization, changeOrganizationName, logout } from '../../generalSlices/userSlice'
 import { emptyFleetFilters, type FleetFilters } from '../rsu-health/fleet-filters'
 
@@ -41,16 +41,9 @@ export const menuSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder
-      .addCase(selectRsu, (state, action) => {
-        if (action.payload) state.value.activePanel = null
-      })
-      .addCase(geoRsuQuery.fulfilled, (state, action) => {
-        if (action.payload.body?.length) state.value.activePanel = null
-      })
-      .addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
-        state.value.fleetFilters = emptyFleetFilters
-      })
+    builder.addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
+      state.value.fleetFilters = emptyFleetFilters
+    })
   },
 })
 
@@ -61,6 +54,10 @@ export const selectFleetFilters = (state: RootState) => state.menu.value.fleetFi
 export const selectLoading = (state: RootState) => state.menu.loading
 export const selectCountsMsgType = (state: RootState) => state.menu.value.countsMsgType
 export const selectFleetPanel = (state: RootState) => state.menu.value.activePanel ?? null
+// Device and bulk views temporarily take the place of an open fleet panel.
+export const selectVisibleFleetPanel = (state: RootState) =>
+  selectSelectedRsu(state) || selectConfigList(state)?.length ? null : selectFleetPanel(state)
+
 export const selectCountsStartDate = (state: RootState) => state.menu.value.countsStartDate
 export const selectCountsEndDate = (state: RootState) => state.menu.value.countsEndDate
 

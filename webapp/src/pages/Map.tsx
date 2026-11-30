@@ -117,7 +117,7 @@ import {
   selectCountsEndDate,
   selectCountsMsgType,
   selectCountsStartDate,
-  selectFleetPanel,
+  selectVisibleFleetPanel,
   selectFleetFilters,
   setFleetPanel,
   type FleetPanel,
@@ -749,7 +749,7 @@ function MapPage() {
 
   const fleetFilters = useSelector(selectFleetFilters)
   const { devices, visibleDevices } = useFleetDevices(rsuData, fleetFilters, onlineStatusQuery, scmsStatusQuery)
-  const fleetPanel = useSelector(selectFleetPanel)
+  const visibleFleetPanel = useSelector(selectVisibleFleetPanel)
   const selectedConfigRsus = useSelector(selectConfigList)
   const bulkConfigurationActive = Boolean(selectedConfigRsus?.length)
   const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
@@ -980,7 +980,7 @@ function MapPage() {
           break
         case MAP_LAYERS.HEATMAP.id:
         case MAP_LAYERS.HEATMAP_CLUSTER.id:
-          if (!selectedRsu && !bulkConfigurationActive) {
+          if (!visibleFleetPanel && !selectedRsu && !bulkConfigurationActive) {
             dispatch(setFleetPanel('messageCounts'))
           }
           break
@@ -996,7 +996,7 @@ function MapPage() {
       dispatch(clearFirmware())
     }
 
-    dispatch(setFleetPanel(fleetPanel === panel ? null : panel))
+    dispatch(setFleetPanel(visibleFleetPanel === panel ? null : panel))
   }
 
   const handleButtonToggle = (event: React.SyntheticEvent<Element, Event>, origin: 'config' | 'msgViewer') => {
@@ -1248,7 +1248,7 @@ function MapPage() {
             <Tooltip key={panel} title={bulkConfigurationActive ? `Close bulk configuration to open ${label}` : ''}>
               <span style={{ display: 'inline-flex' }}>
                 <PrimaryButton
-                  aria-expanded={fleetPanel === panel && !selectedRsu && !bulkConfigurationActive}
+                  aria-expanded={visibleFleetPanel === panel}
                   disabled={bulkConfigurationActive}
                   className="museo-slab capital-case"
                   onClick={() => toggleFleetPanel(panel)}
