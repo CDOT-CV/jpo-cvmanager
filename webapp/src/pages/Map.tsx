@@ -1249,6 +1249,8 @@ function MapPage() {
               <span style={{ display: 'inline-flex' }}>
                 <PrimaryButton
                   aria-expanded={visibleFleetPanel === panel}
+                  endIcon={<ExpandMoreIcon />}
+                  sx={{ '&[aria-expanded="true"] .MuiButton-endIcon': { transform: 'rotate(180deg)' } }}
                   disabled={bulkConfigurationActive}
                   className="museo-slab capital-case"
                   onClick={() => toggleFleetPanel(panel)}
