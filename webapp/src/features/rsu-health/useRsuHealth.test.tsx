@@ -184,9 +184,8 @@ describe('shared RSU health refresh', () => {
     expect(screen.getByText('loading')).toBeInTheDocument()
     await advance(1)
     expect(screen.getByText('unavailable')).toBeInTheDocument()
-    // RTK Query 1.x aborts the thunk when fetchBaseQuery's timeout expires.
     expect(rsuOnlineStatusApiSlice.endpoints.getRsuOnlineStatuses.select('TestOrg')(store.getState()).error)
-      .toMatchObject({ name: 'AbortError' })
+      .toMatchObject({ status: 'TIMEOUT_ERROR' })
   })
 
   it('does not display the previous organization data during an argument change', async () => {
