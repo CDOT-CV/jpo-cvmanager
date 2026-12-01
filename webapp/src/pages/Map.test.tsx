@@ -15,6 +15,13 @@ beforeEach(() => {
 
 it('snapshot bsmCoordinates wzdx', () => {
   const initialState = {
+    menu: {
+      value: {
+        countsMsgType: 'BSM',
+        countsStartDate: new Date(2024, 3, 9),
+        countsEndDate: new Date(2024, 3, 10),
+      },
+    },
     rsu: {
       loading: false,
       value: {

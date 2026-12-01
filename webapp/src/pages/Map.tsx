@@ -114,9 +114,6 @@ import {
   toggleLayerActive,
 } from './mapSlice'
 import {
-  selectCountsEndDate,
-  selectCountsMsgType,
-  selectCountsStartDate,
   selectVisibleFleetPanel,
   selectFleetFilters,
   setFleetPanel,
@@ -136,7 +133,8 @@ import RsuStatusDialog from '../features/adminRsuTab/RsuStatusDialog'
 import { selectToken } from '../generalSlices/userSlice'
 
 import { MessageType } from '../models/MessageTypes'
-import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
+import { useFleetMessageCounts } from '../features/menu/useFleetMessageCounts'
+import { HeatmapCountsSummary } from '../features/menu/HeatmapCountsSummary'
 import { RSU_POINT_LAYER_ID, RsuMapLayer } from '../components/map-layers/RsuMapLayer'
 import {
   INTERSECTION_ICON_ID,
@@ -169,6 +167,9 @@ import {
 const MILLISECONDS_PER_MINUTE = 60000
 const EMPTY_WZDX_FEATURES: WZDxFeature[] = []
 const EMPTY_WZDX_DATA = { type: 'FeatureCollection' as const, features: EMPTY_WZDX_FEATURES }
+const HEATMAP_LAYER_ID = 'heatmap-layer'
+const HEATMAP_CLUSTER_LAYER_ID = 'heatmap-cluster'
+
 const MAP_CLICK_LAYER_IDS = ['geoMsgPointLayer', RSU_POINT_LAYER_ID, INTERSECTION_POINT_LAYER_ID, WZDX_POINT_LAYER_ID]
 
 const serializeTimestampAsUtc = (value: string): string => {
@@ -308,9 +309,9 @@ function MapPage() {
   const configCoordinates = useSelector(selectConfigCoordinates)
   const geoMsgType = useSelector(selectGeoMsgType)
 
-  const countsMsgType = useSelector(selectCountsMsgType)
-  const countsStartDate = useSelector(selectCountsStartDate)
-  const countsEndDate = useSelector(selectCountsEndDate)
+  const heatmapVisible = activeLayers.includes(HEATMAP_LAYER_ID) || activeLayers.includes(HEATMAP_CLUSTER_LAYER_ID)
+  const heatmapCounts = useFleetMessageCounts(heatmapVisible)
+  const { counts: rsuCounts, message: countsMsgType } = heatmapCounts
 
   const geoMsgData = useSelector(selectGeoMsgData)
   const geoMsgCoordinates = useSelector(selectGeoMsgCoordinates)
@@ -457,19 +458,6 @@ function MapPage() {
   useEffect(() => {
     frameRsus()
   }, [frameRsus])
-
-  const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
-  const queryDurationExceeded = countsEndDate.getTime() - countsStartDate.getTime() > maxDurationMs
-
-  const { data: rsuCounts } = useGetRsuCountsQuery(
-    {
-      organization,
-      startDate: countsStartDate,
-      endDate: countsEndDate,
-      message: countsMsgType,
-    },
-    { skip: !organization || queryDurationExceeded }
-  )
 
   // Add these new state variables near the other source states
   const [previewPoint, setPreviewPoint] = useState<GeoJSON.Feature<GeoJSON.Point> | null>(null)
@@ -859,7 +847,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP: {
-      id: 'heatmap-layer',
+      id: HEATMAP_LAYER_ID,
       label: 'Heatmap',
       type: 'heatmap',
       maxzoom: 14,
@@ -894,7 +882,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP_CLUSTER: {
-      id: 'heatmap-cluster',
+      id: HEATMAP_CLUSTER_LAYER_ID,
       label: 'Heatmap Cluster',
       type: 'circle',
       tag: 'rsu',
@@ -1241,6 +1229,13 @@ function MapPage() {
             </Accordion>
           )}
         </ConditionalRenderRsu>
+
+        {heatmapVisible && (
+          <>
+            {(!rsuLayerVisible || isAdminOrAbove) && <Divider />}
+            <HeatmapCountsSummary query={heatmapCounts} hasInput={heatMapData.features.length > 0} />
+          </>
+        )}
       </Box>
       <ConditionalRenderRsu>
         <Box sx={{ position: 'absolute', zIndex: 90, top: headerTabHeight + 25, right: 25, display: 'flex', gap: 2 }}>
