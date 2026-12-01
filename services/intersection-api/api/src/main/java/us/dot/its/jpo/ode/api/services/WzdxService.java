@@ -44,7 +44,7 @@ public class WzdxService {
 
             return response.getBody();
         } catch (RestClientException e) {
-            log.error("Failed to retrieve WZDX API response", e);
+            log.error("Failed to retrieve WZDX API response", e.getCause());
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Failed to retrieve WZDX API response", e);
