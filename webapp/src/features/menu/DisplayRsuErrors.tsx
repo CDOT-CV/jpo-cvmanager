@@ -373,7 +373,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                     {getStatusLabel(rowData.scms_status)}
                   </Typography>
                   <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
-                    {rowData.cert_expiration}
+                    {(rowData.cert_expiration as string).split(', ').map((part, index) => (
+                      <Box key={part} component="span" sx={{ display: 'block', whiteSpace: index === 1 ? 'nowrap' : undefined }}>
+                        {part}
+                      </Box>
+                    ))}
                   </Typography>
                 </>
               ),
