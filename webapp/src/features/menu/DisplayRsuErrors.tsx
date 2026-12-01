@@ -332,6 +332,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           </Stack>
         </Stack>
         <AdminTable
+          mapPanelStyle
           toolbar={false}
           search={false}
           actions={[]}
@@ -339,6 +340,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Location',
               field: 'milepost',
+              align: 'center',
               width: '30%',
               render: (rowData) => (
                 <Button
@@ -357,6 +359,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Online Status',
               field: 'online_status',
+              align: 'center',
               render: (rowData) => (
                 <Box
                   style={{
@@ -378,6 +381,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'SCMS Status',
               field: 'scms_status',
+              align: 'center',
               render: (rowData) => (
                 <>
                   <Typography
@@ -397,8 +401,9 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'RSU IP',
               field: 'rsu',
+              align: 'center',
               render: (rowData) => (
-                <Stack alignItems="flex-start">
+                <Stack alignItems="center">
                   <Typography variant="body2">{rowData.rsu}</Typography>
                   <Button
                     size="small"
