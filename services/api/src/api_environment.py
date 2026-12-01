@@ -7,7 +7,6 @@ ENABLE_RSU_FEATURES = get_env_var("ENABLE_RSU_FEATURES", "true").lower() != "fal
 ENABLE_INTERSECTION_FEATURES = (
     get_env_var("ENABLE_INTERSECTION_FEATURES", "true").lower() != "false"
 )
-ENABLE_WZDX_FEATURES = get_env_var("ENABLE_WZDX_FEATURES", "true").lower() != "false"
 
 KEYCLOAK_ENDPOINT = get_env_var("KEYCLOAK_ENDPOINT", error=True)
 KEYCLOAK_REALM = get_env_var("KEYCLOAK_REALM", error=True)
@@ -24,6 +23,7 @@ MONGO_DB_NAME = get_env_var("MONGO_DB_NAME", "CV", warn=True)
 ENVIRONMENT_NAME = get_env_var("ENVIRONMENT_NAME")
 LOGS_LINK = get_env_var("LOGS_LINK")
 
+ENABLE_WZDX_FEATURES = get_env_var("ENABLE_WZDX_FEATURES", "true").lower() != "false"
 WZDX_ENDPOINT = get_env_var("WZDX_ENDPOINT", error=ENABLE_WZDX_FEATURES)
 WZDX_API_KEY = get_env_var("WZDX_API_KEY", error=ENABLE_WZDX_FEATURES)
 
