@@ -20,7 +20,11 @@ export const HeatmapCountsSummary = ({
   else if (!hasOrganization) status = 'Select an organization to view counts'
   else if (loading) status = 'Loading message counts'
   else if (failed || counts === undefined) status = 'Unable to load counts'
-  else if (!hasInput) status = 'No ingested messages in this range'
+  else if (!hasInput) {
+    status = counts.some(({ ode_input_count }) => (ode_input_count ?? 0) > 0)
+      ? 'No RSU locations match the ingest counts'
+      : 'No ingested messages in this range'
+  }
 
   return (
     <Paper

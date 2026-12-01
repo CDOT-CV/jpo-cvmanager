@@ -443,6 +443,7 @@ describe('main map device health', () => {
 
   it.each([
     [{ currentData: [{ rsu_ip: ip, ode_input_count: 0, ode_output_count: 2 }] }, 'No ingested messages in this range'],
+    [{ currentData: [{ rsu_ip: '10.0.0.99', ode_input_count: 100 }] }, 'No RSU locations match the ingest counts'],
     [{ isError: true }, 'Unable to load counts'],
   ])('shows Heatmap Data independently of RSU Viewer (%s)', async (query, notice) => {
     vi.mocked(useGetRsuCountsQuery).mockReturnValue(query as any)
