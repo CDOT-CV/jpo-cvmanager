@@ -1162,71 +1162,57 @@ function MapPage() {
 
         <ConditionalRenderRsu>
           {isAdminOrAbove && rsuLayerVisible && (
-            <Accordion
-              style={{ backgroundColor: theme.palette.background.paper }}
-              disableGutters={true}
-              sx={{ '&.accordion': { marginBottom: 0 } }}
-              defaultExpanded
-              elevation={0}
-            >
-              <AccordionSummary
-                expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
-                aria-controls="rsu-config-content"
-                id="rsu-config-header"
-              >
-                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
-                  RSU Configuration
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
-                  <FormControlLabel
-                    control={<Switch checked={addConfigPoint} />}
-                    label={<Typography>Add Points</Typography>}
-                    onChange={(e) => handleButtonToggle(e, 'config')}
-                    sx={{ m: 0, minWidth: 0 }}
-                  />
-                  <Tooltip title="Clear Points">
-                    <div>
-                      {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
-                      <IconButton
-                        aria-label="Clear configuration points"
-                        disabled={configCoordinates.length == 0}
-                        onClick={() => {
-                          dispatch(clearConfig())
-                        }}
-                        size="large"
-                      >
-                        <ClearIcon />
-                      </IconButton>
-                    </div>
-                  </Tooltip>
-                </FormGroup>
-                <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                  <Button
-                    variant="outlined"
-                    color="info"
-                    sx={{
-                      '&.Mui-disabled': {
-                        backgroundColor: alpha(theme.palette.primary.light, 0.5),
-                      },
-                      width: '100%',
-                    }}
-                    disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
-                    onClick={() => {
-                      dispatch(geoRsuQuery({
-                        vendor: fleetFilters.vendor || undefined,
-                        visibleIps: hasFleetFilters
-                          ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
-                          : undefined,
-                      }))
-                    }}
-                  >
-                    Configure RSUs
-                  </Button>
-                </FormGroup>
-              </AccordionDetails>
-            </Accordion>
+            <Box component="section" aria-label="RSU Configuration" sx={{ px: 2, pt: 1, pb: 2 }}>
+              <Typography component="h3" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx}>
+                RSU Configuration
+              </Typography>
+              <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
+                <FormControlLabel
+                  control={<Switch checked={addConfigPoint} />}
+                  label={<Typography>Add Points</Typography>}
+                  onChange={(e) => handleButtonToggle(e, 'config')}
+                  sx={{ m: 0, minWidth: 0 }}
+                />
+                <Tooltip title="Clear Points">
+                  <div>
+                    {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
+                    <IconButton
+                      aria-label="Clear configuration points"
+                      disabled={configCoordinates.length == 0}
+                      onClick={() => {
+                        dispatch(clearConfig())
+                      }}
+                      size="large"
+                    >
+                      <ClearIcon />
+                    </IconButton>
+                  </div>
+                </Tooltip>
+              </FormGroup>
+              <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                <Button
+                  variant="outlined"
+                  color="info"
+                  sx={{
+                    '&.Mui-disabled': {
+                      backgroundColor: alpha(theme.palette.primary.light, 0.5),
+                    },
+                    width: '100%',
+                  }}
+                  disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
+                  onClick={() => {
+                    dispatch(geoRsuQuery({
+                      vendor: fleetFilters.vendor || undefined,
+                      visibleIps: hasFleetFilters
+                        ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
+                        : undefined,
+                    }))
+                  }}
+                >
+                  Configure RSUs
+                </Button>
+              </FormGroup>
+            </Box>
           )}
         </ConditionalRenderRsu>
 

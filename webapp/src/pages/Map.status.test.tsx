@@ -610,8 +610,10 @@ describe('main map device health', () => {
 
   it('preserves polygon-selection and clear actions in the configuration controls', async () => {
     const store = await renderMap()
-    const addPoints = screen.getByRole('checkbox', { name: 'Add Points' })
-    const clear = screen.getByRole('button', { name: 'Clear configuration points' })
+    const configuration = within(screen.getByLabelText('RSU Configuration'))
+    expect(configuration.getByRole('heading', { name: 'RSU Configuration' })).toBeVisible()
+    const addPoints = configuration.getByLabelText('Add Points')
+    const clear = configuration.getByLabelText('Clear configuration points')
     expect(clear).toBeDisabled()
     fireEvent.click(addPoints)
     expect(addPoints).toBeChecked()
