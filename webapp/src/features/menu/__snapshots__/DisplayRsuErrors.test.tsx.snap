@@ -297,168 +297,120 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           scope="col"
                           style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: 30%;"
                         >
-                          <div
-                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
-                            data-rfd-drag-handle-context-id="24"
-                            data-rfd-drag-handle-draggable-id="0"
-                            data-rfd-draggable-context-id="24"
-                            data-rfd-draggable-id="0"
-                            draggable="false"
-                            role="button"
-                            style="position: relative; min-width: 0; display: flex;"
+                          <span
+                            aria-sort="none"
+                            class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                            data-testid="mtableheader-sortlabel"
+                            role="columnheader"
                             tabindex="0"
                           >
-                            <span
-                              aria-sort="none"
-                              class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
-                              data-testid="mtableheader-sortlabel"
-                              role="columnheader"
-                              tabindex="0"
+                            Location
+                            <svg
+                              aria-hidden="true"
+                              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                              data-testid="arrow_downward"
+                              focusable="false"
+                              viewBox="0 0 24 24"
                             >
-                              Location
-                              <svg
-                                aria-hidden="true"
-                                class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
-                                data-testid="arrow_downward"
-                                focusable="false"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
-                                />
-                              </svg>
-                            </span>
-                            <span
-                              data-testid="material-table-column-sort-order-indicator"
-                              style="width: 1em;"
-                            />
-                          </div>
+                              <path
+                                d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
+                              />
+                            </svg>
+                          </span>
+                          <span
+                            data-testid="material-table-column-sort-order-indicator"
+                            style="width: 1em;"
+                          />
                         </th>
                         <th
                           class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
                           style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
-                          <div
-                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
-                            data-rfd-drag-handle-context-id="24"
-                            data-rfd-drag-handle-draggable-id="1"
-                            data-rfd-draggable-context-id="24"
-                            data-rfd-draggable-id="1"
-                            draggable="false"
-                            role="button"
-                            style="position: relative; min-width: 0; display: flex;"
+                          <span
+                            aria-sort="none"
+                            class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                            data-testid="mtableheader-sortlabel"
+                            role="columnheader"
                             tabindex="0"
                           >
-                            <span
-                              aria-sort="none"
-                              class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
-                              data-testid="mtableheader-sortlabel"
-                              role="columnheader"
-                              tabindex="0"
+                            Online Status
+                            <svg
+                              aria-hidden="true"
+                              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                              data-testid="arrow_downward"
+                              focusable="false"
+                              viewBox="0 0 24 24"
                             >
-                              Online Status
-                              <svg
-                                aria-hidden="true"
-                                class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
-                                data-testid="arrow_downward"
-                                focusable="false"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
-                                />
-                              </svg>
-                            </span>
-                            <span
-                              data-testid="material-table-column-sort-order-indicator"
-                              style="width: 1em;"
-                            />
-                          </div>
+                              <path
+                                d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
+                              />
+                            </svg>
+                          </span>
+                          <span
+                            data-testid="material-table-column-sort-order-indicator"
+                            style="width: 1em;"
+                          />
                         </th>
                         <th
                           class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
                           style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
-                          <div
-                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
-                            data-rfd-drag-handle-context-id="24"
-                            data-rfd-drag-handle-draggable-id="2"
-                            data-rfd-draggable-context-id="24"
-                            data-rfd-draggable-id="2"
-                            draggable="false"
-                            role="button"
-                            style="position: relative; min-width: 0; display: flex;"
+                          <span
+                            aria-sort="none"
+                            class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                            data-testid="mtableheader-sortlabel"
+                            role="columnheader"
                             tabindex="0"
                           >
-                            <span
-                              aria-sort="none"
-                              class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
-                              data-testid="mtableheader-sortlabel"
-                              role="columnheader"
-                              tabindex="0"
+                            SCMS Status
+                            <svg
+                              aria-hidden="true"
+                              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                              data-testid="arrow_downward"
+                              focusable="false"
+                              viewBox="0 0 24 24"
                             >
-                              SCMS Status
-                              <svg
-                                aria-hidden="true"
-                                class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
-                                data-testid="arrow_downward"
-                                focusable="false"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
-                                />
-                              </svg>
-                            </span>
-                            <span
-                              data-testid="material-table-column-sort-order-indicator"
-                              style="width: 1em;"
-                            />
-                          </div>
+                              <path
+                                d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
+                              />
+                            </svg>
+                          </span>
+                          <span
+                            data-testid="material-table-column-sort-order-indicator"
+                            style="width: 1em;"
+                          />
                         </th>
                         <th
                           class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
                           style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
-                          <div
-                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
-                            data-rfd-drag-handle-context-id="24"
-                            data-rfd-drag-handle-draggable-id="3"
-                            data-rfd-draggable-context-id="24"
-                            data-rfd-draggable-id="3"
-                            draggable="false"
-                            role="button"
-                            style="position: relative; min-width: 0; display: flex;"
+                          <span
+                            aria-sort="none"
+                            class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                            data-testid="mtableheader-sortlabel"
+                            role="columnheader"
                             tabindex="0"
                           >
-                            <span
-                              aria-sort="none"
-                              class="MuiButtonBase-root MuiTableSortLabel-root css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
-                              data-testid="mtableheader-sortlabel"
-                              role="columnheader"
-                              tabindex="0"
+                            RSU IP
+                            <svg
+                              aria-hidden="true"
+                              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                              data-testid="arrow_downward"
+                              focusable="false"
+                              viewBox="0 0 24 24"
                             >
-                              RSU IP
-                              <svg
-                                aria-hidden="true"
-                                class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
-                                data-testid="arrow_downward"
-                                focusable="false"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
-                                />
-                              </svg>
-                            </span>
-                            <span
-                              data-testid="material-table-column-sort-order-indicator"
-                              style="width: 1em;"
-                            />
-                          </div>
+                              <path
+                                d="m20 12-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"
+                              />
+                            </svg>
+                          </span>
+                          <span
+                            data-testid="material-table-column-sort-order-indicator"
+                            style="width: 1em;"
+                          />
                         </th>
                       </tr>
                     </thead>
@@ -803,7 +755,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-114"
                               data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="0"
                               data-rfd-draggable-context-id="25"
@@ -845,7 +797,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-114"
                               data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="1"
                               data-rfd-draggable-context-id="25"
@@ -887,7 +839,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-114"
                               data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="2"
                               data-rfd-draggable-context-id="25"
@@ -929,7 +881,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-114"
                               data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="3"
                               data-rfd-draggable-context-id="25"
@@ -1090,7 +1042,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-120"
                               data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="0"
                               data-rfd-draggable-context-id="26"
@@ -1132,7 +1084,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-120"
                               data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="1"
                               data-rfd-draggable-context-id="26"
@@ -1174,7 +1126,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-120"
                               data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="2"
                               data-rfd-draggable-context-id="26"
@@ -1216,7 +1168,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-120"
                               data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="3"
                               data-rfd-draggable-context-id="26"
