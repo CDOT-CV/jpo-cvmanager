@@ -560,7 +560,16 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           <p
                             class="MuiTypography-root MuiTypography-body1 css-mocked-MuiTypography-root"
                           >
-                            12/31/2026, 04:59:59 PM
+                            <span
+                              class="MuiBox-root css-13o7eu2"
+                            >
+                              12/31/2026
+                            </span>
+                            <span
+                              class="MuiBox-root css-108uwdu"
+                            >
+                              04:59:59 PM
+                            </span>
                           </p>
                         </td>
                         <td
