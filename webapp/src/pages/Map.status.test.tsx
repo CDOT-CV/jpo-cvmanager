@@ -1,4 +1,4 @@
-import { selectFleetPanel, setFleetFilters } from '../features/menu/menuSlice'
+import { selectFleetPanel, setCountsMsgType, setFleetFilters } from '../features/menu/menuSlice'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -18,6 +18,7 @@ import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
 import toast from 'react-hot-toast'
 import { clearConfig, geoRsuQuery, updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
+import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
@@ -61,7 +62,7 @@ vi.mock('../features/api/rsuOnlineStatusApiSlice', async (importOriginal) => ({
 
 vi.mock('../features/api/rsuCountsApiSlice', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/api/rsuCountsApiSlice')>(),
-  useGetRsuCountsQuery: () => ({ data: [] }),
+  useGetRsuCountsQuery: vi.fn(),
   useGetRsuCountsByIpQuery: () => ({ data: [] }),
 }))
 
@@ -124,6 +125,7 @@ describe('main map device health', () => {
     EnvironmentVars.ENABLE_RSU_FEATURES = true
     vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [rsu] })
     vi.spyOn(RsuApi, 'getWzdxData').mockResolvedValue({ features: [] } as any)
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue({ currentData: [] } as any)
     vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetScmsStatusQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetRsuLastOnlineQuery).mockReturnValue({ isError: true } as any)
@@ -418,6 +420,47 @@ describe('main map device health', () => {
     expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
   })
 
+  it('clears table and heatmap data from the previous message query while loading', async () => {
+    const count = { rsu_ip: ip, road: 'I-25', ode_input_count: 100, ode_output_count: 95 }
+    vi.mocked(useGetRsuCountsQuery).mockImplementation((args) => (
+      typeof args !== 'symbol' && args.message === 'BSM' ? { currentData: [count] } : { data: [count], isFetching: true }
+    ) as any)
+    const store = await renderMap(true)
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    expect(screen.getByText('RSU Configuration').compareDocumentPosition(screen.getByLabelText('Heatmap Data')))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const heatmapCounts = () => JSON.parse(screen.getByTestId('heatmap-layer').getAttribute('data-source')!).features
+    expect(heatmapCounts()).toHaveLength(1)
+    expect(within(screen.getByRole('table', { name: 'Fleet message counts' })).getByText('95')).toBeVisible()
+
+    act(() => { store.dispatch(setCountsMsgType('SPAT')) })
+    expect(screen.getByText('SPAT ingest counts')).toBeVisible()
+    expect(heatmapCounts()).toHaveLength(0)
+    const table = within(screen.getByRole('table', { name: 'Fleet message counts' }))
+    expect(table.queryByText('95')).not.toBeInTheDocument()
+    expect(table.getByText('Loading message counts')).toBeVisible()
+  })
+
+  it.each([
+    [{ currentData: [{ rsu_ip: ip, ode_input_count: 0, ode_output_count: 2 }] }, 'No ingested messages in this range'],
+    [{ isError: true }, 'Unable to load counts'],
+  ])('shows Heatmap Data independently of RSU Viewer (%s)', async (query, notice) => {
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue(query as any)
+    await renderMap()
+    fireEvent.click(screen.getByLabelText('RSU Viewer'))
+    const cluster = screen.getByLabelText('Heatmap Cluster', { exact: true })
+    fireEvent.click(cluster)
+
+    const heatmapData = within(screen.getByLabelText('Heatmap Data'))
+    expect(heatmapData.getByText('BSM ingest counts')).toBeVisible()
+    expect(heatmapData.getByText(notice)).toBeVisible()
+    expect(screen.queryByLabelText('RSU Health')).not.toBeInTheDocument()
+    expect(JSON.parse(screen.getByTestId('heatmap-cluster').getAttribute('data-source')!).features).toHaveLength(0)
+
+    fireEvent.click(cluster)
+    expect(screen.queryByLabelText('Heatmap Data')).not.toBeInTheDocument()
+  })
+
   it('restores Message Counts after inspecting a device and lets it close while the heatmap stays visible', async () => {
     const store = await renderMap(true)
     const heatmap = screen.getByLabelText('Heatmap', { exact: true })
@@ -431,6 +474,7 @@ describe('main map device health', () => {
 
     fireEvent.click(screen.getByText('Message Counts', { selector: 'button' }))
     expect(heatmap).toBeChecked()
+    expect(screen.getByText('BSM ingest counts')).toBeVisible()
     expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
   })
 
