@@ -256,6 +256,7 @@ const AdminTable = (props: AdminTableProps) => {
         tableRef={props.tableRef}
         options={{
           selection: props.selection === undefined ? true : props.selection,
+          ...(props.mapPanelStyle && { draggable: false }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
           tableLayout: props.tableLayout === undefined ? 'fixed' : props.tableLayout,
