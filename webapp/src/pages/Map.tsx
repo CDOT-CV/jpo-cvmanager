@@ -21,6 +21,8 @@ import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
 import Slider from '@mui/material/Slider'
 import {
   selectRsuData,
+  selectLoading as selectRsuLoading,
+  selectRsuInventoryFailed,
   selectSelectedRsu,
   selectRsuIpv4,
   selectAddGeoMsgPoint,
@@ -114,9 +116,6 @@ import {
   toggleLayerActive,
 } from './mapSlice'
 import {
-  selectCountsEndDate,
-  selectCountsMsgType,
-  selectCountsStartDate,
   selectVisibleFleetPanel,
   selectFleetFilters,
   setFleetPanel,
@@ -136,7 +135,8 @@ import RsuStatusDialog from '../features/adminRsuTab/RsuStatusDialog'
 import { selectToken } from '../generalSlices/userSlice'
 
 import { MessageType } from '../models/MessageTypes'
-import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
+import { useFleetMessageCounts } from '../features/menu/useFleetMessageCounts'
+import { HeatmapCountsSummary } from '../features/menu/HeatmapCountsSummary'
 import { RSU_POINT_LAYER_ID, RsuMapLayer } from '../components/map-layers/RsuMapLayer'
 import {
   INTERSECTION_ICON_ID,
@@ -169,6 +169,9 @@ import {
 const MILLISECONDS_PER_MINUTE = 60000
 const EMPTY_WZDX_FEATURES: WZDxFeature[] = []
 const EMPTY_WZDX_DATA = { type: 'FeatureCollection' as const, features: EMPTY_WZDX_FEATURES }
+const HEATMAP_LAYER_ID = 'heatmap-layer'
+const HEATMAP_CLUSTER_LAYER_ID = 'heatmap-cluster'
+
 const MAP_CLICK_LAYER_IDS = ['geoMsgPointLayer', RSU_POINT_LAYER_ID, INTERSECTION_POINT_LAYER_ID, WZDX_POINT_LAYER_ID]
 
 const serializeTimestampAsUtc = (value: string): string => {
@@ -298,6 +301,8 @@ function MapPage() {
   const wzdxIconLoadingRef = React.useRef(false)
   const organization = useSelector(selectOrganizationName)
   const rsuData = useSelector(selectRsuData)
+  const rsuLoading = useSelector(selectRsuLoading)
+  const rsuInventoryFailed = useSelector(selectRsuInventoryFailed)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
   const activeLayers = useSelector(selectActiveLayers)
@@ -308,9 +313,9 @@ function MapPage() {
   const configCoordinates = useSelector(selectConfigCoordinates)
   const geoMsgType = useSelector(selectGeoMsgType)
 
-  const countsMsgType = useSelector(selectCountsMsgType)
-  const countsStartDate = useSelector(selectCountsStartDate)
-  const countsEndDate = useSelector(selectCountsEndDate)
+  const heatmapVisible = activeLayers.includes(HEATMAP_LAYER_ID) || activeLayers.includes(HEATMAP_CLUSTER_LAYER_ID)
+  const heatmapCounts = useFleetMessageCounts(heatmapVisible)
+  const { counts: rsuCounts, message: countsMsgType } = heatmapCounts
 
   const geoMsgData = useSelector(selectGeoMsgData)
   const geoMsgCoordinates = useSelector(selectGeoMsgCoordinates)
@@ -457,19 +462,6 @@ function MapPage() {
   useEffect(() => {
     frameRsus()
   }, [frameRsus])
-
-  const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
-  const queryDurationExceeded = countsEndDate.getTime() - countsStartDate.getTime() > maxDurationMs
-
-  const { data: rsuCounts } = useGetRsuCountsQuery(
-    {
-      organization,
-      startDate: countsStartDate,
-      endDate: countsEndDate,
-      message: countsMsgType,
-    },
-    { skip: !organization || queryDurationExceeded }
-  )
 
   // Add these new state variables near the other source states
   const [previewPoint, setPreviewPoint] = useState<GeoJSON.Feature<GeoJSON.Point> | null>(null)
@@ -859,7 +851,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP: {
-      id: 'heatmap-layer',
+      id: HEATMAP_LAYER_ID,
       label: 'Heatmap',
       type: 'heatmap',
       maxzoom: 14,
@@ -894,7 +886,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP_CLUSTER: {
-      id: 'heatmap-cluster',
+      id: HEATMAP_CLUSTER_LAYER_ID,
       label: 'Heatmap Cluster',
       type: 'circle',
       tag: 'rsu',
@@ -1174,73 +1166,71 @@ function MapPage() {
 
         <ConditionalRenderRsu>
           {isAdminOrAbove && rsuLayerVisible && (
-            <Accordion
-              style={{ backgroundColor: theme.palette.background.paper }}
-              disableGutters={true}
-              sx={{ '&.accordion': { marginBottom: 0 } }}
-              defaultExpanded
-              elevation={0}
-            >
-              <AccordionSummary
-                expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
-                aria-controls="rsu-config-content"
-                id="rsu-config-header"
-              >
-                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
-                  RSU Configuration
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
-                  <FormControlLabel
-                    control={<Switch checked={addConfigPoint} />}
-                    label={<Typography>Add Points</Typography>}
-                    onChange={(e) => handleButtonToggle(e, 'config')}
-                    sx={{ m: 0, minWidth: 0 }}
-                  />
-                  <Tooltip title="Clear Points">
-                    <div>
-                      {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
-                      <IconButton
-                        aria-label="Clear configuration points"
-                        disabled={configCoordinates.length == 0}
-                        onClick={() => {
-                          dispatch(clearConfig())
-                        }}
-                        size="large"
-                      >
-                        <ClearIcon />
-                      </IconButton>
-                    </div>
-                  </Tooltip>
-                </FormGroup>
-                <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                  <Button
-                    variant="outlined"
-                    color="info"
-                    sx={{
-                      '&.Mui-disabled': {
-                        backgroundColor: alpha(theme.palette.primary.light, 0.5),
-                      },
-                      width: '100%',
-                    }}
-                    disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
-                    onClick={() => {
-                      dispatch(geoRsuQuery({
-                        vendor: fleetFilters.vendor || undefined,
-                        visibleIps: hasFleetFilters
-                          ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
-                          : undefined,
-                      }))
-                    }}
-                  >
-                    Configure RSUs
-                  </Button>
-                </FormGroup>
-              </AccordionDetails>
-            </Accordion>
+            <Box component="section" aria-label="RSU Configuration" sx={{ px: 2, pt: 1, pb: 2 }}>
+              <Typography component="h3" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx}>
+                RSU Configuration
+              </Typography>
+              <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
+                <FormControlLabel
+                  control={<Switch checked={addConfigPoint} />}
+                  label={<Typography>Add Points</Typography>}
+                  onChange={(e) => handleButtonToggle(e, 'config')}
+                  sx={{ m: 0, minWidth: 0 }}
+                />
+                <Tooltip title="Clear Points">
+                  <div>
+                    {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
+                    <IconButton
+                      aria-label="Clear configuration points"
+                      disabled={configCoordinates.length == 0}
+                      onClick={() => {
+                        dispatch(clearConfig())
+                      }}
+                      size="large"
+                    >
+                      <ClearIcon />
+                    </IconButton>
+                  </div>
+                </Tooltip>
+              </FormGroup>
+              <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                <Button
+                  variant="outlined"
+                  color="info"
+                  sx={{
+                    '&.Mui-disabled': {
+                      backgroundColor: alpha(theme.palette.primary.light, 0.5),
+                    },
+                    width: '100%',
+                  }}
+                  disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
+                  onClick={() => {
+                    dispatch(geoRsuQuery({
+                      vendor: fleetFilters.vendor || undefined,
+                      visibleIps: hasFleetFilters
+                        ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
+                        : undefined,
+                    }))
+                  }}
+                >
+                  Configure RSUs
+                </Button>
+              </FormGroup>
+            </Box>
           )}
         </ConditionalRenderRsu>
+
+        {heatmapVisible && (
+          <>
+            {(!rsuLayerVisible || isAdminOrAbove) && <Divider />}
+            <HeatmapCountsSummary
+              query={heatmapCounts}
+              hasInput={heatMapData.features.length > 0}
+              inventoryLoading={rsuLoading}
+              inventoryFailed={rsuInventoryFailed}
+            />
+          </>
+        )}
       </Box>
       <ConditionalRenderRsu>
         <Box sx={{ position: 'absolute', zIndex: 90, top: headerTabHeight + 25, right: 25, display: 'flex', gap: 2 }}>

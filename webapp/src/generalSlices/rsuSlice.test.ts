@@ -61,6 +61,7 @@ describe('rsu reducer', () => {
   it('should handle initial state', () => {
     expect(reducer(undefined, { type: 'unknown' })).toEqual({
       loading: false,
+      inventoryFailed: false,
       currentRequestId: null,
       value: {
         selectedRsu: null,
@@ -87,6 +88,7 @@ describe('rsu reducer', () => {
 describe('async thunks', () => {
   const initialState: RootState['rsu'] = {
     loading: null,
+    inventoryFailed: false,
     currentRequestId: null,
     value: {
       selectedRsu: null,
@@ -183,7 +185,7 @@ describe('async thunks', () => {
         { ...initialState, loading: true, currentRequestId: 'request-id' },
         getRsuData.rejected(new Error('failed'), 'request-id', undefined)
       )
-      expect(state).toEqual({ ...initialState, loading, value: { ...initialState.value } })
+      expect(state).toEqual({ ...initialState, loading, inventoryFailed: true })
     })
 
     it('ignores an older organization response after a newer refresh starts', () => {
@@ -240,6 +242,7 @@ describe('async thunks', () => {
 describe('reducers', () => {
   const initialState: RootState['rsu'] = {
     loading: null,
+    inventoryFailed: false,
     currentRequestId: null,
     value: {
       selectedRsu: null,

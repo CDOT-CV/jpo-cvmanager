@@ -23,7 +23,7 @@ const mockQueryResult = <T,>(result: T): ReturnType<typeof useGetRsuCountsQuery>
   result as unknown as ReturnType<typeof useGetRsuCountsQuery>
 
 const successCountsQuery = {
-  data: [
+  currentData: [
     {
       message_type: 'BSM',
       rsu_ip: '10.0.0.11',
@@ -90,14 +90,12 @@ it('should take a snapshot', () => {
               countsStartDate: new Date('2024-04-09T00:00:00Z'),
               countsEndDate: new Date('2024-04-10T00:00:00Z'),
               countsMsgType: 'BSM' as MessageType,
-              display: 'displayCounts',
-              mapMenuSelection: ['Display Message Counts'],
             },
           },
           user: {
             value: {
               organization: {
-                organization: 'Test Org',
+                name: 'Test Org',
               },
             },
           },
@@ -133,14 +131,12 @@ it('shows the Intersection API ProblemDetail when message counts fail', () => {
               countsStartDate: new Date('2024-04-09T00:00:00Z'),
               countsEndDate: new Date('2024-04-10T00:00:00Z'),
               countsMsgType: 'BSM' as MessageType,
-              display: 'displayCounts',
-              mapMenuSelection: ['Display Message Counts'],
             },
           },
           user: {
             value: {
               organization: {
-                organization: 'Test Org',
+                name: 'Test Org',
               },
             },
           },
