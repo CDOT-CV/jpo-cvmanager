@@ -21,6 +21,8 @@ import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
 import Slider from '@mui/material/Slider'
 import {
   selectRsuData,
+  selectLoading as selectRsuLoading,
+  selectRsuInventoryFailed,
   selectSelectedRsu,
   selectRsuIpv4,
   selectAddGeoMsgPoint,
@@ -299,6 +301,8 @@ function MapPage() {
   const wzdxIconLoadingRef = React.useRef(false)
   const organization = useSelector(selectOrganizationName)
   const rsuData = useSelector(selectRsuData)
+  const rsuLoading = useSelector(selectRsuLoading)
+  const rsuInventoryFailed = useSelector(selectRsuInventoryFailed)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
   const activeLayers = useSelector(selectActiveLayers)
@@ -1219,7 +1223,12 @@ function MapPage() {
         {heatmapVisible && (
           <>
             {(!rsuLayerVisible || isAdminOrAbove) && <Divider />}
-            <HeatmapCountsSummary query={heatmapCounts} hasInput={heatMapData.features.length > 0} />
+            <HeatmapCountsSummary
+              query={heatmapCounts}
+              hasInput={heatMapData.features.length > 0}
+              inventoryLoading={rsuLoading}
+              inventoryFailed={rsuInventoryFailed}
+            />
           </>
         )}
       </Box>
