@@ -27,8 +27,10 @@ class RsuApi {
       tag: 'rsu',
     })
 
-    const rsuArray = Array.isArray(response) ? (response as RsuInfo[]) : []
-    return { rsuList: rsuArray }
+    // The helper returns null when the RSU feature is disabled.
+    if (response === null) return { rsuList: [] }
+    if (!Array.isArray(response)) throw new Error('Unable to load RSU locations')
+    return { rsuList: response as RsuInfo[] }
   }
   getRsuCounts = async (
     token: string,

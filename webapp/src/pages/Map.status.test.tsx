@@ -12,7 +12,7 @@ import EnvironmentVars from '../EnvironmentVars'
 import { setupStore } from '../store'
 import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
-import { selectRsu } from '../generalSlices/rsuSlice'
+import { getRsuData, selectRsu } from '../generalSlices/rsuSlice'
 import { navigateToRsus, selectActiveLayers } from './mapSlice'
 import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
 import toast from 'react-hot-toast'
@@ -460,6 +460,25 @@ describe('main map device health', () => {
 
     fireEvent.click(cluster)
     expect(screen.queryByLabelText('Heatmap Data')).not.toBeInTheDocument()
+  })
+
+  it('distinguishes loading and failed RSU locations and plots counts after recovery', async () => {
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue({
+      currentData: [{ rsu_ip: ip, ode_input_count: 100 }],
+    } as any)
+    const store = await renderMap()
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    const summary = within(screen.getByLabelText('Heatmap Data'))
+
+    act(() => { store.dispatch(getRsuData.pending('refresh', undefined)) })
+    expect(summary.getByText('Loading RSU locations')).toBeVisible()
+
+    act(() => { store.dispatch(getRsuData.rejected(new Error('offline'), 'refresh', undefined)) })
+    expect(summary.getByText('Unable to load RSU locations')).toBeVisible()
+
+    await act(async () => { await store.dispatch(getRsuData()) })
+    expect(summary.queryByRole('status')).not.toBeInTheDocument()
+    expect(JSON.parse(screen.getByTestId('heatmap-layer').getAttribute('data-source')!).features).toHaveLength(1)
   })
 
   it('restores Message Counts after inspecting a device and lets it close while the heatmap stays visible', async () => {

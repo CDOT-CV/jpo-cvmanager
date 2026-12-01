@@ -7,10 +7,12 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
 })
 
 export const HeatmapCountsSummary = ({
-  query, hasInput,
+  query, hasInput, inventoryLoading, inventoryFailed,
 }: {
   query: ReturnType<typeof useFleetMessageCounts>
   hasInput: boolean
+  inventoryLoading: boolean
+  inventoryFailed: boolean
 }) => {
   const { message, startDate, endDate, invalidRange, rangeTooLong, hasOrganization, loading, failed, counts } = query
   let status: string | undefined
@@ -21,9 +23,10 @@ export const HeatmapCountsSummary = ({
   else if (loading) status = 'Loading message counts'
   else if (failed || counts === undefined) status = 'Unable to load counts'
   else if (!hasInput) {
-    status = counts.some(({ ode_input_count }) => (ode_input_count ?? 0) > 0)
-      ? 'No RSU locations match the ingest counts'
-      : 'No ingested messages in this range'
+    if (!counts.some(({ ode_input_count }) => (ode_input_count ?? 0) > 0)) status = 'No ingested messages in this range'
+    else if (inventoryLoading) status = 'Loading RSU locations'
+    else if (inventoryFailed) status = 'Unable to load RSU locations'
+    else status = 'No RSU locations match the ingest counts'
   }
 
   return (
