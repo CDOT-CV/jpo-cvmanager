@@ -52,26 +52,10 @@ This section describes the steps required to add this custom user provider to an
      | Add to access token | true |
      | Add to userinfo | false |
    - ![Keycloak admin console add custom token mapper](./screenshots/custom-protocol-mapper.png)
-7. Modify the google IDP authentication flow
-   - In the Authentication tab, select the "first broker login" flow
-   - under the Action tab (top left), select "Duplicate". Enter the following information:
-     | Property | Value |
-     |---------------------|------------------------------|
-     | Name | Google duplicate first broker login |
-     | Description | Actions taken after first broker login with identity provider account, which is not yet linked to any Keycloak account. This flow is modified to remove authentication from the account linking process, as postgres-provided users have no credentials set |
-   - hit "Duplicate"
-   - Remove all steps under "Google duplicate first broker login Handle Existing Account"
-   - On "Google duplicate first broker login Handle Existing Account", hit the + and Add Step
-   - Select "Automatically set existing user" and Add
-   - Set the "Automatically set existing user" Requirement dropdown to "Required"
-   - Confirm that your Google duplicate first broker login flow looks like the image below:
-   - ![Keycloak admin console update authentication flow](./screenshots/authentication-flow.png)
-   - Navigate to the Identity Providers tab, select "google"
-   - Under Advanced Settings, change the "First login flow" to "Google duplicate first broker login"
-8. If you deleted keycloak local users, re-set their passwords manually
+7. If you deleted keycloak local users, re-set existing user passwords manually
    - If you have email sending configured, send them a "Update Password" reset action under the user's credentials
    - Or, manually set new temporary passwords and manually send them to your users
-9. Complete
+8. Complete
    - Now, users can login through the google IDP, and their newly-created keycloak identities will be automatically linked to their existing postgres information!
    - In the future, consider reverting the changes to the first broker login authentication flow
 
@@ -146,3 +130,31 @@ Several CV-Manager services utilize the Intersection API to generate emails. Thi
    - Under the "Settings" tab, scroll down to the "Capability Config" section and ensure that "Service accounts roles" is checked
    - Under the new "Service accounts roles" tab, select "Assign role"
      - Assign the following roles: `manage-users`, `view-users`
+
+## Upgrading
+
+### Keycloak 26.8.2
+
+Keep both Dockerfile image tags and the custom provider's `keycloak.version`
+aligned at 26.8.2. This resolves the five Keycloak-related CVEs identified in the
+Trivy baseline without replacing individual server libraries.
+
+For existing deployments:
+
+1. Stop Keycloak and back up its database, configuration, and themes before
+   deploying the rebuilt image. Startup migrates the database; rollback requires
+   restoring the backup and previous image. Preserve the Postgres volume.
+2. In **Clients > cvmanager-api > Client scopes**, add `kc-admin-api` as a
+   **Default** scope. Keep the service account's `manage-users` and `view-users`
+   roles, then restart the Intersection API to obtain a new token. Fresh installs
+   include this scope; `--import-realm` skips existing realms.
+3. Verify local and Google login, token refresh, organization/role claims, and
+   user management before restoring traffic. Check custom theme compatibility.
+
+The updated Kubernetes manifest uses `KC_BOOTSTRAP_ADMIN_USERNAME` /
+`KC_BOOTSTRAP_ADMIN_PASSWORD` and `--proxy-headers=xforwarded`. Ensure the ingress
+sets trusted `X-Forwarded-*` headers. Health checks use
+`http://localhost:9000/health/ready` with `KC_HEALTH_ENABLED=true`.
+
+See the [Keycloak upgrade guide](https://www.keycloak.org/docs/latest/upgrading/index.html)
+for complete migration notes.

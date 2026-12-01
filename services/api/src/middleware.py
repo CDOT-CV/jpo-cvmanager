@@ -53,8 +53,6 @@ def get_user_role(token) -> UserInfo | None:
 
 organization_required = {
     "/rsucounts": True,
-    "/rsu-msgfwd-query": True,
-    "/rsu-command": True,
     "/admin-new-rsu": False,
     "/admin-new-org": False,
     "/admin-org": False,
@@ -69,8 +67,6 @@ organization_required = {
 feature_tags: dict[str, FEATURE_KEYS_LITERAL | None] = {
     "/": None,
     "/rsucounts": FEATURE_KEYS_LITERAL.RSU,
-    "/rsu-msgfwd-query": FEATURE_KEYS_LITERAL.RSU,
-    "/rsu-command": FEATURE_KEYS_LITERAL.RSU,
     "/rsu-map-info": FEATURE_KEYS_LITERAL.RSU,
     "/admin-new-rsu": FEATURE_KEYS_LITERAL.RSU,
     "/admin-new-org": None,

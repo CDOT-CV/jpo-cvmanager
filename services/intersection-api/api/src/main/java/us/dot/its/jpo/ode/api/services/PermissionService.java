@@ -1,6 +1,5 @@
 package us.dot.its.jpo.ode.api.services;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -8,7 +7,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,10 +20,10 @@ import us.dot.its.jpo.ode.api.repositories.SnmpCredentialRepository;
 import us.dot.its.jpo.ode.api.repositories.UserRepository;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -95,11 +93,16 @@ public class PermissionService {
             return true;
         }
 
-        List<Organization> qualifiedOrgs = authToken.getQualifiedOrgList(UserRole.fromString(role));
+        var qualifiedOrgs = scopedOrganizations(authToken, UserRole.fromString(role));
+        return !qualifiedOrgs.isEmpty() && qualifiedOrgCheck.test(qualifiedOrgs);
+    }
+
+    private List<Organization> scopedOrganizations(CvManagerAuthToken authToken, UserRole role) {
+        List<Organization> qualifiedOrgs = authToken.getQualifiedOrgList(role);
 
         if (qualifiedOrgs == null || qualifiedOrgs.isEmpty()) {
             // No qualified organizations: deny access without hitting the repository
-            return false;
+            return List.of();
         }
 
         // Verify that organization header matches qualified orgs, if specified
@@ -112,13 +115,25 @@ public class PermissionService {
             if (matchingOrg == null) {
                 // If an organization is specified in the header, ensure it's in the qualified
                 // orgs list
-                return false;
+                return List.of();
             } else {
-                return qualifiedOrgCheck.test(List.of(matchingOrg));
+                return List.of(matchingOrg);
             }
         } else {
-            return qualifiedOrgCheck.test(qualifiedOrgs);
+            return qualifiedOrgs;
         }
+    }
+
+    public Set<String> visibleRsuIps(Set<String> ips, UserRole role) {
+        var token = getCvManagerAuthToken();
+        if (token.isSuperUser()) return ips;
+        var organizations = scopedOrganizations(token, role);
+        if (organizations.isEmpty() || ips.isEmpty()) return Set.of();
+        var addresses = ips.stream().map(RsuManagementService::toIpv4Address).toList();
+        return rsuRepository.findOwnedRsuIpsInOrganizations(organizations, addresses).stream()
+                .map(InetAddress::getHostAddress)
+                .filter(ips::contains)
+                .collect(Collectors.toSet());
     }
 
     /**
@@ -221,13 +236,7 @@ public class PermissionService {
 
     // Allow Connection if the users organization controls the specified RSU unit
     public boolean hasRsu(String rsuIP, String role) {
-        InetAddress ipv4Address;
-        try {
-            ipv4Address = InetAddress.getByName(rsuIP);
-        } catch (UnknownHostException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid RSU IP address: " + rsuIP, e);
-        }
-
+        InetAddress ipv4Address = RsuManagementService.toIpv4Address(rsuIP);
         return checkQualifiedOrgs(role,
                 qualifiedOrgs -> rsuRepository
                         .existsByIpv4AddressAndRsuOrganizationsOrganizationIn(
@@ -239,25 +248,24 @@ public class PermissionService {
     public boolean hasRsus(List<String> rsuIP, String role) {
         List<InetAddress> ipv4Addresses = new ArrayList<>();
         for (String ip : rsuIP) {
-            try {
-                ipv4Addresses.add(InetAddress.getByName(ip));
-            } catch (UnknownHostException e) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid RSU IP address: " + ip, e);
-            }
+            ipv4Addresses.add(RsuManagementService.toIpv4Address(ip));
         }
 
         return checkQualifiedOrgs(role, qualifiedOrgs -> rsuRepository.findAllowedRsuIpsInOrganizations(qualifiedOrgs)
                 .containsAll(ipv4Addresses));
     }
 
-    // Allow Connection if the user's organization owns the specified RSU unit
+    /**
+     * Checks the minimum role in the owning organization. Ownership currently means
+     * ownership of the RSU's SSH credential, not membership in its viewing
+     * organizations. Controllers should use these shared ownership helpers rather
+     * than query credentials.
+     *
+     * @see #findUnauthorizedRsus(List, String)
+     */
+    // TODO: Use direct RSU ownership when that data model is available.
     public boolean isRsuOwner(String rsuIP, String role) {
-        InetAddress ipv4Address;
-        try {
-            ipv4Address = InetAddress.getByName(rsuIP);
-        } catch (UnknownHostException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid RSU IP address: " + rsuIP, e);
-        }
+        InetAddress ipv4Address = RsuManagementService.toIpv4Address(rsuIP);
 
         return checkQualifiedOrgs(role,
                 qualifiedOrgs -> rsuRepository
@@ -268,7 +276,9 @@ public class PermissionService {
      * Computes which of the given RSU IPs the current user's organization does
      * NOT own. Used by multi-RSU operations that need to report every
      * inaccessible RSU (not just a blanket 403) and stop the whole request if any
-     * RSU is not owned.
+     * RSU is not owned. Uses the same SSH-credential ownership rule as
+     * {@link #isRsuOwner(String, String)}; a viewing association alone is
+     * insufficient.
      *
      * @param rsuIPs the RSU IP addresses to check
      * @param role   required minimum role
@@ -278,11 +288,7 @@ public class PermissionService {
     public List<String> findUnauthorizedRsus(List<String> rsuIPs, String role) {
         List<InetAddress> ipv4Addresses = new ArrayList<>();
         for (String ip : rsuIPs) {
-            try {
-                ipv4Addresses.add(InetAddress.getByName(ip));
-            } catch (UnknownHostException e) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid RSU IP address: " + ip, e);
-            }
+            ipv4Addresses.add(RsuManagementService.toIpv4Address(ip));
         }
 
         CvManagerAuthToken authToken = getCvManagerAuthToken();

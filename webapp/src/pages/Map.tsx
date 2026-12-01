@@ -87,7 +87,11 @@ import {
 import './css/MsgMap.css'
 import './css/Map.css'
 import { WZDxFeature } from '../models/wzdx/WzdxWorkZoneFeed42'
-import { selectIntersections, selectSelectedIntersection, setSelectedIntersectionId } from '../generalSlices/intersectionSlice'
+import {
+  selectIntersections,
+  selectSelectedIntersection,
+  setSelectedIntersectionId,
+} from '../generalSlices/intersectionSlice'
 import { useDispatch, useSelector } from 'react-redux'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import { RootState } from '../store'
@@ -111,7 +115,7 @@ import {
 } from '../features/menu/menuSlice'
 import { MapLayer } from '../models/MapLayer'
 import { toast } from 'react-hot-toast'
-import { RoomOutlined } from '@mui/icons-material'
+import RoomOutlined from '@mui/icons-material/RoomOutlined'
 import { selectHaasLocationData } from '../generalSlices/haasAlertSlice'
 import { HaasLocationProperties } from '../models/haas/HaasWebsocketLocation'
 import { HaasAlertVisualization } from '../components/HaasAlertVisualization'
@@ -124,7 +128,8 @@ import { selectToken } from '../generalSlices/userSlice'
 
 import { MessageType } from '../models/MessageTypes'
 import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
-import { formatScmsExpiration, useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
+import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
+import { StatusRetryAlert } from '../components/StatusRetryAlert'
 import { RSU_POINT_LAYER_ID, RsuMapLayer } from '../components/map-layers/RsuMapLayer'
 import {
   INTERSECTION_ICON_ID,
@@ -140,15 +145,21 @@ import {
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 import { useGetGeoMsgDataMutation } from '../features/api/geoMsgApiSlice'
 
+import {
+  getOnlineStatus,
+  getScmsStatus,
+  getStatusLabel,
+  getStatusColor,
+  getStatusTextColor,
+  getStatusMarkerColor,
+  getScmsExpirationDisplay,
+  getLastOnlineDisplay,
+} from '../utils/rsu-status'
+
 const MILLISECONDS_PER_MINUTE = 60000
 const EMPTY_WZDX_FEATURES: WZDxFeature[] = []
 const EMPTY_WZDX_DATA = { type: 'FeatureCollection' as const, features: EMPTY_WZDX_FEATURES }
-const MAP_CLICK_LAYER_IDS = [
-  'geoMsgPointLayer',
-  RSU_POINT_LAYER_ID,
-  INTERSECTION_POINT_LAYER_ID,
-  WZDX_POINT_LAYER_ID,
-]
+const MAP_CLICK_LAYER_IDS = ['geoMsgPointLayer', RSU_POINT_LAYER_ID, INTERSECTION_POINT_LAYER_ID, WZDX_POINT_LAYER_ID]
 
 const serializeTimestampAsUtc = (value: string): string => {
   const dateTime = DateTime.fromISO(value)
@@ -228,19 +239,6 @@ const WzdxPopupTable = ({ feature }: { feature: WZDxFeature }) => {
   )
 }
 
-const getRsuDisplayColor = (displayType: string, onlineStatus: string, scmsStatus: boolean | null) => {
-  if (displayType === 'online') {
-    if (onlineStatus === 'online') return '#A1D363'
-    if (onlineStatus === 'unstable') return '#D1A711'
-    if (onlineStatus === 'offline') return '#E94F37'
-  } else if (displayType === 'scms') {
-    if (scmsStatus === true) return '#A1D363'
-    if (scmsStatus === false) return '#E94F37'
-  }
-
-  return '#B0B0B0'
-}
-
 const calculateTimeWindow = (baseDate: string | Date, offset: number, step: number) => {
   const start = new Date(new Date(baseDate).getTime() + MILLISECONDS_PER_MINUTE * offset * step)
   const end = new Date(start.getTime() + MILLISECONDS_PER_MINUTE * step)
@@ -284,10 +282,10 @@ function MapPage() {
   const organization = useSelector(selectOrganizationName)
   const rsuData = useSelector(selectRsuData)
   const selectedRsu = useSelector(selectSelectedRsu)
-  const { data: issScmsStatusData = {} } = useGetScmsStatusQuery(organization, { skip: !organization })
-  const { data: rsuOnlineStatus = {} } = useGetRsuOnlineStatusesQuery(organization, { skip: !organization })
+  const scmsStatusQuery = useGetScmsStatusQuery(organization, { skip: !organization })
+  const onlineStatusQuery = useGetRsuOnlineStatusesQuery(organization, { skip: !organization })
   const rsuIpv4 = useSelector(selectRsuIpv4)
-  const { data: selectedRsuLastOnline } = useGetRsuLastOnlineQuery(rsuIpv4 ?? '', {
+  const lastOnlineQuery = useGetRsuLastOnlineQuery(rsuIpv4 ?? '', {
     skip: !rsuIpv4,
   })
   const addConfigPoint = useSelector(selectAddConfigPoint)
@@ -492,6 +490,21 @@ function MapPage() {
     setMsgViewerSliderEndDate(localEndDate)
   }, [startGeoMsgDate, filterOffset, filterStep])
 
+  const dateChanged = React.useCallback(
+    (e: Date, type: 'start' | 'end') => {
+      try {
+        const date = DateTime.fromISO(e.toISOString())
+        date.setZone(DateTime.local().zoneName)
+        dispatch(updateGeoMsgDate({ type, date: date.toString() }))
+      } catch (err) {
+        if (err instanceof Error) {
+          console.error('Encountered issue updating date: ', err instanceof Error ? err.message : err)
+        }
+      }
+    },
+    [dispatch]
+  )
+
   useEffect(() => {
     if (!startGeoMsgDate) {
       dateChanged(new Date(), 'start')
@@ -499,7 +512,7 @@ function MapPage() {
     if (!endGeoMsgDate) {
       dateChanged(new Date(), 'end')
     }
-  }, [dispatch])
+  }, [dispatch, startGeoMsgDate, endGeoMsgDate, wzdxFeatures.length, dateChanged])
 
   const createPointFeature = (point: number[]): GeoJSON.Feature<GeoJSON.Geometry> => {
     return {
@@ -608,38 +621,6 @@ function MapPage() {
     } as GeoJSON.Feature<GeoJSON.Geometry>
   }, [configCoordinates, addConfigPoint, previewPoint])
 
-  // Effect for handling point source updates msg-viewer-layer
-  useEffect(() => {
-    // if the msg-viewer-layer is not active, exit the effect
-    if (!activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)) return
-
-    const pointSourceFeatures: Array<GeoJSON.Feature<GeoJSON.Geometry>> = []
-
-    // Handle case when we have message data
-    if ((geoMsgData?.length ?? 0) > 0) {
-      // Filter messages within the selected time range and preserve properties
-      geoMsgData.forEach((message) => {
-        const messageDate = new Date(message['properties']['timeStamp'])
-        if (isDateInRange(messageDate, msgViewerSliderStartDate, msgViewerSliderEndDate)) {
-          // Create a new feature with all original properties
-          const feature: GeoJSON.Feature<GeoJSON.Geometry> = {
-            type: 'Feature',
-            geometry: message.geometry,
-            properties: {
-              ...message.properties,
-            },
-          }
-          pointSourceFeatures.push(feature)
-        }
-      })
-    }
-
-    setGeoMsgPointSource((prevPointSource) => ({
-      ...prevPointSource,
-      features: pointSourceFeatures,
-    }))
-  }, [geoMsgData, msgViewerSliderStartDate, msgViewerSliderEndDate, activeLayers, filter])
-
   // Helper function to calculate the maximum offset based on the start and end dates and the step
   const calculateMaxOffset = (start: string | Date, end: string | Date, step: number) => {
     return Math.floor((new Date(end).getTime() - new Date(start).getTime()) / (step * MILLISECONDS_PER_MINUTE))
@@ -700,6 +681,21 @@ function MapPage() {
     }
   }, [rsuData, rsuCounts])
 
+  const {
+    currentData: onlineData,
+    isLoading: onlineLoading,
+    isFetching: onlineFetching,
+    isError: onlineError,
+    isUninitialized: onlineUninitialized,
+  } = onlineStatusQuery
+  const {
+    currentData: scmsData,
+    isLoading: scmsLoading,
+    isFetching: scmsFetching,
+    isError: scmsError,
+    isUninitialized: scmsUninitialized,
+  } = scmsStatusQuery
+
   const rsuPointData = useMemo(
     () =>
       ({
@@ -708,13 +704,22 @@ function MapPage() {
           .filter((rsu) => selectedVendor === 'Select Vendor' || rsu.properties.manufacturer_name === selectedVendor)
           .map((rsu) => {
             const ip = rsu.properties.ipv4_address
-            const onlineStatus = Object.prototype.hasOwnProperty.call(rsuOnlineStatus, ip)
-              ? rsuOnlineStatus[ip].current_status
-              : 'offline'
-            const scmsStatus =
-              Object.prototype.hasOwnProperty.call(issScmsStatusData, ip) && issScmsStatusData[ip]
-                ? issScmsStatusData[ip].health
-                : null
+            const status =
+              displayType === 'online'
+                ? getOnlineStatus(ip, {
+                    currentData: onlineData,
+                    isLoading: onlineLoading,
+                    isFetching: onlineFetching,
+                    isError: onlineError,
+                    isUninitialized: onlineUninitialized,
+                  })
+                : getScmsStatus(ip, {
+                    currentData: scmsData,
+                    isLoading: scmsLoading,
+                    isFetching: scmsFetching,
+                    isError: scmsError,
+                    isUninitialized: scmsUninitialized,
+                  })
 
             return {
               type: 'Feature' as const,
@@ -722,12 +727,26 @@ function MapPage() {
               geometry: rsu.geometry,
               properties: {
                 ipv4_address: ip,
-                display_color: getRsuDisplayColor(displayType, onlineStatus, scmsStatus),
+                display_color: getStatusMarkerColor(status),
               },
             }
           }),
       }) as GeoJSON.FeatureCollection<GeoJSON.Point>,
-    [displayType, issScmsStatusData, rsuData, rsuOnlineStatus, selectedVendor]
+    [
+      displayType,
+      rsuData,
+      selectedVendor,
+      onlineData,
+      onlineLoading,
+      onlineFetching,
+      onlineError,
+      onlineUninitialized,
+      scmsData,
+      scmsLoading,
+      scmsFetching,
+      scmsError,
+      scmsUninitialized,
+    ]
   )
 
   const intersectionPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
@@ -750,16 +769,6 @@ function MapPage() {
     }),
     [intersectionsList]
   )
-
-  function dateChanged(e: Date, type: 'start' | 'end') {
-    try {
-      const date = DateTime.fromISO(e.toISOString())
-      date.setZone(DateTime.local().zoneName)
-      dispatch(updateGeoMsgDate({ type, date: date.toString() }))
-    } catch (err) {
-      console.error('Encountered issue updating date: ', err.message)
-    }
-  }
 
   const addGeoMsgPointToCoordinates = (point: { lat: number; lng: number }) => {
     const pointArray = [point.lng, point.lat]
@@ -811,16 +820,8 @@ function MapPage() {
     setSelectedWZDxMarker(null)
   }
 
-  const isOnline = () => {
-    return selectedRsuLastOnline?.last_online ? new Date(selectedRsuLastOnline.last_online).toLocaleString() : 'No Data'
-  }
-
-  const getStatus = () => {
-    return rsuIpv4 in rsuOnlineStatus &&
-      Object.prototype.hasOwnProperty.call(rsuOnlineStatus[rsuIpv4], 'current_status')
-      ? rsuOnlineStatus[rsuIpv4].current_status
-      : 'Offline'
-  }
+  const selectedOnlineStatus = getOnlineStatus(rsuIpv4, onlineStatusQuery)
+  const selectedScmsStatus = getScmsStatus(rsuIpv4, scmsStatusQuery)
 
   const handleScmsStatus = () => {
     setDisplayType('scms')
@@ -912,6 +913,38 @@ function MapPage() {
       tag: 'haas',
     },
   }
+
+  // Effect for handling point source updates msg-viewer-layer
+  useEffect(() => {
+    // if the msg-viewer-layer is not active, exit the effect
+    if (!activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)) return
+
+    const pointSourceFeatures: Array<GeoJSON.Feature<GeoJSON.Geometry>> = []
+
+    // Handle case when we have message data
+    if ((geoMsgData?.length ?? 0) > 0) {
+      // Filter messages within the selected time range and preserve properties
+      geoMsgData.forEach((message) => {
+        const messageDate = new Date(message['properties']['timeStamp'])
+        if (isDateInRange(messageDate, msgViewerSliderStartDate, msgViewerSliderEndDate)) {
+          // Create a new feature with all original properties
+          const feature: GeoJSON.Feature<GeoJSON.Geometry> = {
+            type: 'Feature',
+            geometry: message.geometry,
+            properties: {
+              ...message.properties,
+            },
+          }
+          pointSourceFeatures.push(feature)
+        }
+      })
+    }
+
+    setGeoMsgPointSource((prevPointSource) => ({
+      ...prevPointSource,
+      features: pointSourceFeatures,
+    }))
+  }, [geoMsgData, msgViewerSliderStartDate, msgViewerSliderEndDate, activeLayers, filter, MAP_LAYERS.MSG_VIEWER.id])
 
   const toggleLayer = (id: string) => {
     dispatch(toggleLayerActive(id))
@@ -1006,7 +1039,9 @@ function MapPage() {
     toast.promise(responsePromise, {
       loading: `Retrieving ${requestBody.msg_type} Data`,
       success: (features) =>
-        Array.isArray(features) ? `Retrieved ${features.length.toLocaleString()} messages` : 'No data returned from API',
+        Array.isArray(features)
+          ? `Retrieved ${features.length.toLocaleString()} messages`
+          : 'No data returned from API',
       error: (error) => `Query failed: ${getGeoMsgApiErrorMessage(error)}`,
     })
 
@@ -1044,6 +1079,10 @@ function MapPage() {
   return (
     <div className="container">
       <div className="menu-container map-control-container">
+        <ConditionalRenderRsu>
+          <StatusRetryAlert statusName="Online" query={onlineStatusQuery} />
+          <StatusRetryAlert statusName="SCMS" query={scmsStatusQuery} />
+        </ConditionalRenderRsu>
         <Accordion
           style={{ backgroundColor: theme.palette.background.paper }}
           disableGutters={true}
@@ -1470,9 +1509,7 @@ function MapPage() {
               )}
             </div>
           )}
-          {activeLayers.includes(MAP_LAYERS.WZDX.id) && (
-            <WzdxMapLayer data={safeWzdxData} />
-          )}
+          {activeLayers.includes(MAP_LAYERS.WZDX.id) && <WzdxMapLayer data={safeWzdxData} />}
           {selectedWZDxMarker ? (
             <Popup
               latitude={selectedWZDxMarker.coordinates[1]}
@@ -1494,9 +1531,7 @@ function MapPage() {
               <div>SELECTED {selectedIntersection.intersectionID}</div>
             </Popup>
           )}
-          {activeLayers.includes(MAP_LAYERS.INTERSECTION.id) && (
-            <IntersectionMapLayer data={intersectionPointData} />
-          )}
+          {activeLayers.includes(MAP_LAYERS.INTERSECTION.id) && <IntersectionMapLayer data={intersectionPointData} />}
           {selectedRsu ? (
             <Popup
               latitude={selectedRsu.geometry.coordinates[1]}
@@ -1511,51 +1546,40 @@ function MapPage() {
               maxWidth="350px"
               className="rsu-popup"
             >
-              <Box>
-                {/* Header Section */}
-                <Grid2
-                  container
-                  columnSpacing={0.5}
-                  rowSpacing={0}
+              <Box sx={{ width: 350, maxWidth: 'calc(100vw - 32px)' }}>
+                {/* Reserve the right edge for Mapbox's absolute-positioned close button. */}
+                <Box
                   sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
+                    gap: '4px 8px',
                     color: theme.palette.text.secondary,
                     backgroundColor: theme.palette.background.paper,
-                    paddingY: '8px',
+                    padding: '8px 40px 8px 16px',
                   }}
                 >
-                  <Grid2 size={1} display="flex" justifyContent="flex-start" sx={{ ml: '16px' }}>
-                    <RoomOutlined color="info" fontSize="medium" />
-                  </Grid2>
-                  <Grid2 size={5}>
-                    <Typography fontSize="Medium" color={theme.palette.text.primary} className="museo-slab">
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: '4px', minWidth: 0 }}>
+                    <RoomOutlined color="info" fontSize="medium" sx={{ flexShrink: 0 }} />
+                    <Typography fontSize="medium" color={theme.palette.text.primary} className="museo-slab">
                       {selectedRsu.properties.primary_route} Milepost {selectedRsu.properties.milepost}
                     </Typography>
-                  </Grid2>
-                  <Grid2 size={5} justifyContent="flex-start">
-                    <Box
-                      style={{
-                        color: theme.palette.text.primary,
-                        backgroundColor:
-                          getStatus().toLowerCase() === 'online'
-                            ? theme.palette.success.dark
-                            : getStatus().toLowerCase() === 'unstable'
-                              ? theme.palette.warning.main
-                              : theme.palette.error.dark,
-                        width: '4rem',
-                        height: '1.5rem',
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderRadius: '1rem',
-                      }}
-                    >
-                      <Typography fontSize="medium">{getStatus()}</Typography>
-                    </Box>
-                  </Grid2>
-                  <Grid2 size={4} justifyContent="flex-start" sx={{ ml: '16px' }}>
-                    <Typography fontSize="small">{rsuIpv4}</Typography>
-                  </Grid2>
-                </Grid2>
+                  </Box>
+                  <Box
+                    sx={{
+                      color: theme.palette.getContrastText(getStatusColor(selectedOnlineStatus, theme)),
+                      backgroundColor: getStatusColor(selectedOnlineStatus, theme),
+                      padding: '0 8px',
+                      height: '1.5rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      borderRadius: '1rem',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Typography fontSize="medium">{getStatusLabel(selectedOnlineStatus)}</Typography>
+                  </Box>
+                  <Typography fontSize="small" sx={{ gridColumn: '1 / -1' }}>{rsuIpv4}</Typography>
+                </Box>
 
                 {/* Body Section */}
                 <Grid2
@@ -1574,7 +1598,7 @@ function MapPage() {
                     </Typography>
                   </Grid2>
                   <Grid2 size={6} justifyContent="flex-start">
-                    <Typography fontSize="medium">{isOnline()}</Typography>
+                    <Typography fontSize="medium">{getLastOnlineDisplay(lastOnlineQuery)}</Typography>
                   </Grid2>
                   <Grid2 size={5} justifyContent="flex-start">
                     <Typography fontSize="medium" sx={{ ml: '16px' }}>
@@ -1582,32 +1606,18 @@ function MapPage() {
                     </Typography>
                   </Grid2>
                   <Grid2 size={6} justifyContent="flex-start">
-                    {rsuIpv4 in issScmsStatusData && issScmsStatusData[rsuIpv4] ? (
-                      <Grid2 container>
-                        <Grid2 size={12} justifyContent="flex-start">
-                          <Typography
-                            sx={{
-                              color: issScmsStatusData[rsuIpv4].health
-                                ? theme.palette.success.light
-                                : theme.palette.error.light,
-                            }}
-                          >
-                            {issScmsStatusData[rsuIpv4].health ? 'Healthy' : 'Unhealthy'}
-                          </Typography>
-                        </Grid2>
-                        <Grid2 size={12}>
-                          <Typography fontSize="small">
-                            {issScmsStatusData[rsuIpv4].expiration
-                              ? formatScmsExpiration(issScmsStatusData[rsuIpv4].expiration)
-                              : 'Never downloaded certificates'}
-                          </Typography>
-                        </Grid2>
+                    <Grid2 container>
+                      <Grid2 size={12} justifyContent="flex-start">
+                        <Typography sx={{ color: getStatusTextColor(selectedScmsStatus, theme) }}>
+                          {getStatusLabel(selectedScmsStatus)}
+                        </Typography>
                       </Grid2>
-                    ) : (
-                      <>
-                        <Typography fontSize="medium">RSU is not enrolled with ISS SCMS</Typography>
-                      </>
-                    )}
+                      <Grid2 size={12}>
+                        <Typography fontSize="small">
+                          {getScmsExpirationDisplay(rsuIpv4, scmsStatusQuery)}
+                        </Typography>
+                      </Grid2>
+                    </Grid2>
                   </Grid2>
                 </Grid2>
 
@@ -1624,6 +1634,9 @@ function MapPage() {
                   <Typography fontSize="small" sx={{ margin: '10px 0px 0px 16px' }}>
                     {selectedRsu.properties.manufacturer_name} #
                     {selectedRsu.properties.serial_number ? selectedRsu.properties.serial_number : 'Unknown'}
+                  </Typography>
+                  <Typography fontSize="small" sx={{ margin: '4px 16px 0px', overflowWrap: 'anywhere' }}>
+                    Firmware: {selectedRsu.properties.firmware_version || 'Unknown'}
                   </Typography>
                 </Box>
                 <ConditionalRenderRsuStatusMonitor>
@@ -1643,9 +1656,7 @@ function MapPage() {
               onIncidentClose={() => setSelectedHaasIncident(null)}
             />
           )}
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && (
-            <RsuMapLayer data={rsuPointData} />
-          )}
+          {activeLayers.includes(MAP_LAYERS.RSU.id) && <RsuMapLayer data={rsuPointData} />}
         </Map>
       </Container>
 
