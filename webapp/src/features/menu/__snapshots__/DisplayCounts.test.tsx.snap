@@ -171,7 +171,7 @@ exports[`should take a snapshot 1`] = `
           <label
             class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-shrink MuiInputLabel-sizeMedium MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiFormLabel-filled MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-shrink MuiInputLabel-sizeMedium MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
             data-shrink="true"
-            for="counts-msg-dropdown"
+            id="counts-msg-label"
           >
             Message Type
           </label>
@@ -181,7 +181,7 @@ exports[`should take a snapshot 1`] = `
             <div
               aria-expanded="false"
               aria-haspopup="listbox"
-              aria-labelledby="counts-msg-dropdown"
+              aria-labelledby="counts-msg-label counts-msg-dropdown"
               class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input css-mocked-MuiNativeSelect-root-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
               id="counts-msg-dropdown"
               role="combobox"
@@ -222,60 +222,141 @@ exports[`should take a snapshot 1`] = `
         </div>
       </div>
       <div
-        class="table"
+        class="MuiTableContainer-root css-mocked-MuiTableContainer-root"
       >
-        <div
-          class="header"
+        <table
+          aria-label="Fleet message counts"
+          class="MuiTable-root css-mocked-MuiTable-root"
         >
-          <div
-            style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
+          <thead
+            class="MuiTableHead-root css-mocked-MuiTableHead-root"
           >
-            RSU
-          </div>
-          <div
-            style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
-          >
-            Road
-          </div>
-          <div
-            style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
-          >
-            Input
-          </div>
-          <div
-            style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
-          >
-            Processed
-          </div>
-        </div>
-        <div
-          class="body"
-        >
-          <div
-            class="row"
-          >
-            <div
-              style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
+            <tr
+              class="MuiTableRow-root MuiTableRow-head css-mocked-MuiTableRow-root"
             >
-              10.0.0.11
-            </div>
-            <div
-              style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                scope="col"
+              >
+                <span
+                  class="MuiButtonBase-root MuiTableSortLabel-root MuiTableSortLabel-directionAsc css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                  role="button"
+                  tabindex="0"
+                >
+                  RSU
+                  <svg
+                    aria-hidden="true"
+                    class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                    data-testid="ArrowDownwardIcon"
+                    focusable="false"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"
+                    />
+                  </svg>
+                </span>
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                scope="col"
+              >
+                <span
+                  class="MuiButtonBase-root MuiTableSortLabel-root MuiTableSortLabel-directionAsc css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                  role="button"
+                  tabindex="0"
+                >
+                  Road
+                  <svg
+                    aria-hidden="true"
+                    class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                    data-testid="ArrowDownwardIcon"
+                    focusable="false"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"
+                    />
+                  </svg>
+                </span>
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                scope="col"
+              >
+                <span
+                  class="MuiButtonBase-root MuiTableSortLabel-root MuiTableSortLabel-directionAsc css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                  role="button"
+                  tabindex="0"
+                >
+                  Ingested
+                  <svg
+                    aria-hidden="true"
+                    class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                    data-testid="ArrowDownwardIcon"
+                    focusable="false"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"
+                    />
+                  </svg>
+                </span>
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                scope="col"
+              >
+                <span
+                  class="MuiButtonBase-root MuiTableSortLabel-root MuiTableSortLabel-directionAsc css-mocked-MuiButtonBase-root-MuiTableSortLabel-root"
+                  role="button"
+                  tabindex="0"
+                >
+                  Processed
+                  <svg
+                    aria-hidden="true"
+                    class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiTableSortLabel-icon MuiTableSortLabel-iconDirectionAsc css-mocked-MuiSvgIcon-root-MuiTableSortLabel-icon"
+                    data-testid="ArrowDownwardIcon"
+                    focusable="false"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"
+                    />
+                  </svg>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody
+            class="MuiTableBody-root css-mocked-MuiTableBody-root"
+          >
+            <tr
+              class="MuiTableRow-root MuiTableRow-hover css-mocked-MuiTableRow-root"
             >
-              I25
-            </div>
-            <div
-              style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
-            >
-              100
-            </div>
-            <div
-              style="border-bottom: 1px solid rgba(0, 0, 0, 0.87);"
-            >
-              95
-            </div>
-          </div>
-        </div>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+              >
+                10.0.0.11
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+              >
+                I25
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+              >
+                100
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+              >
+                95
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
