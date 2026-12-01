@@ -37,11 +37,6 @@ public class WzdxService {
         try {
             response = restTemplate.getForEntity(uri, String.class);
 
-            if (response.getStatusCode().isError()) {
-                log.error("WZDX GET request failed with status code {}", response.getStatusCode());
-                throw new ResponseStatusException(response.getStatusCode(), "WZDX GET request failed");
-            }
-
             return response.getBody();
         } catch (RestClientException e) {
             log.error("Failed to retrieve WZDX API response", e.getCause());
