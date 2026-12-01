@@ -20,6 +20,7 @@ import {
   Alert, Box, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Table,
   TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography,
 } from '@mui/material'
+import { mapPanelTableFrameSx, mapPanelTableSortSx, mapPanelTableSx } from '../../styles/map-panel-table'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import { getRsuCountsErrorMessage } from '../api/rsuCountsApiSlice'
 import { useFleetMessageCounts } from './useFleetMessageCounts'
@@ -144,18 +145,16 @@ const DisplayCounts = () => {
         {!errorMessage && longRange && (
           <Alert severity="warning">Time ranges longer than seven days may take longer to load.</Alert>
         )}
-        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <TableContainer sx={mapPanelTableFrameSx}>
           <Table
             size="small"
             aria-label="Fleet message counts"
             sx={{
-              tableLayout: 'fixed',
-              '& .MuiTableCell-root': { px: 0.75, py: 1, overflowWrap: 'anywhere' },
-              '& .MuiTableSortLabel-root': { position: 'relative' },
-              '& .MuiTableSortLabel-icon': { position: 'absolute', left: '100%', fontSize: 14, m: 0 },
+              ...mapPanelTableSx,
+              ...mapPanelTableSortSx,
             }}
           >
-            <TableHead sx={{ bgcolor: 'custom.tableHeaderBackground' }}>
+            <TableHead>
               <TableRow>
                 {columns.map(({ key, label }) => (
                   <TableCell key={key} align="center" sortDirection={sort?.column === key ? sort.direction : false}>

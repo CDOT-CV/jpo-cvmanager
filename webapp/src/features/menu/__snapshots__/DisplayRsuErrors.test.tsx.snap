@@ -268,7 +268,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
         </div>
       </section>
       <div
-        class="admin-table MuiBox-root css-1971fya"
+        class="admin-table MuiBox-root css-1o07qs5"
       >
         <div
           class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation2 css-mocked-MuiPaper-root"
@@ -293,9 +293,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                         class="MuiTableRow-root MuiTableRow-head css-mocked-MuiTableRow-root"
                       >
                         <th
-                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
-                          style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: 30%;"
+                          style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: 30%;"
                         >
                           <div
                             aria-describedby="rfd-hidden-text-24-hidden-text-144"
@@ -335,9 +335,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           </div>
                         </th>
                         <th
-                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
-                          style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
+                          style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
                             aria-describedby="rfd-hidden-text-24-hidden-text-144"
@@ -377,9 +377,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           </div>
                         </th>
                         <th
-                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
-                          style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
+                          style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
                             aria-describedby="rfd-hidden-text-24-hidden-text-144"
@@ -419,9 +419,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           </div>
                         </th>
                         <th
-                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                           scope="col"
-                          style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
+                          style="background-color: rgb(0, 0, 0); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
                             aria-describedby="rfd-hidden-text-24-hidden-text-144"
@@ -470,11 +470,11 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                         data-testid="mtablebodyrow"
                         index="0"
                         level="0"
-                        style="overflow-wrap: break-word; border: 1px solid rgba(0, 0, 0, 0.1); background-color: inherit;"
+                        style="overflow-wrap: break-word; background-color: inherit;"
                       >
                         <td
                           aria-label=""
-                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignLeft MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
                           data-mui-internal-clone-element="true"
                           data-testid="mtablecell"
                           style="color: inherit; width: 0px; box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
@@ -506,7 +506,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                         </td>
                         <td
                           aria-label=""
-                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignLeft MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
                           data-mui-internal-clone-element="true"
                           data-testid="mtablecell"
                           style="color: inherit; width: calc(0.3333333333333333 * (0px - 0px - 30%)); box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
@@ -525,7 +525,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                         </td>
                         <td
                           aria-label=""
-                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignLeft MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
                           data-mui-internal-clone-element="true"
                           data-testid="mtablecell"
                           style="color: inherit; width: calc(0.3333333333333333 * (0px - 0px - 30%)); box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
@@ -544,7 +544,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                         </td>
                         <td
                           aria-label=""
-                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignLeft MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
+                          class="MuiTableCell-root MuiTableCell-body MuiTableCell-alignCenter MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
                           data-mui-internal-clone-element="true"
                           data-testid="mtablecell"
                           style="color: inherit; width: calc(0.3333333333333333 * (0px - 0px - 30%)); box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
