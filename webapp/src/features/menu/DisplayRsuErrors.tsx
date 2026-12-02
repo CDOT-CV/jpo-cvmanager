@@ -14,11 +14,12 @@ import { selectOrganizationName } from '../../generalSlices/userSlice'
 
 import GpsFixedSharp from '@mui/icons-material/GpsFixedSharp'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 
 import AdminTable from '../../components/AdminTable'
 import { StatusRetryAlert } from '../../components/StatusRetryAlert'
 import { setMapViewState } from '../../pages/mapSlice'
-import { Accordion, AccordionDetails, AccordionSummary, Box, Button, MenuItem, Stack, TextField, Typography, useTheme } from '@mui/material'
+import { Accordion, AccordionDetails, AccordionSummary, Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
@@ -233,17 +234,27 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           </div>
         </Stack>
       )}
-      <Stack direction="column" spacing={1} sx={{ px: 1, display: selectedRSU ? 'none' : 'flex' }}>
+      <Stack
+        direction="column"
+        spacing={1}
+        sx={{
+          px: 1,
+          display: selectedRSU ? 'none' : 'flex',
+          '& .MuiTablePagination-toolbar': { flex: '1 0 auto', pl: 2 },
+          '& .MuiTablePagination-spacer': { display: 'none' },
+          '& .MuiTablePagination-input': { mr: 'auto' },
+        }}
+      >
         <Stack direction="row" spacing={1} justifyContent="flex-end" role="group" aria-label="Fleet reports" sx={{ px: 1 }}>
           <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
-            Print Full Report
+            Print Fleet Summary
           </Button>
           <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
-            Print Error Report
+            Print Fleet Errors
           </Button>
         </Stack>
         <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
-          <Stack direction="row" gap={0.5} flexWrap="wrap" aria-label="Filter by health" role="group">
+          <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" aria-label="Filter by health" role="group">
             {counts.map(({ id, label, count }) => (
               <Button
                 key={id}
@@ -256,6 +267,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                 {label} ({count})
               </Button>
             ))}
+            <Tooltip describeChild title="An RSU can count in more than one category.">
+              <IconButton aria-label="About health filter counts" size="small">
+                <InfoOutlinedIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
           </Stack>
           <Stack direction="row" spacing={1} sx={{ pt: 1 }}>
             <TextField
@@ -377,7 +393,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           selection={false}
           defaultPageSize={5}
           tableLayout="auto"
-          pageSizeOptions={[]}
+          pageSizeOptions={[5, 10, 25]}
         />
       </Stack>
       <div style={{ display: 'none' }}>
