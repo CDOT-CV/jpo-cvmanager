@@ -279,7 +279,18 @@ describe('main map device health', () => {
       const filters = await openFleetFilters()
       fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+      const statusButton = screen.getByRole('button', { name: 'RSU Status' })
+      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
       expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+
+      act(() => { store.dispatch(selectRsu(rsu)) })
+      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+      expect(statusButton).toHaveAttribute('aria-expanded', 'false')
+
+      act(() => { store.dispatch(selectRsu(null)) })
+      expect(await screen.findByRole('region', { name: 'Fleet filters' })).toBeInTheDocument()
+      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
+
       expect(mapIps()).toEqual([otherIp])
 
       act(() => { store.dispatch(selectRsu(rsu)) })
