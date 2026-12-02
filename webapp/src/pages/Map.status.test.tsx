@@ -1,4 +1,3 @@
-import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { setFleetFilters } from '../features/menu/menuSlice'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
@@ -17,6 +16,9 @@ import toast, { Toaster } from 'react-hot-toast'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
+
+// These tests exercise map and fleet status behavior. Configuration forms have their own tests.
+vi.mock('../features/menu/ConfigureRSU', () => ({ default: () => null }))
 
 vi.mock('react-map-gl', async () => {
   const { forwardRef } = await import('react')
@@ -190,14 +192,16 @@ describe('main map device health', () => {
 
   it('hides map controls and stops placement while preserving configuration and fleet access', async () => {
     const store = await renderMap(true)
-    fireEvent.click(screen.getByRole('radio', { name: 'SCMS Status' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add Points' }))
+    const viewer = screen.getByLabelText('RSU Viewer')
+    const statusButton = screen.getByRole('button', { name: 'RSU Status' })
+    fireEvent.click(screen.getByLabelText('SCMS Status'))
+    fireEvent.click(screen.getByLabelText('Add Points'))
     const coordinates = [[-105, 39], [-104, 39], [-104, 40], [-105, 39]]
     act(() => {
       store.dispatch(updateConfigPoints(coordinates))
       store.dispatch(selectRsu(rsu))
     })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
+    fireEvent.click(viewer)
     expect(screen.queryByRole('region', { name: 'RSU Health' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
     expect(useGetRsuOnlineStatusesQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: true }))
@@ -205,15 +209,15 @@ describe('main map device health', () => {
     expect(screen.queryByText('RSU Configuration')).not.toBeInTheDocument()
     expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
     expect(store.getState().config.value.configCoordinates).toEqual(coordinates)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+    fireEvent.click(statusButton)
     expect(screen.getByRole('region', { name: 'Fleet filters' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'RSU Viewer' })).not.toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'RSU Viewer' }))
-    expect(screen.getByRole('checkbox', { name: 'Add Points' })).not.toBeChecked()
+    expect(viewer).not.toBeChecked()
+    fireEvent.click(viewer)
+    expect(screen.getByLabelText('Add Points')).not.toBeChecked()
     expect(useGetRsuOnlineStatusesQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: false }))
     expect(useGetScmsStatusQuery).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ skip: false }))
-    expect(screen.getByRole('radio', { name: 'SCMS Status' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'Clear configuration points' })).toBeEnabled()
+    expect(screen.getByLabelText('SCMS Status')).toBeChecked()
+    expect(screen.getByLabelText('Clear configuration points')).toBeEnabled()
   })
 
   describe('fleet filters', () => {
@@ -276,7 +280,6 @@ describe('main map device health', () => {
     })
 
     it('restores RSU Status and its filters when a map selection closes', async () => {
-      vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
       const store = await renderMap(true, 2)
       const filters = await openFleetFilters()
       const statusButton = screen.getByRole('button', { name: 'RSU Status' })
