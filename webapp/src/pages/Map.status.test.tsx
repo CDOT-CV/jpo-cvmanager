@@ -74,7 +74,6 @@ describe('main map device health', () => {
   beforeEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = true
     vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [rsu] })
-    vi.spyOn(RsuApi, 'getWzdxData').mockResolvedValue({ features: [] } as any)
     vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetScmsStatusQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetRsuLastOnlineQuery).mockReturnValue({ isError: true } as any)
