@@ -27,9 +27,10 @@ python-keycloak==5.8.1
 paramiko==5.0.0
 scp==0.15.0
 waitress==3.0.2
-fastapi==0.110.0
-pydantic==2.6.2
-uvicorn==0.27.1
+fastapi==0.165.0
+pydantic==2.14.4
+starlette==1.10.0
+uvicorn==0.55.0
 pytest-asyncio==1.5.0
 aiofiles==24.1.0
 httpx==0.27.0
