@@ -16,7 +16,7 @@ vulnerabilities:
       The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
       PR #472 upgrades the image. Keep this exception while the major-version
       upgrade completes migration validation and review.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.3.7-r0; flyway
@@ -26,7 +26,7 @@ vulnerabilities:
       The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
       PR #472 upgrades the image. Keep this exception while the major-version
       upgrade completes migration validation and review.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.3.7-r0; flyway
@@ -36,7 +36,7 @@ vulnerabilities:
       The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
       PR #472 upgrades the image. Keep this exception while the major-version
       upgrade completes migration validation and review.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.8.13-r0; flyway
@@ -46,7 +46,7 @@ vulnerabilities:
       The Flyway 10 Alpine image still ships vulnerable GnuTLS. The upgraded
       image in PR #472 omits it. Keep this exception while the major-version
       upgrade completes migration validation and review.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.8.13-r0; flyway
@@ -56,7 +56,7 @@ vulnerabilities:
       The Flyway 10 Alpine image still ships vulnerable GnuTLS. The upgraded
       image in PR #472 omits it. Keep this exception while the major-version
       upgrade completes migration validation and review.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 4.2.17.Final, 4.1.137.Final; flyway
@@ -66,6 +66,6 @@ vulnerabilities:
       The Flyway 10 image still bundles Netty 4.1.94.Final. The scanned
       Intersection API and Kafka Connect images already have fixed versions.
       Keep this exception while the Flyway upgrade in PR #472 is reviewed.
-      Owner: @rylee-s. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
+      Owner: @drewjj. Tracking: https://dev.azure.com/SOC-OIT/CDOT/_workitems/edit/543352.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
