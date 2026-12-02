@@ -13,6 +13,7 @@ import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
 import { selectActiveLayers } from './mapSlice'
 import { updateConfigPoints } from '../generalSlices/configSlice'
+import toast, { Toaster } from 'react-hot-toast'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
@@ -88,6 +89,7 @@ describe('main map device health', () => {
   afterEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = originalRsuFeatureFlag
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it.each([
@@ -244,10 +246,10 @@ describe('main map device health', () => {
       const report = within(screen.getByText('RSU Summary').parentElement!)
 
       expect(filters.getByRole('button', { name: 'Unknown (2)' })).toBeInTheDocument()
-      fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
-      expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
       fireEvent.change(search, { target: { value: 'us36 milepost 2' } })
       expect(mapIps()).toEqual([])
+      fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
+      expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
       expect(mapIps()).toEqual([otherIp])
       expect(table.queryByText(ip)).not.toBeInTheDocument()
       expect(table.getByText(otherIp)).toBeInTheDocument()
@@ -277,11 +279,9 @@ describe('main map device health', () => {
       vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
       const store = await renderMap(true, 2)
       const filters = await openFleetFilters()
-      fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
       const statusButton = screen.getByRole('button', { name: 'RSU Status' })
       expect(statusButton).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+      fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
 
       act(() => { store.dispatch(selectRsu(rsu)) })
       expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
@@ -291,6 +291,8 @@ describe('main map device health', () => {
       expect(await screen.findByRole('region', { name: 'Fleet filters' })).toBeInTheDocument()
       expect(statusButton).toHaveAttribute('aria-expanded', 'true')
 
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
       expect(mapIps()).toEqual([otherIp])
 
       act(() => { store.dispatch(selectRsu(rsu)) })
@@ -301,7 +303,11 @@ describe('main map device health', () => {
     })
 
     it('limits bulk configuration to polygon matches visible through fleet filters', async () => {
-      vi.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [ip, otherIp] } as any)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+      render(<Toaster />)
+      const postRsuGeo = vi.spyOn(RsuApi, 'postRsuGeo')
+        .mockResolvedValueOnce({ status: 200, body: [ip] } as any)
+        .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as any)
       const store = await renderMap(false, 2)
       act(() => {
         store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
@@ -312,7 +318,32 @@ describe('main map device health', () => {
 
       act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
       fireEvent.click(configure)
+      expect(await screen.findByText('No RSUs in the selected area match the current filters.')).toBeInTheDocument()
+      act(() => { toast.remove('rsu-geometry-empty') })
+      fireEvent.click(configure)
       await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+      expect(postRsuGeo).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the latest bulk selection when an older geometry request finishes last', async () => {
+      type GeoResponse = Awaited<ReturnType<typeof RsuApi.postRsuGeo>>
+      let resolveOlder!: (response: GeoResponse) => void
+      vi.spyOn(RsuApi, 'postRsuGeo')
+        .mockReturnValueOnce(new Promise<GeoResponse>((resolve) => { resolveOlder = resolve }))
+        .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as GeoResponse)
+      const store = await renderMap(false, 2)
+      act(() => {
+        store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
+        store.dispatch(setFleetFilters({ search: ip }))
+      })
+      const configure = screen.getByRole('button', { name: 'Configure RSUs' })
+      fireEvent.click(configure)
+      act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
+      fireEvent.click(configure)
+      await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+
+      await act(async () => { resolveOlder({ status: 200, body: [ip] } as GeoResponse) })
+      expect(store.getState().config.value.configList).toEqual([otherIp])
     })
   })
 
