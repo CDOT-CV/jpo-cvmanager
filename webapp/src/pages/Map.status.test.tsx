@@ -246,6 +246,8 @@ describe('main map device health', () => {
       expect(filters.getByRole('button', { name: 'Unknown (2)' })).toBeInTheDocument()
       fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
       expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
+      fireEvent.change(search, { target: { value: 'us36 milepost 2' } })
+      expect(mapIps()).toEqual([])
       expect(mapIps()).toEqual([otherIp])
       expect(table.queryByText(ip)).not.toBeInTheDocument()
       expect(table.getByText(otherIp)).toBeInTheDocument()

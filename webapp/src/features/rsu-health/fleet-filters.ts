@@ -43,12 +43,18 @@ export const useFleetDevices = (
       return { rsu, online: getOnlineStatus(ip, onlineQuery), scms: getScmsStatus(ip, scmsQuery) }
     })
 
-    const terms = normalizeSearch(filters.search).trim().split(/\s+/).filter(Boolean)
+    const mileposts: number[] = []
+    const search = filters.search.replace(/\b(?:milepost|mile)\s+(\d+(?:\.\d+)?)(?=\s|$)/gi, (_, value: string) => {
+      mileposts.push(Number(value))
+      return ' '
+    })
+    const terms = normalizeSearch(search).trim().split(/\s+/).filter(Boolean)
     const candidates = devices.filter(({ rsu: { properties } }) => {
       if (filters.vendor && properties.manufacturer_name !== filters.vendor) return false
+      if (mileposts.some((milepost) => properties.milepost == null || Number(properties.milepost) !== milepost)) return false
 
       const searchable = normalizeSearch(
-        [properties.ipv4_address, properties.primary_route, 'Milepost', 'Mile', properties.milepost].join(' ')
+        [properties.ipv4_address, properties.primary_route, properties.milepost].join(' ')
       )
       return terms.every((term) => searchable.includes(term))
     })
