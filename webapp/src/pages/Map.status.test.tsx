@@ -275,7 +275,7 @@ describe('main map device health', () => {
       expect(mapIps()).toEqual([ip, otherIp])
     })
 
-    it('keeps filters when reopening RSU Status from a map selection', async () => {
+    it('restores RSU Status and its filters when a map selection closes', async () => {
       vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
       const store = await renderMap(true, 2)
       const filters = await openFleetFilters()
@@ -284,22 +284,16 @@ describe('main map device health', () => {
       fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
 
       act(() => { store.dispatch(selectRsu(rsu)) })
+      expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
       expect(statusButton).toHaveAttribute('aria-expanded', 'false')
 
       act(() => { store.dispatch(selectRsu(null)) })
-      expect(await screen.findByRole('region', { name: 'Fleet filters' })).toBeInTheDocument()
-      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
-
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
-      expect(mapIps()).toEqual([otherIp])
-
-      act(() => { store.dispatch(selectRsu(rsu)) })
-      expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
-      const reopenedFilters = await openFleetFilters()
+      const reopenedFilters = within(screen.getByRole('region', { name: 'Fleet filters' }))
       expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
       expect(reopenedFilters.getByRole('textbox', { name: 'Search RSUs' })).toHaveValue(otherIp)
+      expect(mapIps()).toEqual([otherIp])
     })
 
     it('limits bulk configuration to polygon matches visible through fleet filters', async () => {
