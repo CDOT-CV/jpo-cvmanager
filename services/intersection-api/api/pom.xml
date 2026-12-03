@@ -30,7 +30,6 @@
 
 		<!-- CVE overrides for remaining Trivy findings; remove once resolved dependencies are patched upstream. -->
 		<httpcore5.version>5.4.3</httpcore5.version>
-		<testng.version>7.5.1</testng.version>
 		<snappy-java.version>1.1.10.9</snappy-java.version>
 		<lz4-java.version>1.11.4</lz4-java.version>
 		<keycloak.version>26.0.13</keycloak.version>
@@ -52,19 +51,7 @@
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 	</properties>
 	<dependencies>
-		<!-- CVE overrides: update transitive codecs and keep TestNG out of the runtime image. -->
 		<!-- CVE override: mediate the vulnerable transitive Guava version from jpo-conflictmonitor. -->
-		<dependency>
-			<groupId>com.google.guava</groupId>
-			<artifactId>guava</artifactId>
-			<version>${guava.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>org.testng</groupId>
-			<artifactId>testng</artifactId>
-			<version>${testng.version}</version>
-			<scope>test</scope>
-		</dependency>
 		<dependency>
 			<groupId>org.xerial.snappy</groupId>
 			<artifactId>snappy-java</artifactId>
@@ -172,6 +159,10 @@
 				<exclusion>
 					<groupId>javax.ws.rs</groupId>
 					<artifactId>jsr311-api</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.codehaus.groovy</groupId>
+					<artifactId>groovy-testng</artifactId>
 				</exclusion>
 				<exclusion>
                     <groupId>org.apache.logging.log4j</groupId>
@@ -474,6 +465,11 @@
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
 			<dependency>
 				<groupId>com.google.cloud</groupId>
 				<artifactId>libraries-bom</artifactId>
