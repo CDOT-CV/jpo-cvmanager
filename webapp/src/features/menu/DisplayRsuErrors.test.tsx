@@ -422,10 +422,10 @@ describe('DisplayRsuErrors list navigation', () => {
   it('restores the fleet table sort, page, filters, and focus after viewing details', () => {
     mockRsuOnline()
     mockUseGetScmsStatusQuery.mockReturnValue({ currentData: {} } as any)
-    const fleet = Array.from({ length: 6 }, (_, index) => ({
+    const fleet = [6, 5, 4, 3, 2, 1].map((milepost) => ({
       ...testRsu,
-      id: index + 1,
-      properties: { ...testRsu.properties, ipv4_address: `10.0.0.${index + 1}`, milepost: index + 1 },
+      id: milepost,
+      properties: { ...testRsu.properties, ipv4_address: `10.0.0.${milepost}`, milepost },
     }))
     renderComponent({
       ...rsuPreloadedState,
@@ -435,18 +435,17 @@ describe('DisplayRsuErrors list navigation', () => {
     fireEvent.change(search, { target: { value: '10.0.0.' } })
     const sort = screen.getByText('Location', { selector: '[aria-sort]' })
     fireEvent.click(sort)
-    fireEvent.click(sort)
-    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    expect(sort).toHaveAttribute('aria-sort', 'ascending')
     fireEvent.click(screen.getByLabelText('Next Page', { selector: 'button' }))
-    const details = screen.getByLabelText('View details for 10.0.0.1')
+    const details = screen.getByLabelText('View details for 10.0.0.6')
     fireEvent.click(details)
     expect(screen.getByText('Send Error Summary Email', { selector: 'button' })).toBeVisible()
     const back = screen.getByText('Back to RSU list', { selector: 'button' })
     expect(back).toHaveFocus()
     fireEvent.click(back)
     expect(search).toHaveValue('10.0.0.')
-    expect(sort).toHaveAttribute('aria-sort', 'descending')
+    expect(sort).toHaveAttribute('aria-sort', 'ascending')
     expect(details).toHaveFocus()
-    expect(screen.queryByLabelText('View details for 10.0.0.6')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('View details for 10.0.0.1')).not.toBeInTheDocument()
   })
 })

@@ -10,17 +10,18 @@ import { setupStore } from '../store'
 import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
-import { selectActiveLayers } from './mapSlice'
-import { navigateToRsus } from './mapSlice'
-import { toast } from 'react-hot-toast'
+import { navigateToRsus, selectActiveLayers } from './mapSlice'
+import toast, { Toaster } from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
-import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
 const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions): import('mapbox-gl').CameraOptions | undefined => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
 const jumpTo = vi.fn()
+
+// These tests exercise map and fleet status behavior. Configuration forms have their own tests.
+vi.mock('../features/menu/ConfigureRSU', () => ({ default: () => null }))
 
 vi.mock('react-map-gl', async () => {
   const { forwardRef, useImperativeHandle } = await import('react')
@@ -104,6 +105,7 @@ describe('main map device health', () => {
   afterEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = originalRsuFeatureFlag
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it.each([
@@ -258,6 +260,8 @@ describe('main map device health', () => {
       const report = within(screen.getByText('RSU Summary').parentElement!)
 
       expect(filters.getByRole('button', { name: 'Unknown (2)' })).toBeInTheDocument()
+      fireEvent.change(search, { target: { value: 'us36 milepost 2' } })
+      expect(mapIps()).toEqual([])
       fireEvent.change(search, { target: { value: 'us36 milepost 12' } })
       expect(filters.getByRole('button', { name: 'Offline (0)' })).toBeInTheDocument()
       expect(mapIps()).toEqual([otherIp])
@@ -285,24 +289,32 @@ describe('main map device health', () => {
       expect(mapIps()).toEqual([ip, otherIp])
     })
 
-    it('keeps filters when reopening RSU Status from a map selection', async () => {
-      vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+    it('restores RSU Status and its filters when a map selection closes', async () => {
       const store = await renderMap(true, 2)
       const filters = await openFleetFilters()
+      const statusButton = screen.getByRole('button', { name: 'RSU Status' })
+      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
       fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
-      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
-      expect(mapIps()).toEqual([otherIp])
 
       act(() => { store.dispatch(selectRsu(rsu)) })
       expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
-      const reopenedFilters = await openFleetFilters()
+      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+      expect(statusButton).toHaveAttribute('aria-expanded', 'false')
+
+      act(() => { store.dispatch(selectRsu(null)) })
+      const reopenedFilters = within(screen.getByRole('region', { name: 'Fleet filters' }))
       expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+      expect(statusButton).toHaveAttribute('aria-expanded', 'true')
       expect(reopenedFilters.getByRole('textbox', { name: 'Search RSUs' })).toHaveValue(otherIp)
+      expect(mapIps()).toEqual([otherIp])
     })
 
     it('limits bulk configuration to polygon matches visible through fleet filters', async () => {
-      vi.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [ip, otherIp] } as any)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+      render(<Toaster />)
+      const postRsuGeo = vi.spyOn(RsuApi, 'postRsuGeo')
+        .mockResolvedValueOnce({ status: 200, body: [ip] } as any)
+        .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as any)
       const store = await renderMap(false, 2)
       act(() => {
         store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
@@ -313,7 +325,32 @@ describe('main map device health', () => {
 
       act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
       fireEvent.click(configure)
+      expect(await screen.findByText('No RSUs in the selected area match the current filters.')).toBeInTheDocument()
+      act(() => { toast.remove('rsu-geometry-empty') })
+      fireEvent.click(configure)
       await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+      expect(postRsuGeo).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the latest bulk selection when an older geometry request finishes last', async () => {
+      type GeoResponse = Awaited<ReturnType<typeof RsuApi.postRsuGeo>>
+      let resolveOlder!: (response: GeoResponse) => void
+      vi.spyOn(RsuApi, 'postRsuGeo')
+        .mockReturnValueOnce(new Promise<GeoResponse>((resolve) => { resolveOlder = resolve }))
+        .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as GeoResponse)
+      const store = await renderMap(false, 2)
+      act(() => {
+        store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
+        store.dispatch(setFleetFilters({ search: ip }))
+      })
+      const configure = screen.getByRole('button', { name: 'Configure RSUs' })
+      fireEvent.click(configure)
+      act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
+      fireEvent.click(configure)
+      await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+
+      await act(async () => { resolveOlder({ status: 200, body: [ip] } as GeoResponse) })
+      expect(store.getState().config.value.configList).toEqual([otherIp])
     })
   })
 

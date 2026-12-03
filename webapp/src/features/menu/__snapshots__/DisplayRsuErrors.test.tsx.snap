@@ -89,14 +89,14 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             tabindex="0"
             type="button"
           >
-            Print Full Report
+            Print Fleet Summary
           </button>
           <button
             class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
             tabindex="0"
             type="button"
           >
-            Print Error Report
+            Print Fleet Errors
           </button>
         </div>
       </div>
@@ -153,6 +153,26 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             0
             )
           </button>
+          <button
+            aria-label="About health filter counts"
+            class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-mocked-MuiButtonBase-root-MuiIconButton-root"
+            data-mui-internal-clone-element="true"
+            tabindex="0"
+            title="An RSU can count in more than one category."
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="InfoOutlinedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8"
+              />
+            </svg>
+          </button>
         </div>
         <div
           class="MuiStack-root css-mocked-MuiStack-root"
@@ -163,8 +183,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-183"
-              id="mui-183-label"
+              for="mui-201"
+              id="mui-201-label"
             >
               Search RSUs
             </label>
@@ -173,7 +193,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             >
               <input
                 class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-183"
+                id="mui-201"
                 placeholder="Search"
                 type="text"
                 value=""
@@ -198,8 +218,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-185"
-              id="mui-185-label"
+              for="mui-203"
+              id="mui-203-label"
             >
               Vendor
             </label>
@@ -209,9 +229,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
               <div
                 aria-expanded="false"
                 aria-haspopup="listbox"
-                aria-labelledby="mui-185-label mui-185"
+                aria-labelledby="mui-203-label mui-203"
                 class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiNativeSelect-root-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-185"
+                id="mui-203"
                 role="combobox"
                 tabindex="0"
               >
@@ -616,6 +636,49 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                     <div
                       class="MuiTablePagination-spacer css-mocked-MuiTablePagination-spacer"
                     />
+                    <p
+                      class="MuiTablePagination-selectLabel css-mocked-MuiTablePagination-selectLabel"
+                      id="mui-95"
+                    >
+                      Rows per page:
+                    </p>
+                    <div
+                      class="MuiInputBase-root MuiInputBase-colorPrimary MuiTablePagination-input css-mocked-MuiInputBase-root-MuiTablePagination-select"
+                    >
+                      <div
+                        aria-controls="mui-89"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-labelledby="mui-95 mui-94"
+                        class="MuiSelect-select MuiTablePagination-select MuiSelect-standard MuiInputBase-input css-mocked-MuiSelect-select-MuiInputBase-input"
+                        id="mui-94"
+                        role="combobox"
+                        tabindex="0"
+                      >
+                        <div
+                          class="MuiBox-root css-c8mw91"
+                        >
+                          5 rows 
+                        </div>
+                      </div>
+                      <input
+                        aria-hidden="true"
+                        class="MuiSelect-nativeInput css-mocked-MuiSelect-nativeInput"
+                        tabindex="-1"
+                        value="5"
+                      />
+                      <svg
+                        aria-hidden="true"
+                        class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiSelect-icon MuiTablePagination-selectIcon MuiSelect-iconStandard css-mocked-MuiSvgIcon-root-MuiSelect-icon"
+                        data-testid="ArrowDropDownIcon"
+                        focusable="false"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M7 10l5 5 5-5z"
+                        />
+                      </svg>
+                    </div>
                     <p
                       class="MuiTablePagination-displayedRows css-mocked-MuiTablePagination-displayedRows"
                     >
