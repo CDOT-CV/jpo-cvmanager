@@ -46,7 +46,7 @@ const RsuRebootMenu = ({ isOwnerOrg = true, ownerOrganization }: RsuRebootMenuPr
 
   const options = {
     title: 'RSU Reboot',
-    message: 'Are you sure you want to perform a reboot?',
+    message: 'Rebooting takes the RSU offline and interrupts message forwarding. Are you sure you want to continue?',
     buttons: [
       {
         label: 'Yes',
@@ -81,9 +81,7 @@ const RsuRebootMenu = ({ isOwnerOrg = true, ownerOrganization }: RsuRebootMenuPr
             Reboot requested. The RSU may be offline briefly.
           </Typography>
         </div>
-      ) : (
-        <Typography>Warning: This action could result in taking the RSU offline</Typography>
-      )}
+      ) : null}
       <Button
         className="museo-slab capital-case"
         variant="outlined"
@@ -91,7 +89,7 @@ const RsuRebootMenu = ({ isOwnerOrg = true, ownerOrganization }: RsuRebootMenuPr
         color="info"
         startIcon={<RefreshIcon />}
         onClick={() => confirmAlert(options)}
-        sx={{ mt: '10px', mb: '10px' }}
+        sx={{ mb: '10px' }}
       >
         Reboot RSU
       </Button>
