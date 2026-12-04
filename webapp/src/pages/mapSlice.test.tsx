@@ -1,4 +1,4 @@
-import reducer, { selectViewState } from './mapSlice'
+import reducer, { finishRsuNavigation, navigateToRsus, selectViewState } from './mapSlice'
 import { RootState } from '../store'
 import { vi } from 'vitest'
 
@@ -32,6 +32,13 @@ const initialState: RootState['map'] = {
 describe('mapSlice reducer', () => {
   it('should handle initial state', () => {
     expect(reducer(undefined, { type: 'unknown' })).toEqual(initialState)
+  })
+
+  it('keeps the old highlight cleared when a new locate fails', () => {
+    const previous = { value: { ...initialState.value, locatedRsuId: 1 } }
+    const pending = reducer(previous, navigateToRsus({ coordinates: [[-105, 40]], rsuId: 2 }))
+    expect(pending.value.locatedRsuId).toBeUndefined()
+    expect(reducer(pending, finishRsuNavigation(false)).value.locatedRsuId).toBeUndefined()
   })
 })
 

@@ -104,6 +104,7 @@ import {
   getClusterRadiusStops,
   getHeatmapCountsStops,
   RSU_LAYER_ID,
+  clearLocatedRsu,
   RSU_STATUS_COMPACT_WIDTH,
   RSU_STATUS_PANEL_ID,
   selectActiveLayers,
@@ -752,6 +753,13 @@ function MapPage() {
 
   const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
+  useEffect(() => {
+    if (locatedRsuId === undefined) return
+    if (!isRsuStatusOpen || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
+      dispatch(clearLocatedRsu())
+    }
+  }, [dispatch, isRsuStatusOpen, locatedRsuId, visibleDevices])
+
       type: 'FeatureCollection',
       features: visibleDevices.map(({ rsu, online, scms }) => ({
         type: 'Feature',

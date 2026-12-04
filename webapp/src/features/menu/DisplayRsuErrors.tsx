@@ -18,7 +18,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 
 import AdminTable from '../../components/AdminTable'
 import { StatusRetryAlert } from '../../components/StatusRetryAlert'
-import { navigateToRsus, revealRsuLayer, RSU_LAYER_ID, selectActiveLayers } from '../../pages/mapSlice'
+import { clearLocatedRsu, navigateToRsus, revealRsuLayer, RSU_LAYER_ID, selectActiveLayers } from '../../pages/mapSlice'
 import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
@@ -71,7 +71,10 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
       const valid = Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90
       return valid ? [[lng, lat] as [number, number]] : []
     })
-    if (!coordinates.length) return
+    if (!coordinates.length) {
+      dispatch(clearLocatedRsu())
+      return
+    }
 
     dispatch(revealRsuLayer())
     dispatch(navigateToRsus({ coordinates, rsuId }))

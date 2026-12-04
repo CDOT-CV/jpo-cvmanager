@@ -167,6 +167,9 @@ export const mapSlice = createSlice({
     },
     navigateToRsus: (state, { payload }: PayloadAction<RsuMapNavigation>) => {
       state.value.rsuNavigation = payload
+    clearLocatedRsu: (state) => {
+      state.value.locatedRsuId = undefined
+    },
     },
     finishRsuNavigation: (state, { payload: fitted }: PayloadAction<boolean>) => {
       if (fitted) state.value.locatedRsuId = state.value.rsuNavigation?.rsuId
@@ -187,7 +190,8 @@ export const mapSlice = createSlice({
   },
 })
 
-export const { setMapViewState, toggleLayerActive, revealRsuLayer, navigateToRsus, finishRsuNavigation } = mapSlice.actions
+export const { setMapViewState, toggleLayerActive, revealRsuLayer, navigateToRsus, finishRsuNavigation, clearLocatedRsu } =
+  mapSlice.actions
 
 export const selectViewState = (state: RootState) => state.map.value.mapViewState
 export const selectActiveLayers = (state: RootState) => state.map.value.activeLayers

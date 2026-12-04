@@ -438,6 +438,26 @@ describe('main map device health', () => {
   it('keeps the camera in place when results cannot fit the visible map', async () => {
     const store = await renderMap()
     const notify = vi.spyOn(toast, 'error')
+  it('clears the located highlight when the device is filtered out or the panel closes', async () => {
+    const store = await renderMap(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
+
+    const locate = () => fireEvent.click(screen.getByLabelText('Locate I-25 Mile 1 on map'))
+    const locatedId = () => store.getState().map.value.locatedRsuId
+    locate()
+    expect(locatedId()).toBe(rsu.id)
+    act(() => { store.dispatch(setFleetFilters({ search: 'no match' })) })
+    expect(locatedId()).toBeUndefined()
+
+    act(() => { store.dispatch(setFleetFilters({ search: '' })) })
+    expect(locatedId()).toBeUndefined()
+    locate()
+    expect(locatedId()).toBe(rsu.id)
+    await act(async () => { fireEvent.click(screen.getByLabelText('Close RSU Status')) })
+    expect(screen.queryByLabelText('Close RSU Status')).not.toBeInTheDocument()
+    expect(locatedId()).toBeUndefined()
+  })
+
     cameraForBounds.mockReturnValueOnce(undefined)
     jumpTo.mockClear()
 
