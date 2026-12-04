@@ -28,6 +28,8 @@ paramiko==5.0.0
 scp==0.15.0
 waitress==3.0.2
 fastapi==0.165.0
+# OpenTelemetry 1.46.0 broke FastAPI's positional get_logger arguments.
+opentelemetry-api==1.46.1
 pydantic==2.14.4
 starlette==1.10.0
 uvicorn==0.55.0
