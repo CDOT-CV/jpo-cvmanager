@@ -347,10 +347,10 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   endIcon={<GpsFixedSharp />}
                   color="info"
                   title="Locate on map"
+                  aria-label={`Locate ${rowData.primary_route} Mile ${rowData.milepost} on map`}
                   sx={{ textTransform: 'none' }}
                 >
                   {`${rowData.primary_route} Mile ${rowData.milepost}`}
-                  aria-label={`Locate ${rowData.primary_route} Mile ${rowData.milepost} on map`}
                 </Button>
               ),
             },
