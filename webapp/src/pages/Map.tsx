@@ -105,8 +105,6 @@ import {
   getHeatmapCountsStops,
   RSU_LAYER_ID,
   clearLocatedRsu,
-  RSU_STATUS_COMPACT_WIDTH,
-  RSU_STATUS_PANEL_ID,
   selectActiveLayers,
   selectLocatedRsuId,
   selectRsuNavigation,
@@ -114,6 +112,7 @@ import {
   setMapViewState,
   toggleLayerActive,
 } from './mapSlice'
+import { MAP_LAYERS_PANEL_ID, RSU_STATUS_COMPACT_WIDTH, RSU_STATUS_PANEL_ID } from './map-layout'
 import {
   selectCountsEndDate,
   selectCountsMsgType,
@@ -414,7 +413,7 @@ function MapPage() {
 
     let hasVisibleSpace = true
     if (panel && panel.width && panel.height) {
-      const layers = document.querySelector('.menu-container.map-control-container')?.getBoundingClientRect()
+      const layers = document.getElementById(MAP_LAYERS_PANEL_ID)?.getBoundingClientRect()
       if (window.innerWidth <= RSU_STATUS_COMPACT_WIDTH) {
         padding.bottom = Math.max(32, container.bottom - panel.top + 16)
         if (layers?.width && layers.height) {
@@ -440,7 +439,9 @@ function MapPage() {
       }
     }
 
-    const camera = hasVisibleSpace ? map.cameraForBounds(bounds, { padding, maxZoom: 15 }) : undefined
+    const camera = hasVisibleSpace
+      ? map.cameraForBounds(bounds, { padding, maxZoom: 15, bearing: map.getBearing() })
+      : undefined
     if (camera) {
       map.jumpTo(camera)
     } else {
@@ -751,8 +752,6 @@ function MapPage() {
   const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
   const hasFleetFilters = hasActiveFleetFilters(fleetFilters)
 
-  const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
-    () => ({
   useEffect(() => {
     if (locatedRsuId === undefined) return
     if (!isRsuStatusOpen || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
@@ -760,6 +759,8 @@ function MapPage() {
     }
   }, [dispatch, isRsuStatusOpen, locatedRsuId, visibleDevices])
 
+  const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
+    () => ({
       type: 'FeatureCollection',
       features: visibleDevices.map(({ rsu, online, scms }) => ({
         type: 'Feature',
@@ -1107,7 +1108,7 @@ function MapPage() {
 
   return (
     <div className="container">
-      <Box className="menu-container map-control-container" sx={{ fontFamily: theme.typography.fontFamily, bgcolor: 'background.paper' }}>
+      <Box id={MAP_LAYERS_PANEL_ID} className="menu-container map-control-container" sx={{ fontFamily: theme.typography.fontFamily, bgcolor: 'background.paper' }}>
         <Accordion
           style={{ backgroundColor: theme.palette.background.paper }}
           disableGutters={true}

@@ -10,8 +10,6 @@ const MESSAGE_COUNT_FREQUENCIES = {
 } as const
 
 export const RSU_LAYER_ID = 'rsu-layer'
-export const RSU_STATUS_PANEL_ID = 'rsu-status-panel'
-export const RSU_STATUS_COMPACT_WIDTH = 1100
 
 type RsuMapNavigation = {
   coordinates: [number, number][]
@@ -166,10 +164,11 @@ export const mapSlice = createSlice({
       if (!state.value.activeLayers.includes(RSU_LAYER_ID)) state.value.activeLayers.push(RSU_LAYER_ID)
     },
     navigateToRsus: (state, { payload }: PayloadAction<RsuMapNavigation>) => {
+      state.value.locatedRsuId = undefined
       state.value.rsuNavigation = payload
+    },
     clearLocatedRsu: (state) => {
       state.value.locatedRsuId = undefined
-    },
     },
     finishRsuNavigation: (state, { payload: fitted }: PayloadAction<boolean>) => {
       if (fitted) state.value.locatedRsuId = state.value.rsuNavigation?.rsuId

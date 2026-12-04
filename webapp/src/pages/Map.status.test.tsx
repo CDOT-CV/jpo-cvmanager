@@ -11,13 +11,14 @@ import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
 import { navigateToRsus, selectActiveLayers } from './mapSlice'
+import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
 import toast, { Toaster } from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
-const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, _options: import('mapbox-gl').CameraForBoundsOptions): import('mapbox-gl').CameraOptions | undefined => ({ center: [-104.9, 39.7], zoom: 15, bearing: 0 }))
+const cameraForBounds = vi.fn((_bounds: import('mapbox-gl').LngLatBounds, options: import('mapbox-gl').CameraForBoundsOptions): import('mapbox-gl').CameraOptions | undefined => ({ center: [-104.9, 39.7], zoom: 15, bearing: options.bearing }))
 const jumpTo = vi.fn()
 
 // These tests exercise map and fleet status behavior. Configuration forms have their own tests.
@@ -30,6 +31,7 @@ vi.mock('react-map-gl', async () => {
       useImperativeHandle(ref, () => ({
         getCenter: () => ({ lng: -104.9, lat: 39.7 }),
         getZoom: () => 10,
+        getBearing: () => 35,
         getContainer: () => document.querySelector('[data-testid=map-canvas]'),
         cameraForBounds,
         jumpTo,
@@ -361,7 +363,7 @@ describe('main map device health', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
     expect(screen.queryByTestId('rsu-source')).not.toBeInTheDocument()
 
-    const panel = within(document.getElementById('rsu-status-panel')!)
+    const panel = within(document.getElementById(RSU_STATUS_PANEL_ID)!)
     expect(panel.getByLabelText('Search RSUs')).toBeVisible()
     expect(viewer).not.toBeChecked()
     fireEvent.click(panel.getByText('Show on map', { selector: 'button' }))
@@ -380,7 +382,7 @@ describe('main map device health', () => {
     await renderMap(true, 2)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
 
-    const panel = within(document.getElementById('rsu-status-panel')!)
+    const panel = within(document.getElementById(RSU_STATUS_PANEL_ID)!)
     const fit = panel.getByRole('button', { name: 'Fit to results' })
     fireEvent.click(fit)
     expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, other.geometry.coordinates])
@@ -394,7 +396,7 @@ describe('main map device health', () => {
 
     fireEvent.click(fit)
     expect(cameraForBounds.mock.calls[0][0].toArray()).toEqual([rsu.geometry.coordinates, rsu.geometry.coordinates])
-    expect(jumpTo).toHaveBeenLastCalledWith({ center: [-104.9, 39.7], zoom: 15, bearing: 0 })
+    expect(jumpTo).toHaveBeenLastCalledWith({ center: [-104.9, 39.7], zoom: 15, bearing: 35 })
   })
 
   it.each([
@@ -405,8 +407,8 @@ describe('main map device health', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
 
     const canvas = screen.getByTestId('map-canvas')
-    const panel = document.getElementById('rsu-status-panel')!
-    const layers = document.querySelector('.menu-container')!
+    const panel = document.getElementById(RSU_STATUS_PANEL_ID)!
+    const layers = document.getElementById(MAP_LAYERS_PANEL_ID)!
     const notify = vi.spyOn(toast, 'error')
     const rectangles = [
       vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, width, 800 - top)),
@@ -420,6 +422,7 @@ describe('main map device health', () => {
         expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
           padding: { top: 32, left: 321, right: 32, bottom: 396 },
           maxZoom: 15,
+          bearing: 35,
         })
       } else {
         expect(cameraForBounds).not.toHaveBeenCalled()
@@ -435,9 +438,6 @@ describe('main map device health', () => {
     }
   })
 
-  it('keeps the camera in place when results cannot fit the visible map', async () => {
-    const store = await renderMap()
-    const notify = vi.spyOn(toast, 'error')
   it('clears the located highlight when the device is filtered out or the panel closes', async () => {
     const store = await renderMap(true)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'RSU Status' })) })
@@ -458,6 +458,9 @@ describe('main map device health', () => {
     expect(locatedId()).toBeUndefined()
   })
 
+  it('keeps the camera in place when results cannot fit the visible map', async () => {
+    const store = await renderMap()
+    const notify = vi.spyOn(toast, 'error')
     cameraForBounds.mockReturnValueOnce(undefined)
     jumpTo.mockClear()
 
