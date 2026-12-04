@@ -7,6 +7,7 @@ export type RsuProperties = {
   primary_route: string
   serial_number: string
   manufacturer_name: string
+  firmware_version?: string | null
   snmp_protocol_code?: string
   owner_organization_id?: number
   tim_deposit: boolean
@@ -40,9 +41,6 @@ export type RsuCounts = {
 // No response used, this method does not appear to be used
 export type GetRsuUserAuthResp = object
 
-// No response used, this method does not appear to be used
-export type GetRsuCommandResp = object
-
 export type RsuMapInfo = {
   geojson: GeoJSON.FeatureCollection<GeoJSON.Geometry>
   date: string
@@ -56,12 +54,6 @@ export type IssScmsStatus = {
   }
 }
 
-export type RsuCommandPostBody = {
-  command: 'rsufwdsnmpwalk' | 'rsufwdsnmpset' | 'rsufwdsnmpset-del' | 'upgrade-rsu' | 'upgrade-check'
-  rsu_ip: string[]
-  args: object
-}
-
 export type RsuUpgradePostBody = {
   rsu_ips: string[]
   args: object
@@ -73,6 +65,7 @@ export type RsuUpgradeCheckPostBody = {
 }
 
 export type ApiMsgResp = { message: string }
+export type RsuOperationOutcome = { ip: string; success: boolean; detail: string }
 export type ApiMsgRespWithCodes<T> = {
   body: T
   status: number
