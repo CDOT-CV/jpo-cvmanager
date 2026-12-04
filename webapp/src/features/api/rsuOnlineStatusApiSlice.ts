@@ -1,5 +1,6 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import { createApi } from '@reduxjs/toolkit/query/react'
 import EnvironmentVars from '../../EnvironmentVars'
+import { createHealthBaseQuery } from './createHealthBaseQuery'
 import { RootState } from '../../store'
 import { selectToken } from '../../generalSlices/userSlice'
 
@@ -25,7 +26,7 @@ const RSU_ONLINE_STATUS_LIST_ID = 'LIST' as const
 
 export const rsuOnlineStatusApiSlice = createApi({
   reducerPath: 'rsuOnlineStatusApi',
-  baseQuery: fetchBaseQuery({
+  baseQuery: createHealthBaseQuery({
     baseUrl: `${EnvironmentVars.CVIZ_API_SERVER_URL}/devices/rsus/online-status`,
     prepareHeaders: (headers, { getState }) => {
       const token = selectToken(getState() as RootState)
