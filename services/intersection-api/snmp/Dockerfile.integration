@@ -1,8 +1,9 @@
 # Build with services as the context; all credentials in this image are disposable fixtures.
 FROM maven:3.10.2-eclipse-temurin-25-noble
 # Refresh inherited packages and remove Git, which the fixture does not use.
-RUN apt-get update && apt-get upgrade -y \
-    && apt-get purge -y git git-man \
+RUN apt-get update \
+    && apt-get purge -y --auto-remove git git-man \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends snmp snmpd \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
