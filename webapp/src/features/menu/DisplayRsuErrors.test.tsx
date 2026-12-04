@@ -188,7 +188,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
       </ThemeProvider>
     )
 
-  it('renders Healthy in SCMS status accordion when health === true', () => {
+  it('renders Healthy in the device health summary when health === true', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: true, expiration: VALID_EXPIRATION_ISO } },
     } as any)
@@ -198,7 +198,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0)
   })
 
-  it('renders Unhealthy in SCMS status accordion when health === false', () => {
+  it('renders Unhealthy in the device health summary when health === false', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: false, expiration: '2025-01-01T00:00:00Z' } },
     } as any)
@@ -437,15 +437,15 @@ describe('DisplayRsuErrors list navigation', () => {
     fireEvent.click(sort)
     expect(sort).toHaveAttribute('aria-sort', 'ascending')
     fireEvent.click(screen.getByLabelText('Next Page', { selector: 'button' }))
-    const table = within(sort.closest('table')!)
-    const location = table.getByRole('button', { name: /I-25 Mile 6/i })
-    fireEvent.click(location)
-    const back = screen.getByLabelText('Back to RSU list')
-    expect(document.activeElement).toContainElement(back)
+    const details = screen.getByLabelText('View details for 10.0.0.6')
+    fireEvent.click(details)
+    expect(screen.getByText('Send Error Summary Email', { selector: 'button' })).toBeVisible()
+    const back = screen.getByText('Back to RSU list', { selector: 'button' })
+    expect(back).toHaveFocus()
     fireEvent.click(back)
     expect(search).toHaveValue('10.0.0.')
     expect(sort).toHaveAttribute('aria-sort', 'ascending')
-    expect(location).toHaveFocus()
-    expect(table.queryByRole('button', { name: /I-25 Mile 1/i })).not.toBeInTheDocument()
+    expect(details).toHaveFocus()
+    expect(screen.queryByLabelText('View details for 10.0.0.1')).not.toBeInTheDocument()
   })
 })

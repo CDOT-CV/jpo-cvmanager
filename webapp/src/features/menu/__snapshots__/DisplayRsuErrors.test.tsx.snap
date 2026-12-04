@@ -7,7 +7,6 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
   >
     <div
       class="MuiStack-root css-mocked-MuiStack-root"
-      tabindex="-1"
     >
       <div
         class="MuiStack-root css-mocked-MuiStack-root"
@@ -56,24 +55,50 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
       class="MuiStack-root css-mocked-MuiStack-root"
     >
       <div
-        aria-label="Fleet reports"
         class="MuiStack-root css-mocked-MuiStack-root"
-        role="group"
       >
         <button
-          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
+          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
           tabindex="0"
           type="button"
         >
-          Print Fleet Summary
+          <span
+            class="MuiButton-icon MuiButton-startIcon MuiButton-iconSizeSmall css-mocked-MuiButton-startIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="FitScreenIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3zM18 8H6v8h12z"
+              />
+            </svg>
+          </span>
+          Fit to results
         </button>
-        <button
-          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
-          tabindex="0"
-          type="button"
+        <div
+          aria-label="Fleet reports"
+          class="MuiStack-root css-mocked-MuiStack-root"
+          role="group"
         >
-          Print Fleet Errors
-        </button>
+          <button
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Print Fleet Summary
+          </button>
+          <button
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Print Fleet Errors
+          </button>
+        </div>
       </div>
       <section
         aria-label="Fleet filters"
@@ -158,8 +183,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-173"
-              id="mui-173-label"
+              for="mui-201"
+              id="mui-201-label"
             >
               Search RSUs
             </label>
@@ -168,7 +193,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             >
               <input
                 class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-173"
+                id="mui-201"
                 placeholder="Search"
                 type="text"
                 value=""
@@ -193,8 +218,8 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
             <label
               class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
               data-shrink="false"
-              for="mui-175"
-              id="mui-175-label"
+              for="mui-203"
+              id="mui-203-label"
             >
               Vendor
             </label>
@@ -204,9 +229,9 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
               <div
                 aria-expanded="false"
                 aria-haspopup="listbox"
-                aria-labelledby="mui-175-label mui-175"
+                aria-labelledby="mui-203-label mui-203"
                 class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiNativeSelect-root-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
-                id="mui-175"
+                id="mui-203"
                 role="combobox"
                 tabindex="0"
               >
@@ -476,17 +501,13 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           value="1"
                         >
                           <button
+                            aria-label="Locate I-25 Mile 1 on map"
                             class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
                             tabindex="0"
+                            title="Locate on map"
                             type="button"
                           >
-                            <p
-                              class="MuiTypography-root MuiTypography-body1 css-mocked-MuiTypography-root"
-                            >
-                              I-25
-                               Mile 
-                              1
-                            </p>
+                            I-25 Mile 1
                             <span
                               class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
                             >
@@ -550,7 +571,23 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="color: inherit; width: calc(0.3333333333333333 * (0px - 0px - 30%)); box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
                           value="10.0.0.1"
                         >
-                          10.0.0.1
+                          <div
+                            class="MuiStack-root css-mocked-MuiStack-root"
+                          >
+                            <p
+                              class="MuiTypography-root MuiTypography-body2 css-mocked-MuiTypography-root"
+                            >
+                              10.0.0.1
+                            </p>
+                            <button
+                              aria-label="View details for 10.0.0.1"
+                              class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+                              tabindex="0"
+                              type="button"
+                            >
+                              Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                       <tr

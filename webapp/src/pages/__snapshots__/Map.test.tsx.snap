@@ -7,6 +7,7 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
   >
     <div
       class="menu-container map-control-container MuiBox-root css-13zcwd1"
+      id="map-layers-panel"
     >
       <div
         class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiAccordion-root MuiAccordion-rounded Mui-expanded css-mocked-MuiPaper-root-MuiAccordion-root"
@@ -371,6 +372,7 @@ exports[`snapshot bsmData clicked 1`] = `
   >
     <div
       class="menu-container map-control-container MuiBox-root css-13zcwd1"
+      id="map-layers-panel"
     >
       <div
         class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiAccordion-root MuiAccordion-rounded Mui-expanded css-mocked-MuiPaper-root-MuiAccordion-root"
