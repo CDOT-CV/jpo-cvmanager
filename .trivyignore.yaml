@@ -9,54 +9,63 @@
 # docs/cve-scanning.md).
 # Comments list severity, fixed version(s) and affected scan targets.
 vulnerabilities:
-  # CRITICAL; no Debian 13 fix yet; firmware-upgrade-runner
-  - id: CVE-2026-114820
-    purls: ['pkg:deb/debian/openjdk-21-jre-headless']
-    statement: >-
-      Temporary risk deferral in PR #429 while Debian 13 lacks a fixed package.
-      Keep the packaged JRE visible to Trivy rather than copying an unscanned runtime.
-      Java runs the vendor XFER CLI for outbound firmware uploads to RSUs on port 3600;
-      reachability of the vulnerable JSSE path has not been ruled out. Remove this
-      entry after installing and verifying the Debian security update.
-      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/429.
-    expired_at: 2026-12-31
-  # CRITICAL; fixed in 2.6.3-r0; count-metric, iss-health-check, rsu-status-check
-  - id: CVE-2024-45491
-    purls: ['pkg:apk/alpine/libexpat']
-    statement: 'Pre-existing at CVE gate rollout on 2026-10-13. Remediate (update the dependency or base image) or re-review with a new justification before expiry.'
-    expired_at: 2026-12-31
-  # CRITICAL; fixed in 2.6.3-r0; count-metric, iss-health-check, rsu-status-check
-  - id: CVE-2024-45492
-    purls: ['pkg:apk/alpine/libexpat']
-    statement: 'Pre-existing at CVE gate rollout on 2026-10-13. Remediate (update the dependency or base image) or re-review with a new justification before expiry.'
-    expired_at: 2026-12-31
   # CRITICAL; fixed in 3.3.7-r0; flyway
   - id: CVE-2026-31789
     purls: ['pkg:apk/alpine/libcrypto3']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
+      Keep this exception while the Flyway major-version upgrade completes
+      migration validation and review.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.3.7-r0; flyway
   - id: CVE-2026-31789
     purls: ['pkg:apk/alpine/libssl3']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
+      Keep this exception while the Flyway major-version upgrade completes
+      migration validation and review.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.3.7-r0; flyway
   - id: CVE-2026-31789
     purls: ['pkg:apk/alpine/openssl']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 Alpine image still ships vulnerable OpenSSL packages.
+      Keep this exception while the Flyway major-version upgrade completes
+      migration validation and review.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.8.13-r0; flyway
   - id: CVE-2026-33845
     purls: ['pkg:apk/alpine/gnutls']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 Alpine image still ships vulnerable GnuTLS; the upgraded
+      image omits it. Keep this exception while the Flyway major-version
+      upgrade completes migration validation and review.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
   # CRITICAL; fixed in 3.8.13-r0; flyway
   - id: CVE-2026-42010
     purls: ['pkg:apk/alpine/gnutls']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 Alpine image still ships vulnerable GnuTLS; the upgraded
+      image omits it. Keep this exception while the Flyway major-version
+      upgrade completes migration validation and review.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
-  # CRITICAL; fixed in 4.2.17.Final, 4.1.137.Final; flyway, intersection-api, kafka-connect
+  # CRITICAL; fixed in 4.2.17.Final, 4.1.137.Final; flyway
   - id: CVE-2026-75595
     purls: ['pkg:maven/io.netty/netty-handler']
-    statement: 'Temporary extension for the existing CI findings while the affected images and dependencies are updated. Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/441.'
+    statement: >-
+      The Flyway 10 image still bundles Netty 4.1.94.Final. The scanned
+      Intersection API and Kafka Connect images already have fixed versions.
+      Keep this exception while the Flyway upgrade is reviewed.
+      Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
+      Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
