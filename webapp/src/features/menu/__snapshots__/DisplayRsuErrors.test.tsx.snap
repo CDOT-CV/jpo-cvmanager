@@ -501,6 +501,7 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           value="1"
                         >
                           <button
+                            aria-label="Locate I-25 Mile 1 on map"
                             class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
                             tabindex="0"
                             title="Locate on map"

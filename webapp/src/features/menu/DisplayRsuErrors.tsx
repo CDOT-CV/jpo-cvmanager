@@ -347,6 +347,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   sx={{ textTransform: 'none' }}
                 >
                   {`${rowData.primary_route} Mile ${rowData.milepost}`}
+                  aria-label={`Locate ${rowData.primary_route} Mile ${rowData.milepost} on map`}
                 </Button>
               ),
             },

@@ -415,7 +415,7 @@ describe('main map device health', () => {
     ]
 
     try {
-      fireEvent.click(screen.getByRole('button', { name: /I-25 Mile 1/i }))
+      fireEvent.click(screen.getByLabelText('Locate I-25 Mile 1 on map'))
       if (fits) {
         expect(cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), {
           padding: { top: 32, left: 321, right: 32, bottom: 396 },

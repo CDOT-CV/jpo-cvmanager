@@ -44,7 +44,7 @@ describe('RSU status retry requests', () => {
     fetchMock.dontMock()
   })
 
-  it.each(['Search', 'Print Fleet Summary', 'I-25 MILE 1'])('preserves focus on %s through a freshness tick and a completed poll', async (name) => {
+  it.each(['Search', 'Print Fleet Summary', 'Locate I-25 Mile 1 on map'])('preserves focus on %s through a freshness tick and a completed poll', async (name) => {
     vi.useFakeTimers()
     try {
       fetchMock.mockResponse(async (request) =>
