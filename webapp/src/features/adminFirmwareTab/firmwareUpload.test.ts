@@ -118,6 +118,10 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage({ data: { message: 'bad request' } })).toBe('bad request')
     expect(getErrorMessage({ data: {} })).toBe('The firmware API rejected the request.')
     expect(getErrorMessage({ data: 'Bad gateway' })).toBe('Bad gateway')
+    expect(getErrorMessage({ status: 'PARSING_ERROR', originalStatus: 504, data: '<html>Gateway Timeout</html>' })).toBe(
+      'The firmware API returned an unexpected response (HTTP 504).'
+    )
+    expect(getErrorMessage({ status: 'PARSING_ERROR', data: '' })).toBe('The firmware API returned an unexpected response.')
     expect(getErrorMessage(undefined)).toBe('An unexpected error occurred while uploading the firmware.')
   })
 })

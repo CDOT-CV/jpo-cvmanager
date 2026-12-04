@@ -6,6 +6,7 @@ import { confirmAlert } from 'react-confirm-alert'
 import toast from 'react-hot-toast'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable from '../../components/AdminTable'
+import { useLatestQuery } from '../../hooks/useLatestQuery'
 import { ObuFirmwareObject, ObuFirmwarePublication, ObuFirmwareVerificationStatus } from '../../models/ObuFirmware'
 import {
   useDeleteObuFirmwareObjectMutation,
@@ -15,6 +16,7 @@ import {
 } from '../api/obuFirmwareApiSlice'
 import { formatFileSize, getErrorMessage } from '../adminFirmwareTab/firmwareUpload'
 import '../adminRsuTab/Admin.css'
+import ObuFirmwareUploadForm from './ObuFirmwareUploadForm'
 
 const DEFAULT_PAGE_SIZE = 25
 const HEADER_STYLE = { textTransform: 'none' as const }
@@ -195,6 +197,7 @@ const AdminObuFirmwareTab = () => {
   const [storageAvailable, setStorageAvailable] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isChanging, setIsChanging] = useState(false)
+  const [showUpload, setShowUpload] = useState(false)
   const changing = useRef(false)
 
   const [listObuFirmwareObjects] = useLazyListObuFirmwareObjectsQuery()
@@ -282,29 +285,42 @@ const AdminObuFirmwareTab = () => {
     )
   }
 
-  const handleQueryChange = useCallback(
-    async (query: Query<ObuFirmwareObject>) => {
-      try {
-        const result = await listObuFirmwareObjects({
+  // Filters are read when a load starts, so each load matches the filters shown then
+  const { loadLatest, isLatest } = useLatestQuery(
+    useCallback(
+      (query: Query<ObuFirmwareObject>) =>
+        listObuFirmwareObjects({
           page: query.page,
           size: query.pageSize,
           search: query.search || '',
           manufacturer: manufacturerRef.current || undefined,
           published: publishedRef.current === '' ? undefined : publishedRef.current === 'true',
           sort: obuFirmwareSort(query),
-        }).unwrap()
+        }).unwrap(),
+      [listObuFirmwareObjects]
+    )
+  )
+
+  const handleQueryChange = useCallback(
+    async (query: Query<ObuFirmwareObject>) => {
+      try {
+        // Only the newest query's rows, sort, and search reach the table, even if an
+        // older load finishes last
+        const result = await loadLatest(query)
         setStorageAvailable(result.storage_available)
 
         return { data: result.objects, page: query.page, totalCount: result.total_elements }
       } catch (error) {
-        console.error('Failed to fetch OBU firmware:', error)
-        toast.error('Failed to fetch OBU firmware')
+        if (isLatest(query)) {
+          console.error('Failed to fetch OBU firmware:', error)
+          toast.error('Failed to fetch OBU firmware')
+        }
         throw error
       } finally {
         setIsRefreshing(false)
       }
     },
-    [listObuFirmwareObjects]
+    [loadLatest, isLatest]
   )
 
   const columns: Column<ObuFirmwareObject>[] = COLUMN_LAYOUT.map((column) => ({
@@ -421,6 +437,13 @@ const AdminObuFirmwareTab = () => {
       disabled: isRefreshing,
       onClick: refreshListing,
     },
+    {
+      position: 'toolbar',
+      icon: () => null,
+      tooltip: 'Add OBU firmware',
+      iconProps: { itemType: 'contained', title: 'New' },
+      onClick: () => setShowUpload(true),
+    },
   ]
 
   return (
@@ -457,6 +480,17 @@ const AdminObuFirmwareTab = () => {
         thirdSortClick={false}
         title=""
       />
+
+      {showUpload && (
+        <ObuFirmwareUploadForm
+          open
+          onClose={() => setShowUpload(false)}
+          onSuccess={() => {
+            setShowUpload(false)
+            refreshListing()
+          }}
+        />
+      )}
     </Box>
   )
 }
