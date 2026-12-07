@@ -11,7 +11,12 @@ import { Button, DialogActions, DialogContent, FormControl, TextField } from '@m
 import { useNavigate } from 'react-router-dom'
 import '../../styles/fonts/museo-slab.css'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { useCreateOrganizationMutation } from '../api/organizationApiSlice'
+import {
+  ORGANIZATION_API_ORG_LIST_ID,
+  ORGANIZATION_API_ORG_TAG,
+  organizationApiSlice,
+  useCreateOrganizationMutation,
+} from '../api/organizationApiSlice'
 import keycloak from '../../keycloak-config'
 import { keycloakLogin } from '../../generalSlices/userSlice'
 import { AppDispatch } from '../../store'
@@ -50,6 +55,13 @@ const AdminAddOrganization = () => {
           throw new Error('Keycloak did not provide a refreshed access token')
         }
         await dispatch(keycloakLogin(keycloak.token)).unwrap()
+        // invalidate tags [{ type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID }]
+        // Invalidate the organization list cache
+        dispatch(
+          organizationApiSlice.util.invalidateTags([
+            { type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID },
+          ])
+        )
       } catch (error) {
         console.error('Organization was created, but the Keycloak session refresh failed:', error)
         toast.error('Organization created, but your session could not be refreshed. Please sign out and sign in again.')
@@ -61,8 +73,8 @@ const AdminAddOrganization = () => {
     } catch (error) {
       const message =
         error && typeof error === 'object' && 'data' in error && error.data && typeof error.data === 'object'
-          ? (error.data as { detail?: string; message?: string }).detail ??
-            (error.data as { message?: string }).message
+          ? ((error.data as { detail?: string; message?: string }).detail ??
+            (error.data as { message?: string }).message)
           : undefined
       toast.error(
         'Failed to add organization due to error: ' +
@@ -74,10 +86,7 @@ const AdminAddOrganization = () => {
   return (
     <Dialog open={open}>
       <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
-        <SideBarHeader
-          onClick={handleClose}
-          title="Add Organization"
-        />
+        <SideBarHeader onClick={handleClose} title="Add Organization" />
         <Form
           id="add-organization-form"
           onSubmit={handleSubmit(onSubmit)}
@@ -94,8 +103,8 @@ const AdminAddOrganization = () => {
                 {...register('name', {
                   required: 'Please enter the organization name',
                   pattern: {
-                    value: /^[A-Za-z ]+$/,
-                    message: 'Name may contain only letters and spaces',
+                    value: /^[A-Za-z0-9 ]+$/,
+                    message: 'Name may contain only letters, numbers, and spaces',
                   },
                 })}
                 slotProps={{

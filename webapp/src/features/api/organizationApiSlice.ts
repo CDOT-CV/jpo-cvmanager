@@ -118,7 +118,7 @@ export const organizationApiSlice = createApi({
         method: 'POST',
         body: organization,
       }),
-      invalidatesTags: [{ type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID }],
+      // Choosing not to invalidate tags here - the new org will not be returned until the token is regenerated
     }),
     patchOrganization: builder.mutation<OrganizationDto, OrganizationPatch>({
       query: (patch) => ({

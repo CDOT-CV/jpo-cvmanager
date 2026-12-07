@@ -13,7 +13,7 @@ public class NewOrganizationBody implements Serializable {
 
     @Schema(description = "Name of the organization", example = "Example Organization")
     @NotNull
-    @Pattern(regexp = "^[A-Za-z ]+$", message = "Name may contain only letters and spaces")
+    @Pattern(regexp = "^[A-Za-z0-9 ]+$", message = "Name may contain only letters, numbers, and spaces")
     @Size(max = 128)
     String name;
 
