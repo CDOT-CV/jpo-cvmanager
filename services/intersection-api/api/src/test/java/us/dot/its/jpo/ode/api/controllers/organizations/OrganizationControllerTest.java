@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +43,7 @@ import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.admin.organization.OrganizationPatch;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
+import us.dot.its.jpo.ode.api.models.organizations.NewOrganizationBody;
 import us.dot.its.jpo.ode.api.models.organizations.OrganizationDto;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
@@ -119,8 +121,8 @@ class OrganizationControllerTest {
         sampleOrgDto = new OrganizationDto(1, "TestOrg", "contact@test.org");
 
         sampleRsuInfoDto = new RsuInfoDto(
-                "192.168.1.1",
-                new SimplePosition(39.7392, -104.9903),
+                1, "192.168.1.1",
+                        new SimplePosition(39.7392, -104.9903),
                 1.5, "I-25", "SN001", "SCMS001",
                 null, null, null, null,
                 List.of(1), false, false);
@@ -134,6 +136,73 @@ class OrganizationControllerTest {
         otherOrg = new Organization();
         otherOrg.setId(2);
         otherOrg.setName("OtherOrg");
+    }
+
+    // ==================== POST /organizations ====================
+
+    @Nested
+    @DisplayName("POST /organizations createOrganization")
+    class CreateOrganization {
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 201 with the created organization ID")
+        void validBody_returns201WithCreatedId() throws Exception {
+            Organization createdOrg = new Organization();
+            createdOrg.setId(42);
+            when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
+            when(authToken.getEmail()).thenReturn("creator@example.com");
+            when(organizationManagementService.createOrganization(any(), eq("creator@example.com")))
+                    .thenReturn(createdOrg);
+
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"New Org\",\"email\":\"new@org.test\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$").value(42));
+
+            verify(organizationManagementService)
+                    .createOrganization(new NewOrganizationBody("New Org", "new@org.test"), "creator@example.com");
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 400 when the organization name contains disallowed characters")
+        void nameWithDisallowedCharacters_returns400() throws Exception {
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"New Org 2\",\"email\":\"new@org.test\"}"))
+                    .andExpect(status().isBadRequest());
+
+            Mockito.verifyNoInteractions(organizationManagementService);
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 409 when an organization with the same name already exists")
+        void duplicateName_returns409() throws Exception {
+            when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
+            when(authToken.getEmail()).thenReturn("creator@example.com");
+            when(organizationManagementService.createOrganization(any(), eq("creator@example.com")))
+                    .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Organization with name already exists"));
+
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Existing Org\",\"email\":\"existing@org.test\"}"))
+                    .andExpect(status().isConflict());
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 400 and does not call the service for malformed JSON")
+        void malformedBody_returns400() throws Exception {
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":"))
+                    .andExpect(status().isBadRequest());
+
+            Mockito.verifyNoInteractions(organizationManagementService);
+        }
     }
 
     // ==================== PATCH /organizations ====================
