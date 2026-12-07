@@ -10,6 +10,7 @@ COPY common/*.py ./common/
 RUN pip3 install --no-cache-dir -r requirements.txt
 # Keep the headless JRE in dpkg so Trivy inventories Java; XFER needs no desktop libraries.
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends openjdk-21-jre-headless iputils-ping \
  && rm -rf /var/lib/apt/lists/*
 
