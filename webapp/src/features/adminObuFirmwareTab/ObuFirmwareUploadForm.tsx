@@ -15,7 +15,6 @@ import {
   Typography,
 } from '@mui/material'
 import toast from 'react-hot-toast'
-import { Upload } from '../../icons/upload'
 import { ObuFirmwareFileNameCheck, ObuFirmwareManufacturerOption } from '../../models/ObuFirmware'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import {
@@ -24,7 +23,8 @@ import {
   useGetObuFirmwareUploadOptionsQuery,
   useLazyCheckObuFirmwareFileNameQuery,
 } from '../api/obuFirmwareApiSlice'
-import { formatFileSize, getErrorMessage } from '../adminFirmwareTab/firmwareUpload'
+import { getErrorMessage } from '../adminFirmwareTab/firmwareUpload'
+import FirmwareFilePicker from '../adminFirmwareTab/FirmwareFilePicker'
 import FirmwareUploadProgress from '../adminFirmwareTab/FirmwareUploadProgress'
 import { runSignedUpload, UploadStage } from '../adminFirmwareTab/signedUpload'
 
@@ -276,38 +276,14 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
                 <FormHelperText>No manufacturers accept OBU firmware uploads.</FormHelperText>
               )}
             </FormControl>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-              <Button
-                component="label"
-                variant="outlined"
-                color="info"
-                startIcon={<Upload />}
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                disabled={isWorking || !manufacturer}
-              >
-                <span>Choose File</span>
-                <input
-                  key={manufacturerName}
-                  hidden
-                  type="file"
-                  accept={manufacturer?.file_extension}
-                  disabled={isWorking || !manufacturer}
-                  onChange={(event) => void selectFile(event)}
-                />
-              </Button>
-              {file ? (
-                <Stack direction="row" spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography noWrap title={file.name} sx={{ minWidth: 0 }}>
-                    {file.name}
-                  </Typography>
-                  <Typography sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    ({formatFileSize(file.size)})
-                  </Typography>
-                </Stack>
-              ) : (
-                <Typography color="text.secondary">No file selected</Typography>
-              )}
-            </Stack>
+            {/* A new manufacturer gets a new picker, which clears the chosen file */}
+            <FirmwareFilePicker
+              key={manufacturerName}
+              file={file}
+              accept={manufacturer?.file_extension}
+              disabled={isWorking || !manufacturer}
+              onChange={(event) => void selectFile(event)}
+            />
             {manufacturer && (
               <FormHelperText sx={{ overflowWrap: 'anywhere' }}>
                 {`${manufacturer.file_extension} file, for example ${manufacturer.example_file_name}`}
