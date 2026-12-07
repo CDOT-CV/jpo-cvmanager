@@ -32,7 +32,7 @@ const AdminAddOrganization = () => {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<AdminAddOrgForm>()
+  } = useForm<AdminAddOrgForm>({ mode: 'onChange' })
 
   const handleClose = () => {
     setOpen(false)
@@ -93,6 +93,10 @@ const AdminAddOrganization = () => {
                 required
                 {...register('name', {
                   required: 'Please enter the organization name',
+                  pattern: {
+                    value: /^[A-Za-z ]+$/,
+                    message: 'Name may contain only letters and spaces',
+                  },
                 })}
                 slotProps={{
                   inputLabel: {

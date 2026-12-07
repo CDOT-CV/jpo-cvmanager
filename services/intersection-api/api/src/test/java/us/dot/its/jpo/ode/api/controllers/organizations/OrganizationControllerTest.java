@@ -167,6 +167,18 @@ class OrganizationControllerTest {
 
         @Test
         @WithMockUser
+        @DisplayName("returns 400 when the organization name contains disallowed characters")
+        void nameWithDisallowedCharacters_returns400() throws Exception {
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"New Org 2\",\"email\":\"new@org.test\"}"))
+                    .andExpect(status().isBadRequest());
+
+            Mockito.verifyNoInteractions(organizationManagementService);
+        }
+
+        @Test
+        @WithMockUser
         @DisplayName("returns 409 when an organization with the same name already exists")
         void duplicateName_returns409() throws Exception {
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);

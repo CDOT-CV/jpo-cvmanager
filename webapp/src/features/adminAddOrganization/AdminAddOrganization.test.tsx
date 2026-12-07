@@ -109,6 +109,21 @@ describe('create organization', () => {
     expect(mocks.authLogin).toHaveBeenCalledWith('refreshed-token')
   })
 
+  it('shows name validation errors before submission and clears them when corrected', async () => {
+    renderComponent()
+    const nameInput = screen.getByPlaceholderText('Enter Organization Name')
+    fireEvent.change(nameInput, {
+      target: { value: 'New Organization 2' },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name may contain only letters and spaces')
+    expect(mocks.createOrganization).not.toHaveBeenCalled()
+
+    fireEvent.change(nameInput, { target: { value: 'New Organization' } })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(mocks.createOrganization).not.toHaveBeenCalled()
+  })
+
   it('shows API errors and keeps the form open', async () => {
     mocks.createOrganization.mockReturnValue({
       unwrap: () => Promise.reject({ data: { detail: 'Organization already exists' } }),
