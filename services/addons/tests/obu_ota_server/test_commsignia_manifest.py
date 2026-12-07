@@ -1,5 +1,6 @@
+from datetime import datetime, timedelta, timezone
 import pytest
-import unittest.mock as mock
+from firmware_catalog import AvailableFirmware
 from addons.images.obu_ota_server.commsignia_manifest import (
     FirmwareName,
     add_contents,
@@ -8,53 +9,52 @@ from addons.images.obu_ota_server.commsignia_manifest import (
 )
 
 
+def available(*file_names):
+    # 17:20:52 UTC, in another time zone
+    uploaded_at = datetime(2021, 9, 30, 11, 20, 52, tzinfo=timezone(timedelta(hours=-6)))
+    return [AvailableFirmware(name, 1024, uploaded_at) for name in file_names]
+
+
 def test_add_contents():
-    # Mock server and firmware_list
-    server = "http://localhost"
-    firmware_list = [
-        "/path/to/ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig",
-        "/path/to/ob4-generic-ro-secureboot-yZZ.XX.YY-b012346.tar.sig",
-        "/path/to/bad-firmware-file-name.tar.sig",
-    ]
+    manifest = add_contents(
+        "http://localhost",
+        available(
+            "ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig",
+            "ob4-generic-ro-secureboot-yZZ.XX.YY-b012346.tar.sig",
+            "bad-firmware-file-name.tar.sig",
+        ),
+    )
 
-    # Mock os.path and os.stat
-    with mock.patch("os.path.getmtime", return_value=1633022452), mock.patch(
-        "os.stat", return_value=mock.Mock(st_size=1024)
-    ):
+    # Check the manifest content
+    assert manifest["totalElements"] == 2
+    assert manifest["numberOfElements"] == 2
+    assert manifest["size"] == 32
+    assert manifest["pageable"]["pageSize"] == 32
+    assert manifest["empty"] is False
+    assert len(manifest["content"]) == 2
 
-        # Call the function with the mock data
-        manifest = add_contents(server, firmware_list)
+    # Check the content of the first firmware
+    first = manifest["content"][0]
+    assert first["name"] == "ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig"
+    assert first["size"] == 1024
+    assert first["variant"] == "ob4-generic"
+    assert first["releaseVersion"] == "yZZ.XX.YY-b012345"
+    assert first["type"] == "OBU"
+    assert first["writableSystemPartition"] is False
+    assert first["secure"] is True
+    # Upload times are reported in UTC
+    assert first["uploadedAt"] == "2021-09-30T17:20:52Z"
+    assert (
+        first["links"][0]["href"]
+        == "http://localhost/firmwares/commsignia/ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig"
+    )
 
-        # Check the manifest content
-        assert manifest["totalElements"] == 2
-        assert manifest["numberOfElements"] == 2
-        assert manifest["size"] == 32
-        assert manifest["pageable"]["pageSize"] == 32
-        assert manifest["empty"] is False
-        assert len(manifest["content"]) == 2
-
-        # Check the content of the first firmware
-        first = manifest["content"][0]
-        assert first["name"] == "ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig"
-        assert first["size"] == 1024
-        assert first["variant"] == "ob4-generic"
-        assert first["releaseVersion"] == "yZZ.XX.YY-b012345"
-        assert first["type"] == "OBU"
-        assert first["writableSystemPartition"] is False
-        assert first["secure"] is True
-        # Modification times are reported in UTC
-        assert first["uploadedAt"] == "2021-09-30T17:20:52Z"
-        assert (
-            first["links"][0]["href"]
-            == "http://localhost/firmwares/commsignia/ob4-generic-ro-secureboot-yZZ.XX.YY-b012345.tar.sig"
-        )
-
-        # Check the content of the second firmware
-        assert (
-            manifest["content"][1]["name"]
-            == "ob4-generic-ro-secureboot-yZZ.XX.YY-b012346.tar.sig"
-        )
-        assert manifest["content"][1]["size"] == 1024
+    # Check the content of the second firmware
+    assert (
+        manifest["content"][1]["name"]
+        == "ob4-generic-ro-secureboot-yZZ.XX.YY-b012346.tar.sig"
+    )
+    assert manifest["content"][1]["size"] == 1024
 
 
 def test_add_contents_empty():
@@ -69,15 +69,11 @@ def test_add_contents_empty():
 def test_add_contents_more_than_default_page_size():
     # Catalogs larger than the historical 32-entry page are returned in a single page
     server = "http://localhost"
-    firmware_list = [
-        f"/path/to/ob4-generic-ro-secureboot-yZZ.XX.YY-b{i}.tar.sig"
-        for i in range(1, 101)
-    ]
+    firmware_list = available(
+        *(f"ob4-generic-ro-secureboot-yZZ.XX.YY-b{i}.tar.sig" for i in range(1, 101))
+    )
 
-    with mock.patch("os.path.getmtime", return_value=1633022452), mock.patch(
-        "os.stat", return_value=mock.Mock(st_size=1024)
-    ):
-        manifest = add_contents(server, firmware_list)
+    manifest = add_contents(server, firmware_list)
 
     assert len(manifest["content"]) == 100
     assert manifest["totalElements"] == 100

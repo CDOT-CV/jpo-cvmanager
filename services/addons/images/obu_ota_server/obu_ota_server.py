@@ -1,14 +1,13 @@
 from typing import Any
 from fastapi import FastAPI, Request, Response, HTTPException, Depends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from common import gcs_utils, pgquery
+from common import pgquery
 import commsignia_manifest
-import glob
+import firmware_catalog
 import ipaddress
 import os
 import aiofiles
 import logging
-import threading
 from datetime import datetime, timezone
 import asyncio
 import obu_ota_server_environment
@@ -16,8 +15,6 @@ import obu_ota_server_environment
 app = FastAPI()
 security = HTTPBasic()
 
-FIRMWARE_DIR = "/firmwares"
-commsignia_file_ext = ".tar.sig"
 commsignia_manufacturer_name = "Commsignia"
 
 # obu_ota_requests text columns are varchar(128)
@@ -28,10 +25,6 @@ manufacturer_ids: dict[str, int] = {}
 
 # Holds references to fire-and-forget logging tasks so they are not garbage collected
 background_tasks: set[asyncio.Task] = set()
-
-# Serializes firmware storage access. GCS downloads write directly to the firmware
-# directory, so a concurrent request could otherwise serve a partially written file.
-storage_lock = threading.Lock()
 
 
 def authenticate_user(credentials: HTTPBasicCredentials = Depends(security)) -> str:
@@ -57,17 +50,11 @@ async def read_root(request: Request):
     }
 
 
-def get_firmware_list() -> list:
-    blob_storage_provider = obu_ota_server_environment.BLOB_STORAGE_PROVIDER
-    files = []
-    file_extension = commsignia_file_ext
-    with storage_lock:
-        if blob_storage_provider.upper() == "DOCKER":
-            files = glob.glob(f"{FIRMWARE_DIR}/*{file_extension}")
-        elif blob_storage_provider.upper() == "GCP":
-            blob_storage_path = obu_ota_server_environment.BLOB_STORAGE_PATH
-            files = gcs_utils.list_gcs_blobs(blob_storage_path, file_extension)
-    return files
+def get_firmware_list(device_type: str | None) -> list[firmware_catalog.AvailableFirmware]:
+    # OBUs request type=OBU, which is all the catalog offers
+    if device_type and device_type.upper() != "OBU":
+        return []
+    return firmware_catalog.get_available(commsignia_manufacturer_name)
 
 
 def get_host_name() -> str:
@@ -83,31 +70,23 @@ def get_host_name() -> str:
 @app.get("/firmwares/commsignia", dependencies=[Depends(authenticate_user)])
 async def get_manifest(request: Request) -> dict[str, Any]:
     try:
-        files = await asyncio.to_thread(get_firmware_list)
+        files = await asyncio.to_thread(
+            get_firmware_list, request.query_params.get("type")
+        )
         logging.debug(f"get_manifest :: Files: {files}")
         host_name = get_host_name()
         response_manifest = commsignia_manifest.add_contents(host_name, files)
         return response_manifest
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logging.exception("get_manifest: Error creating manifest")
+        raise HTTPException(status_code=500, detail="Error creating manifest")
 
 
-def get_firmware(firmware_id: str, local_file_path: str) -> bool:
+def get_firmware(firmware_id: str) -> str | None:
+    """Returns the path of a published firmware file, or None if it is not available."""
     try:
-        blob_storage_provider = obu_ota_server_environment.BLOB_STORAGE_PROVIDER
-        with storage_lock:
-            # checks if firmware exists locally
-            if not os.path.exists(local_file_path):
-                # If configured to only use local storage, return False as firmware does not exist
-                if blob_storage_provider.upper() == "DOCKER":
-                    return False
-                # If configured to use GCP storage, download the firmware from GCP
-                elif blob_storage_provider.upper() == "GCP":
-                    # Download blob will attempt to download the firmware and return True if successful
-                    return gcs_utils.download_gcp_blob(
-                        firmware_id, local_file_path, commsignia_file_ext
-                    )
-            return True
+        entry = firmware_catalog.find_published(commsignia_manufacturer_name, firmware_id)
+        return firmware_catalog.locate_file(entry) if entry else None
     except Exception:
         logging.exception("get_firmware: Error getting firmware")
         raise HTTPException(status_code=500, detail="Error getting firmware")
@@ -268,10 +247,9 @@ async def get_fw(request: Request, firmware_id: str):
         if not commsignia_manifest.is_valid_firmware_name(firmware_id):
             raise HTTPException(status_code=404, detail="Firmware not found")
 
-        file_path = os.path.join(FIRMWARE_DIR, firmware_id)
-
-        # Checks if firmware exists locally or downloads it from GCS
-        if not await asyncio.to_thread(get_firmware, firmware_id, file_path):
+        # Only published firmware is served
+        file_path = await asyncio.to_thread(get_firmware, firmware_id)
+        if file_path is None:
             raise HTTPException(status_code=404, detail="Firmware not found")
 
         file_size = await asyncio.to_thread(os.path.getsize, file_path)
