@@ -1,7 +1,7 @@
 FROM python:3.12-alpine
 
 # Prepare the SNMP functionality for the image
-RUN apk update && apk add net-snmp && apk add net-snmp-tools
+RUN apk update && apk upgrade && apk add net-snmp && apk add net-snmp-tools
 COPY resources/mibs/* /usr/share/snmp/mibs/
 
 WORKDIR /home
@@ -11,7 +11,7 @@ COPY addons/images/rsu_status_check/requirements.txt .
 COPY addons/images/rsu_status_check/*.py .
 COPY common/ ./common/
 
-RUN pip3 install -r requirements.txt
+RUN pip3 install --upgrade pip && pip3 install -r requirements.txt
 
 # fix the line endings from windows
 RUN dos2unix /home/crontab && crontab /home/crontab
