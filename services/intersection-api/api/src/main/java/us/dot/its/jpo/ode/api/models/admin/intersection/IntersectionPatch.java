@@ -22,12 +22,12 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class IntersectionPatch {
-    @Schema(description = "New intersection number (may equal orig_intersection_id)", example = "12109", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "New intersection number, if changed", example = "12109")
     @Nullable
     @JsonProperty("intersection_id")
     private Integer intersectionId;
 
-    @Schema(description = "New reference point (WGS-84) for the intersection stop bar", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "New reference point (WGS-84) for the intersection stop bar")
     @Valid
     @Nullable
     @JsonProperty("ref_pt")
@@ -49,22 +49,22 @@ public class IntersectionPatch {
     @JsonProperty("origin_ip")
     private String originIp;
 
-    @Schema(description = "Organizations to add to this intersection", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Organizations to add to this intersection")
     @Nullable
     @JsonProperty("organizations_to_add")
     private List<Integer> organizationsToAdd;
 
-    @Schema(description = "Organizations to disassociate from this intersection", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Organizations to disassociate from this intersection")
     @Nullable
     @JsonProperty("organizations_to_remove")
     private List<Integer> organizationsToRemove;
 
-    @Schema(description = "RSU IP addresses to associate with this intersection", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "RSU IP addresses to associate with this intersection")
     @Nullable
     @JsonProperty("rsus_to_add")
     private List<@Pattern(regexp = "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$", message = "must be a valid IPv4 address") String> rsusToAdd;
 
-    @Schema(description = "RSU IP addresses to disassociate from this intersection", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "RSU IP addresses to disassociate from this intersection")
     @Nullable
     @JsonProperty("rsus_to_remove")
     private List<@Pattern(regexp = "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$",
