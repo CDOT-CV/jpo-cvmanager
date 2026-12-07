@@ -190,18 +190,20 @@ public class OrganizationManagementService {
         Organization savedOrg = organizationRepository.save(org);
 
         // Add user association for the creator
-        if (userEmail != null && !userEmail.isEmpty()) {
-            User user = userRepository.findByEmail(userEmail)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "User not found: " + userEmail));
-            UserOrganization userOrg = new UserOrganization();
-            userOrg.setUser(user);
-            userOrg.setRole(roleRepository.findByName(UserRole.ADMIN.getName())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                            "Role not found: " + UserRole.ADMIN.getName())));
-            userOrg.setOrganization(savedOrg);
-            userOrganizationRepository.save(userOrg);
+        if (userEmail == null || userEmail.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Creator email is required to create an organization");
         }
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "User not found: " + userEmail));
+        UserOrganization userOrg = new UserOrganization();
+        userOrg.setUser(user);
+        userOrg.setRole(roleRepository.findByName(UserRole.ADMIN.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Role not found: " + UserRole.ADMIN.getName())));
+        userOrg.setOrganization(savedOrg);
+        userOrganizationRepository.save(userOrg);
         return savedOrg;
     }
 
