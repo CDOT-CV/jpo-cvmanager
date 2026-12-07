@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { Action, Column, Query } from '@material-table/core'
-import { Alert, Box, FormControl, InputLabel, MenuItem, Select, Switch, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Switch, Tooltip, Typography } from '@mui/material'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import { confirmAlert } from 'react-confirm-alert'
 import toast from 'react-hot-toast'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable from '../../components/AdminTable'
 import { useLatestQuery } from '../../hooks/useLatestQuery'
+import { useManufacturerFilter, useToolbarFilter } from '../../hooks/useToolbarFilter'
 import { ObuFirmwareObject, ObuFirmwarePublication, ObuFirmwareVerificationStatus } from '../../models/ObuFirmware'
 import {
   useDeleteObuFirmwareObjectMutation,
@@ -20,7 +21,6 @@ import ObuFirmwareUploadForm from './ObuFirmwareUploadForm'
 
 const DEFAULT_PAGE_SIZE = 25
 const HEADER_STYLE = { textTransform: 'none' as const }
-type PublishedFilter = '' | 'true' | 'false'
 
 const formatTimestamp = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '')
 
@@ -190,10 +190,6 @@ const ObuFirmwareDetails = ({ object }: { object: ObuFirmwareObject }) => (
 
 const AdminObuFirmwareTab = () => {
   const tableRef = useRef<any>(null)
-  const manufacturerRef = useRef('')
-  const publishedRef = useRef<PublishedFilter>('')
-  const [manufacturer, setManufacturer] = useState('')
-  const [published, setPublished] = useState<PublishedFilter>('')
   const [storageAvailable, setStorageAvailable] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isChanging, setIsChanging] = useState(false)
@@ -204,6 +200,22 @@ const AdminObuFirmwareTab = () => {
   const [setObuFirmwarePublished] = useSetObuFirmwarePublishedMutation()
   const [deleteObuFirmwareObject] = useDeleteObuFirmwareObjectMutation()
   const { data: uploadOptions, isFetching: isFetchingOptions } = useGetObuFirmwareUploadOptionsQuery()
+  const { valueRef: manufacturerRef, action: manufacturerFilter } = useManufacturerFilter(tableRef, {
+    id: 'obu-firmware-filter-manufacturer',
+    manufacturers: uploadOptions?.manufacturers,
+    disabled: isFetchingOptions,
+  })
+  const { valueRef: publishedRef, action: publishedFilter } = useToolbarFilter<'true' | 'false'>(tableRef, {
+    id: 'obu-firmware-filter-published',
+    label: 'Published',
+    tooltip: 'Filter by publish state',
+    options: [
+      { value: '', label: 'All firmware' },
+      { value: 'true', label: 'Published' },
+      { value: 'false', label: 'Not published' },
+    ],
+    minWidth: 170,
+  })
 
   const refreshListing = useCallback(() => {
     setIsRefreshing(true)
@@ -297,7 +309,7 @@ const AdminObuFirmwareTab = () => {
           published: publishedRef.current === '' ? undefined : publishedRef.current === 'true',
           sort: obuFirmwareSort(query),
         }).unwrap(),
-      [listObuFirmwareObjects]
+      [listObuFirmwareObjects, manufacturerRef, publishedRef]
     )
   )
 
@@ -369,66 +381,8 @@ const AdminObuFirmwareTab = () => {
         })
       },
     }),
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by manufacturer',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 210, mx: 0.5 }} disabled={isFetchingOptions}>
-            <InputLabel id="obu-firmware-filter-manufacturer-label">Manufacturer</InputLabel>
-            <Select
-              labelId="obu-firmware-filter-manufacturer-label"
-              label="Manufacturer"
-              value={manufacturer}
-              onChange={(event) => {
-                manufacturerRef.current = event.target.value
-                setManufacturer(event.target.value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All manufacturers</MenuItem>
-              {uploadOptions?.manufacturers.map((option) => (
-                <MenuItem key={option.manufacturer_id} value={option.name}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by publish state',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 170, mx: 0.5 }}>
-            <InputLabel id="obu-firmware-filter-published-label">Published</InputLabel>
-            <Select
-              labelId="obu-firmware-filter-published-label"
-              label="Published"
-              value={published}
-              onChange={(event) => {
-                const value = event.target.value as PublishedFilter
-                publishedRef.current = value
-                setPublished(value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All firmware</MenuItem>
-              <MenuItem value="true">Published</MenuItem>
-              <MenuItem value="false">Not published</MenuItem>
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
+    manufacturerFilter,
+    publishedFilter,
     {
       position: 'toolbar',
       icon: () => null,

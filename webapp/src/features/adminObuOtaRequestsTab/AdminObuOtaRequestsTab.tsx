@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import { Action, Column, Query } from '@material-table/core'
-import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Tooltip, Typography } from '@mui/material'
+import { Box, Chip, Tooltip, Typography } from '@mui/material'
 import toast from 'react-hot-toast'
 import AdminTable from '../../components/AdminTable'
 import { useLatestQuery } from '../../hooks/useLatestQuery'
+import { useManufacturerFilter, useToolbarFilter } from '../../hooks/useToolbarFilter'
 import { ObuOtaRequest } from '../../models/ObuFirmware'
 import { useGetObuFirmwareUploadOptionsQuery, useLazyListObuOtaRequestsQuery } from '../api/obuFirmwareApiSlice'
 import '../adminRsuTab/Admin.css'
@@ -11,7 +12,6 @@ import '../adminRsuTab/Admin.css'
 const DEFAULT_PAGE_SIZE = 25
 const DEFAULT_SORT = 'request_datetime,desc'
 const HEADER_STYLE = { textTransform: 'none' as const }
-type StatusFilter = '' | 'success' | 'error'
 
 const formatTimestamp = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '')
 
@@ -56,14 +56,26 @@ const requestSort = (query: Query<ObuOtaRequest>) => {
 // Shows the firmware requests OBUs made to the OBU OTA server, newest first
 const AdminObuOtaRequestsTab = () => {
   const tableRef = useRef<any>(null)
-  const manufacturerRef = useRef('')
-  const statusRef = useRef<StatusFilter>('')
-  const [manufacturer, setManufacturer] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('')
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const [listObuOtaRequests] = useLazyListObuOtaRequestsQuery()
   const { data: uploadOptions, isFetching: isFetchingOptions } = useGetObuFirmwareUploadOptionsQuery()
+  const { valueRef: manufacturerRef, action: manufacturerFilter } = useManufacturerFilter(tableRef, {
+    id: 'obu-requests-filter-manufacturer',
+    manufacturers: uploadOptions?.manufacturers,
+    disabled: isFetchingOptions,
+  })
+  const { valueRef: statusRef, action: statusFilter } = useToolbarFilter<'success' | 'error'>(tableRef, {
+    id: 'obu-requests-filter-status',
+    label: 'Status',
+    tooltip: 'Filter by status',
+    options: [
+      { value: '', label: 'All requests' },
+      { value: 'success', label: 'Success' },
+      { value: 'error', label: 'Error' },
+    ],
+    minWidth: 150,
+  })
 
   const refreshListing = useCallback(() => {
     setIsRefreshing(true)
@@ -88,7 +100,7 @@ const AdminObuOtaRequestsTab = () => {
           status: statusRef.current || undefined,
           sort: requestSort(query),
         }).unwrap(),
-      [listObuOtaRequests]
+      [listObuOtaRequests, manufacturerRef, statusRef]
     )
   )
 
@@ -116,66 +128,8 @@ const AdminObuOtaRequestsTab = () => {
   const columns: Column<ObuOtaRequest>[] = COLUMN_LAYOUT.map((column) => ({ ...column, headerStyle: HEADER_STYLE }))
 
   const tableActions: Action<ObuOtaRequest>[] = [
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by manufacturer',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 210, mx: 0.5 }} disabled={isFetchingOptions}>
-            <InputLabel id="obu-requests-filter-manufacturer-label">Manufacturer</InputLabel>
-            <Select
-              labelId="obu-requests-filter-manufacturer-label"
-              label="Manufacturer"
-              value={manufacturer}
-              onChange={(event) => {
-                manufacturerRef.current = event.target.value
-                setManufacturer(event.target.value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All manufacturers</MenuItem>
-              {uploadOptions?.manufacturers.map((option) => (
-                <MenuItem key={option.manufacturer_id} value={option.name}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by status',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 150, mx: 0.5 }}>
-            <InputLabel id="obu-requests-filter-status-label">Status</InputLabel>
-            <Select
-              labelId="obu-requests-filter-status-label"
-              label="Status"
-              value={status}
-              onChange={(event) => {
-                const value = event.target.value as StatusFilter
-                statusRef.current = value
-                setStatus(value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All requests</MenuItem>
-              <MenuItem value="success">Success</MenuItem>
-              <MenuItem value="error">Error</MenuItem>
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
+    manufacturerFilter,
+    statusFilter,
     {
       position: 'toolbar',
       icon: () => null,
