@@ -1,5 +1,5 @@
 import { setFleetFilters } from '../features/menu/menuSlice'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ import RsuApi from '../apis/rsu-api'
 import { selectRsu } from '../generalSlices/rsuSlice'
 import { navigateToRsus, selectActiveLayers } from './mapSlice'
 import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
-import toast, { Toaster } from 'react-hot-toast'
+import toast from 'react-hot-toast'
 import { updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
@@ -85,8 +85,10 @@ const renderMap = async (withMenu = false, count = 1) => {
     authLoginData: { token: 'test-token' },
     organization: { name: 'test-org', organization: 'test-org', role: 'admin' },
   } } })
-  render(<ThemeProvider theme={testTheme}><Provider store={store}><MapPage />{withMenu && <Menu />}</Provider></ThemeProvider>)
-  await waitFor(() => expect(store.getState().rsu.value.rsuData).toHaveLength(count))
+  await act(async () => {
+    render(<ThemeProvider theme={testTheme}><Provider store={store}><MapPage />{withMenu && <Menu />}</Provider></ThemeProvider>)
+  })
+  expect(store.getState().rsu.value.rsuData).toHaveLength(count)
   return store
 }
 
@@ -108,7 +110,6 @@ describe('main map device health', () => {
   afterEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = originalRsuFeatureFlag
     vi.restoreAllMocks()
-    vi.unstubAllGlobals()
   })
 
   it.each([
@@ -274,6 +275,8 @@ describe('main map device health', () => {
     })
 
     it('combines vendor and health filters and clears them together', async () => {
+      // Verify the rows passed to the table without rendering it for each filter change.
+      const table = vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
       await renderMap(true, 2)
       const filters = await openFleetFilters()
       fireEvent.mouseDown(filters.getByRole('combobox', { name: 'Vendor' }))
@@ -285,11 +288,13 @@ describe('main map device health', () => {
       const summary = screen.getByText(/Offline.*Showing 1 of 2 RSUs/)
       expect(screen.getByRole('checkbox', { name: 'RSU Viewer' }).closest('.MuiFormControlLabel-root')?.parentElement?.parentElement).toContainElement(summary)
       expect(mapIps()).toEqual([ip])
-      expect(within(screen.getByText('Location', { selector: '[aria-sort]' }).closest('table')!).getByText(ip)).toBeInTheDocument()
+      expect(table.mock.lastCall?.[0].data?.map((row) => row.rsu)).toEqual([ip])
       fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
       expect(mapIps()).toEqual([])
+      expect(table.mock.lastCall?.[0].data).toEqual([])
       fireEvent.click(filters.getByRole('button', { name: 'Clear filters' }))
       expect(mapIps()).toEqual([ip, otherIp])
+      expect(table.mock.lastCall?.[0].data?.map((row) => row.rsu)).toEqual([ip, otherIp])
     })
 
     it('restores RSU Status and its filters when a map selection closes', async () => {
@@ -316,8 +321,7 @@ describe('main map device health', () => {
     })
 
     it('limits bulk configuration to polygon matches visible through fleet filters', async () => {
-      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
-      render(<Toaster />)
+      const notify = vi.spyOn(toast, 'error').mockImplementation(() => '')
       const postRsuGeo = vi.spyOn(RsuApi, 'postRsuGeo')
         .mockResolvedValueOnce({ status: 200, body: [ip] } as any)
         .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as any)
@@ -330,11 +334,10 @@ describe('main map device health', () => {
       expect(configure).toBeDisabled()
 
       act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
-      fireEvent.click(configure)
-      expect(await screen.findByText('No RSUs in the selected area match the current filters.')).toBeInTheDocument()
-      act(() => { toast.remove('rsu-geometry-empty') })
-      fireEvent.click(configure)
-      await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+      await act(async () => { fireEvent.click(configure) })
+      expect(notify).toHaveBeenCalledWith('No RSUs in the selected area match the current filters.', { id: 'rsu-geometry-empty' })
+      await act(async () => { fireEvent.click(configure) })
+      expect(store.getState().config.value.configList).toEqual([otherIp])
       expect(postRsuGeo).toHaveBeenCalledTimes(2)
     })
 
@@ -352,8 +355,8 @@ describe('main map device health', () => {
       const configure = screen.getByRole('button', { name: 'Configure RSUs' })
       fireEvent.click(configure)
       act(() => { store.dispatch(setFleetFilters({ search: otherIp })) })
-      fireEvent.click(configure)
-      await waitFor(() => expect(store.getState().config.value.configList).toEqual([otherIp]))
+      await act(async () => { fireEvent.click(configure) })
+      expect(store.getState().config.value.configList).toEqual([otherIp])
 
       await act(async () => { resolveOlder({ status: 200, body: [ip] } as GeoResponse) })
       expect(store.getState().config.value.configList).toEqual([otherIp])
