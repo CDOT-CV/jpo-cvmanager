@@ -113,10 +113,10 @@ describe('create organization', () => {
     renderComponent()
     const nameInput = screen.getByPlaceholderText('Enter Organization Name')
     fireEvent.change(nameInput, {
-      target: { value: 'New Organization 2' },
+      target: { value: 'New/Organization' },
     })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Name may contain only letters and spaces')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name may contain only letters, numbers, and spaces')
     expect(mocks.createOrganization).not.toHaveBeenCalled()
 
     fireEvent.change(nameInput, { target: { value: 'New Organization' } })

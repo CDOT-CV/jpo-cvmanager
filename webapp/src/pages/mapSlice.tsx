@@ -1,4 +1,4 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import EnvironmentVars from '../EnvironmentVars'
 import { RootState } from '../store'
 import { evaluateFeatureFlags } from '../feature-flags'
@@ -9,9 +9,18 @@ const MESSAGE_COUNT_FREQUENCIES = {
   MAP: 86400, // 1 Hz for 24 hours
 } as const
 
+export const RSU_LAYER_ID = 'rsu-layer'
+
+type RsuMapNavigation = {
+  coordinates: [number, number][]
+  rsuId?: number
+}
+
 const initialState = {
   mapViewState: EnvironmentVars.getMapboxInitViewState(),
-  activeLayers: [{ id: 'rsu-layer', tag: 'rsu' as FEATURE_KEY }]
+  rsuNavigation: null as RsuMapNavigation | null,
+  locatedRsuId: undefined as number | undefined,
+  activeLayers: [{ id: RSU_LAYER_ID, tag: 'rsu' as FEATURE_KEY }]
     .filter((layer) => evaluateFeatureFlags(layer.tag))
     .map((layer) => layer.id),
 }
@@ -151,10 +160,28 @@ export const mapSlice = createSlice({
     setMapViewState: (state, action) => {
       state.value.mapViewState = action.payload
     },
+    revealRsuLayer: (state) => {
+      if (!state.value.activeLayers.includes(RSU_LAYER_ID)) state.value.activeLayers.push(RSU_LAYER_ID)
+    },
+    navigateToRsus: (state, { payload }: PayloadAction<RsuMapNavigation>) => {
+      state.value.locatedRsuId = undefined
+      state.value.rsuNavigation = payload
+    },
+    clearLocatedRsu: (state) => {
+      state.value.locatedRsuId = undefined
+    },
+    finishRsuNavigation: (state, { payload: fitted }: PayloadAction<boolean>) => {
+      if (fitted) state.value.locatedRsuId = state.value.rsuNavigation?.rsuId
+      state.value.rsuNavigation = null
+    },
     toggleLayerActive: (state, action) => {
       const layerId = action.payload
       if (state.value.activeLayers.includes(layerId)) {
         state.value.activeLayers = state.value.activeLayers.filter((id) => id !== layerId)
+        if (layerId === RSU_LAYER_ID) {
+          state.value.locatedRsuId = undefined
+          state.value.rsuNavigation = null
+        }
       } else {
         state.value.activeLayers.push(layerId)
       }
@@ -162,9 +189,13 @@ export const mapSlice = createSlice({
   },
 })
 
-export const { setMapViewState, toggleLayerActive } = mapSlice.actions
+export const { setMapViewState, toggleLayerActive, revealRsuLayer, navigateToRsus, finishRsuNavigation, clearLocatedRsu } =
+  mapSlice.actions
 
 export const selectViewState = (state: RootState) => state.map.value.mapViewState
 export const selectActiveLayers = (state: RootState) => state.map.value.activeLayers
+
+export const selectRsuNavigation = (state: RootState) => state.map.value.rsuNavigation
+export const selectLocatedRsuId = (state: RootState) => state.map.value.locatedRsuId
 
 export default mapSlice.reducer

@@ -171,7 +171,7 @@ class OrganizationControllerTest {
         void nameWithDisallowedCharacters_returns400() throws Exception {
             mockMvc.perform(post("/organizations")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"name\":\"New Org 2\",\"email\":\"new@org.test\"}"))
+                    .content("{\"name\":\"New/Org\",\"email\":\"new@org.test\"}"))
                     .andExpect(status().isBadRequest());
 
             Mockito.verifyNoInteractions(organizationManagementService);
