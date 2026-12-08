@@ -69,3 +69,28 @@ def test_build_user_email_list_without_organization(mock_query_db):
     query, params = mock_query_db.call_args.args
     assert "organization_id" not in query
     assert params == {"msg_type": "Critical Error Messages"}
+
+
+@patch("common.email_util.query_db")
+def test_build_org_email_list_binds_org_name(mock_query_db):
+    mock_query_db.return_value = [[{"email": "org@gmail.com"}], [{"email": " "}]]
+
+    email_list = email_util.build_org_email_list("Org A'; DROP TABLE users; --")
+
+    assert email_list == ["org@gmail.com"]
+    query, params = mock_query_db.call_args.args
+    assert "DROP TABLE" not in query
+    assert ":org_name" in query
+    assert params == {"org_name": "Org A'; DROP TABLE users; --"}
+
+
+@patch("common.email_util.query_db")
+def test_get_email_list_from_rsu_binds_rsu_ip(mock_query_db):
+    mock_query_db.return_value = []
+
+    email_util.get_email_list_from_rsu("msg_type", "10.0.0.1")
+
+    query, params = mock_query_db.call_args.args
+    assert "10.0.0.1" not in query
+    assert ":rsu_ip" in query
+    assert params == {"rsu_ip": "10.0.0.1"}
