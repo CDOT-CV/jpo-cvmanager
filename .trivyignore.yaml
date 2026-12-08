@@ -78,13 +78,3 @@ vulnerabilities:
       and eslint (^7.0.6) both accept the fixed 7.1.x, so remove this entry after bumping
       cross-spawn in webapp/package-lock.json. Owner: @rylee-s.
     expired_at: 2026-12-31
-  # CRITICAL; fixed in 2026.2.92_v9.0.319-81.3.el8_10; kafka-connect
-  - id: CVE-2026-114406
-    purls: ['pkg:rpm/redhat/ca-certificates']
-    statement: >-
-      The Kafka Connect image scan reports ca-certificates
-      2023.2.60_v7.0.306-80.0.el8_8; the fixed Red Hat 8.10 version is
-      2026.2.92_v9.0.319-81.3.el8_10. Keep this temporary suppression while
-      the image is updated to include the fixed package, then remove it.
-      Owner: @jacob6838. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/331.
-    expired_at: 2027-03-31
