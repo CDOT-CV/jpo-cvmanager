@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailCategory;
@@ -282,6 +283,7 @@ public class EmailService {
      * @param isSuperUser            whether the user is a super user
      * @param requestedSubscriptions requested subscription states
      */
+    @Transactional
     public void updateEmailSubscriptions(String userEmail, Map<String, UserRole> orgRoles, boolean isSuperUser,
             List<UserEmailNotificationDto> requestedSubscriptions) {
         List<UserEmailNotification> currentSubscriptions = userEmailNotificationRepository
