@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
+import toast from 'react-hot-toast'
 import RsuApi from '../apis/rsu-api'
 import RsuFirmwareApi from '../apis/intersections/rsu-firmware-api'
 import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
@@ -41,6 +42,7 @@ const initialState = {
   msgFwdConfigType: 'database' as 'database' | 'rsu',
   // Shared by cache and live reads so late replies cannot replace a newer selection.
   forwardingReadRequestId: undefined as string | undefined,
+  geometryRequestId: undefined as string | undefined,
 }
 
 export const getCachedSnmpFwdConfigsFromDatabase = createAsyncThunk<
@@ -383,7 +385,7 @@ export const startFirmwareUpgrade = createAsyncThunk(
 
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
-  async (vendor: string, { getState, rejectWithValue }) => {
+  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, rejectWithValue, requestId }) => {
     const currentState = getState() as RootState
     const token = selectToken(currentState)
     const organization = selectOrganizationName(currentState)
@@ -396,7 +398,15 @@ export const geoRsuQuery = createAsyncThunk(
     if (response?.status !== 200) {
       return rejectWithValue(response?.message || 'Failed to query RSUs by geometry')
     }
-    return response
+    const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
+    const matches = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
+    if (matches.length === 0 && (getState() as RootState).config.value.geometryRequestId === requestId) {
+      const message = visibleIps
+        ? 'No RSUs in the selected area match the current filters.'
+        : 'No RSUs found in the selected area.'
+      toast.error(message, { id: 'rsu-geometry-empty' })
+    }
+    return { ...response, body: matches }
   },
   {
     // Will guard thunk from being executed
@@ -431,8 +441,11 @@ export const configSlice = createSlice({
     },
     updateConfigPoints: (state, action) => {
       state.value.configCoordinates = action.payload
+      if (state.value.geometryRequestId) state.loading = false
+      state.value.geometryRequestId = undefined
     },
     clearConfig: (state) => {
+      state.value.geometryRequestId = undefined
       state.value.configCoordinates = []
       state.value.configList = []
       state.loading = false
@@ -562,7 +575,8 @@ export const configSlice = createSlice({
           (action.payload as string | undefined) || 'An error occurred while starting the firmware upgrade'
         state.value.firmwareUpgradeErr = true
       })
-      .addCase(geoRsuQuery.pending, (state) => {
+      .addCase(geoRsuQuery.pending, (state, action) => {
+        state.value.geometryRequestId = action.meta.requestId
         state.loading = true
         state.value.errorState = ''
         state.value.destIp = ''
@@ -571,11 +585,15 @@ export const configSlice = createSlice({
         state.value.rebootChangeSuccess = false
       })
       .addCase(geoRsuQuery.fulfilled, (state, action) => {
+        if (state.value.geometryRequestId !== action.meta.requestId) return
+        state.value.geometryRequestId = undefined
         state.value.configList = action.payload.body ?? []
         state.value.addConfigPoint = false
         state.loading = false
       })
-      .addCase(geoRsuQuery.rejected, (state) => {
+      .addCase(geoRsuQuery.rejected, (state, action) => {
+        if (state.value.geometryRequestId !== action.meta.requestId) return
+        state.value.geometryRequestId = undefined
         state.loading = false
       })
       .addMatcher(isAnyOf(deleteSnmpSet.pending, deleteSnmpRow.pending), (state) => {
