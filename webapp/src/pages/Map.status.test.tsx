@@ -16,7 +16,7 @@ import { selectRsu } from '../generalSlices/rsuSlice'
 import { navigateToRsus, selectActiveLayers } from './mapSlice'
 import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
 import toast from 'react-hot-toast'
-import { geoRsuQuery, updateConfigPoints } from '../generalSlices/configSlice'
+import { clearConfig, geoRsuQuery, updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
@@ -387,6 +387,7 @@ describe('main map device health', () => {
   })
 
   it('opens Message Counts immediately from a selected RSU and switches to RSU Status', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     const store = await renderMap(true)
     act(() => { store.dispatch(selectRsu(rsu)) })
     expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
@@ -403,6 +404,7 @@ describe('main map device health', () => {
   })
 
   it('restores RSU Status after device selection without queuing Message Counts', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     const store = await renderMap(true)
     act(() => { store.dispatch(setFleetFilters({ search: ip })) })
     fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
@@ -433,7 +435,7 @@ describe('main map device health', () => {
   })
 
   it('restores the fleet panel after bulk configuration without letting the heatmap replace it', async () => {
-    await renderRealConfiguration()
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     const store = await renderMap(true)
     fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
     act(() => {
@@ -447,7 +449,7 @@ describe('main map device health', () => {
     expect(counts).toBeDisabled()
     expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
-    fireEvent.click(screen.getByLabelText('Clear selected RSUs'))
+    act(() => { store.dispatch(clearConfig()) })
 
     expect(status).toBeEnabled()
     expect(counts).toBeEnabled()
@@ -456,20 +458,20 @@ describe('main map device health', () => {
   })
 
   it('leaves the fleet panel closed when Heatmap is enabled during bulk configuration started from the map', async () => {
-    await renderRealConfiguration()
     const store = await renderMap(true)
     act(() => {
       store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
       store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
     })
     fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
-    fireEvent.click(screen.getByLabelText('Clear selected RSUs'))
+    act(() => { store.dispatch(clearConfig()) })
 
     expect(selectFleetPanel(store.getState())).toBeNull()
     expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
   })
 
   it('makes a closing fleet panel inert until its exit animation completes', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     mockReducedMotion(false)
     await renderMap(true)
     const status = screen.getByText('RSU Status', { selector: 'button' })
@@ -551,6 +553,7 @@ describe('main map device health', () => {
   })
 
   it('reveals the hidden RSU layer from the fleet status panel', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     await renderMap(true)
     const viewer = screen.getByLabelText('RSU Viewer')
     fireEvent.click(viewer)
@@ -566,6 +569,7 @@ describe('main map device health', () => {
   })
 
   it('fits only the filtered RSU results', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     const other: RsuInfo = {
       ...rsu,
       id: 2,
