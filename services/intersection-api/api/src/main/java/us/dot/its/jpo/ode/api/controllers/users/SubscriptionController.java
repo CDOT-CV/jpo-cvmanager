@@ -4,8 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -18,8 +16,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import us.dot.its.jpo.ode.api.models.emails.UserEmailNotificationDto;
-import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
-import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailSubscriptionGetResponse;
 import us.dot.its.jpo.ode.api.services.EmailService;
 import us.dot.its.jpo.ode.api.services.PermissionService;
@@ -50,10 +46,11 @@ public class SubscriptionController {
     })
     public EmailSubscriptionGetResponse getEmailSubscriptions() {
 
-        CvManagerAuthToken authToken = permissionService.getCvManagerAuthToken();
+        String userEmail = permissionService.getCvManagerAuthToken().getEmail();
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
         List<UserEmailNotificationDto> subscriptions = emailService.getAllEmailSubscriptionOptionsForUser(
-                authToken.getEmail(), getOrgRoles(authToken), permissionService.isSuperUser());
-        return new EmailSubscriptionGetResponse(subscriptions, authToken.getEmail());
+                userEmail, emailService.getOrgRolesForUser(userEmail, isSuperUser), isSuperUser);
+        return new EmailSubscriptionGetResponse(subscriptions, userEmail);
     }
 
     @Operation(summary = "Update email subscription preferences", description = "Update the user's email subscription preferences")
@@ -67,23 +64,9 @@ public class SubscriptionController {
     public void updateEmailSubscriptions(
             @Valid @RequestBody List<UserEmailNotificationDto> requestedSubscriptions) {
 
-        CvManagerAuthToken authToken = permissionService.getCvManagerAuthToken();
-        emailService.updateEmailSubscriptions(authToken.getEmail(), getOrgRoles(authToken),
-                permissionService.isSuperUser(), requestedSubscriptions);
-
-        return;
-    }
-
-    /**
-     * The user's role in each of their organizations, keyed by organization name.
-     * Super users are treated as ADMIN in every organization they belong to.
-     */
-    private Map<String, UserRole> getOrgRoles(CvManagerAuthToken authToken) {
-        boolean isSuperUser = permissionService.isSuperUser();
-        return authToken.getOrgRoles().values().stream()
-                .collect(Collectors.toMap(
-                        orgRole -> orgRole.getLeft().getName(),
-                        orgRole -> isSuperUser ? UserRole.ADMIN : orgRole.getRight(),
-                        (first, second) -> first));
+        String userEmail = permissionService.getCvManagerAuthToken().getEmail();
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
+        emailService.updateEmailSubscriptions(userEmail, emailService.getOrgRolesForUser(userEmail, isSuperUser),
+                isSuperUser, requestedSubscriptions);
     }
 }
