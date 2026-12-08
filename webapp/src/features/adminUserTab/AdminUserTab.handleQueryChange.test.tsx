@@ -9,6 +9,7 @@ import { BrowserRouter } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 let capturedHandleQueryChange: ((query: any) => Promise<any>) | undefined
+let capturedIsLoading: boolean | undefined
 const mockTrigger = vi.fn()
 const mockMarkTableRenderedData = vi.fn()
 const mockQueryRef: { current: any } = { current: null }
@@ -17,6 +18,7 @@ vi.mock('../../components/AdminTable', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components/AdminTable')>()),
   default: (props: any) => {
     capturedHandleQueryChange = props.handleQueryChange
+    capturedIsLoading = props.isLoading
     return <div data-testid="admin-table" />
   },
 }))
@@ -67,6 +69,7 @@ describe('handleQueryChange', () => {
     vi.clearAllMocks()
     mockQueryRef.current = null
     capturedHandleQueryChange = undefined
+    capturedIsLoading = undefined
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -138,5 +141,90 @@ describe('handleQueryChange', () => {
     await callHandler(makeQuery({ orderByCollection: [{ orderBy: { field: 'email' }, orderDirection: 'desc' }] }))
 
     expect(mockTrigger).toHaveBeenCalledWith(expect.objectContaining({ sort: 'email,desc' }))
+  })
+
+  it('returns the latest result when an older query completes afterward', async () => {
+    let resolveOlder!: (result: any) => void
+    let resolveLatest!: (result: any) => void
+    const olderResponse = new Promise<any>((resolve) => {
+      resolveOlder = resolve
+    })
+    const latestResponse = new Promise<any>((resolve) => {
+      resolveLatest = resolve
+    })
+    mockTrigger.mockImplementation((params) => ({
+      unwrap: () => (params.search === 'older' ? olderResponse : latestResponse),
+    }))
+    renderTab()
+
+    let olderRequest!: Promise<any>
+    let latestRequest!: Promise<any>
+    act(() => {
+      olderRequest = capturedHandleQueryChange!(makeQuery({ search: 'older' }))
+      latestRequest = capturedHandleQueryChange!(makeQuery({ search: 'latest' }))
+    })
+
+    const latestData = { content: [{ email: 'latest@example.com' }], totalElements: 1 }
+    await act(async () => {
+      resolveLatest(latestData)
+      await latestRequest
+    })
+
+    const olderData = { content: [{ email: 'older@example.com' }], totalElements: 1 }
+    let olderResult: any
+    await act(async () => {
+      resolveOlder(olderData)
+      olderResult = await olderRequest
+    })
+
+    expect(olderResult).toEqual({ data: latestData.content, page: 2, totalCount: 1 })
+    expect(mockMarkTableRenderedData).toHaveBeenCalledTimes(1)
+    expect(mockMarkTableRenderedData).toHaveBeenCalledWith(
+      expect.objectContaining({ search: 'latest' }),
+      latestData
+    )
+    expect(capturedIsLoading).toBe(false)
+  })
+
+  it('keeps loading active when a stale request completes while the latest is pending', async () => {
+    let resolveOlder!: (result: any) => void
+    let resolveLatest!: (result: any) => void
+    const olderResponse = new Promise<any>((resolve) => {
+      resolveOlder = resolve
+    })
+    const latestResponse = new Promise<any>((resolve) => {
+      resolveLatest = resolve
+    })
+    mockTrigger.mockImplementation((params) => ({
+      unwrap: () => (params.search === 'older' ? olderResponse : latestResponse),
+    }))
+    renderTab()
+
+    let olderRequest!: Promise<any>
+    let latestRequest!: Promise<any>
+    act(() => {
+      olderRequest = capturedHandleQueryChange!(makeQuery({ search: 'older' }))
+      latestRequest = capturedHandleQueryChange!(makeQuery({ search: 'latest' }))
+    })
+
+    await act(async () => {
+      resolveOlder({ content: [{ email: 'older@example.com' }], totalElements: 1 })
+      await Promise.resolve()
+    })
+    expect(capturedIsLoading).toBe(true)
+    expect(mockMarkTableRenderedData).not.toHaveBeenCalled()
+
+    const latestData = { content: [{ email: 'latest@example.com' }], totalElements: 1 }
+    await act(async () => {
+      resolveLatest(latestData)
+      await Promise.all([olderRequest, latestRequest])
+    })
+
+    expect(mockMarkTableRenderedData).toHaveBeenCalledTimes(1)
+    expect(mockMarkTableRenderedData).toHaveBeenCalledWith(
+      expect.objectContaining({ search: 'latest' }),
+      latestData
+    )
+    expect(capturedIsLoading).toBe(false)
   })
 })
