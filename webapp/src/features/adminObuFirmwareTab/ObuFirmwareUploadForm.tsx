@@ -6,6 +6,8 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
+  DialogContentText,
+  DialogTitle,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -98,6 +100,39 @@ const submitLabel = (isWorking: boolean, retrying: boolean) => {
   return retrying ? 'Retry Verification' : 'Add Firmware'
 }
 
+type ConfirmCloseDialogProps = {
+  open: boolean
+  onKeepOpen: () => void
+  onCloseForm: () => void
+}
+
+// A MUI dialog rather than confirmAlert, whose overlay would open behind the upload form's dialog
+const ConfirmCloseDialog = ({ open, onKeepOpen, onCloseForm }: ConfirmCloseDialogProps) => (
+  <Dialog
+    open={open}
+    onClose={onKeepOpen}
+    maxWidth="xs"
+    aria-labelledby="obu-firmware-confirm-close-title"
+    aria-describedby="obu-firmware-confirm-close-message"
+  >
+    <DialogTitle id="obu-firmware-confirm-close-title">Close Without Verifying?</DialogTitle>
+    <DialogContent>
+      <DialogContentText id="obu-firmware-confirm-close-message">
+        The file was uploaded but not verified. If you close this form, you can delete the file from the OBU firmware
+        list once its upload link expires, then upload it again.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ padding: '20px' }}>
+      <Button variant="outlined" color="info" className="museo-slab capital-case" onClick={onCloseForm}>
+        Close Form
+      </Button>
+      <Button variant="contained" className="museo-slab capital-case" onClick={onKeepOpen}>
+        Keep Open
+      </Button>
+    </DialogActions>
+  </Dialog>
+)
+
 type ObuFirmwareUploadFormProps = {
   open: boolean
   onClose: () => void
@@ -116,6 +151,7 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
   // The upload whose file is in storage but whose verification failed, so it can
   // be verified again without uploading the file again
   const [unverifiedUploadId, setUnverifiedUploadId] = useState<string | null>(null)
+  const [confirmingClose, setConfirmingClose] = useState(false)
 
   const [checkFileName] = useLazyCheckObuFirmwareFileNameQuery()
   const [createUploadUrl] = useCreateObuFirmwareUploadUrlMutation()
@@ -131,8 +167,16 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
   const manufacturer = manufacturers.find((option) => option.name === manufacturerName)
 
   const isWorking = !['idle', 'complete'].includes(stage)
+  // The manufacturer and file stay as they are while an upload can still be verified,
+  // since the upload's ID would be lost
+  const isLocked = isWorking || unverifiedUploadId != null
   const closeDialog = () => {
-    if (!isWorking) onClose()
+    if (isWorking) return
+    if (unverifiedUploadId) {
+      setConfirmingClose(true)
+    } else {
+      onClose()
+    }
   }
 
   const resetFile = () => {
@@ -246,14 +290,14 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
   return (
     <Dialog open={open} onClose={closeDialog}>
       <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
-        <SideBarHeader onClick={closeDialog} title="Add OBU Firmware" />
+        <SideBarHeader onClick={closeDialog} title="Add OBU Firmware" closeButtonLabel="Close" />
         <Box id="add-obu-firmware-form" component="form" onSubmit={submitUpload}>
           <Stack spacing={2.5}>
             <Typography color="text.secondary">
               Upload OBU firmware with its original file name from the manufacturer. OBUs choose firmware by the build
               and release in the name. Uploaded firmware is offered to OBUs only after it is published.
             </Typography>
-            <FormControl required disabled={isWorking || isLoadingOptions || isOptionsError || !manufacturers.length}>
+            <FormControl required disabled={isLocked || isLoadingOptions || isOptionsError || !manufacturers.length}>
               <InputLabel id="obu-firmware-manufacturer-label">Manufacturer</InputLabel>
               <Select
                 required
@@ -281,7 +325,7 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
               key={manufacturerName}
               file={file}
               accept={manufacturer?.file_extension}
-              disabled={isWorking || !manufacturer}
+              disabled={isLocked || !manufacturer}
               onChange={(event) => void selectFile(event)}
             />
             {manufacturer && (
@@ -318,7 +362,7 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
           color="info"
           className="museo-slab capital-case"
           disabled={isWorking}
-          onClick={onClose}
+          onClick={closeDialog}
         >
           Cancel
         </Button>
@@ -332,6 +376,11 @@ const ObuFirmwareUploadForm = ({ open, onClose, onSuccess }: ObuFirmwareUploadFo
           {submitLabel(isWorking, unverifiedUploadId != null)}
         </Button>
       </DialogActions>
+      <ConfirmCloseDialog
+        open={confirmingClose}
+        onKeepOpen={() => setConfirmingClose(false)}
+        onCloseForm={onClose}
+      />
     </Dialog>
   )
 }

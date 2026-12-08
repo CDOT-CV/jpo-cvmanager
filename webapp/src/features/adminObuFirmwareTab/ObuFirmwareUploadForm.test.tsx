@@ -280,6 +280,83 @@ describe('ObuFirmwareUploadForm', () => {
     expect(uploadFileToSignedUrl).toHaveBeenCalledTimes(1)
   })
 
+  describe('while an uploaded file can still be verified', () => {
+    const failVerification = async () => {
+      routeApi({
+        'obu-firmware/upload-options': { body: { manufacturers: [vendor(1, 'Vendor'), vendor(2, 'Other')] } },
+        'obu-firmware/file-name-check': { body: nameCheck },
+        'obu-firmware/signed-upload-url': { body: signedUpload },
+        'obu-firmware/uploads/': [{ status: 503, body: { detail: 'Object storage is unavailable' } }, { body: verification }],
+      })
+      const form = renderForm()
+      await screen.findByText('Choose File')
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Manufacturer' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'Vendor' }))
+      chooseFile(FILE_NAME)
+      await screen.findByLabelText('Firmware details')
+      fireEvent.click(addButton())
+      await screen.findByRole('button', { name: 'Retry Verification' })
+      return form
+    }
+
+    const confirmation = () => screen.findByRole('dialog', { name: 'Close Without Verifying?' })
+
+    it('keeps the manufacturer and file', async () => {
+      await failVerification()
+
+      expect(screen.getByRole('combobox', { name: 'Manufacturer' })).toHaveAttribute('aria-disabled', 'true')
+      expect(document.querySelector('input[type="file"]')).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Retry Verification' })).toBeEnabled()
+    })
+
+    it.each([
+      ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+      ['the close button', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+      ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+      [
+        'a backdrop click',
+        () => {
+          const container = document.querySelector('.MuiDialog-container')!
+          fireEvent.mouseDown(container)
+          fireEvent.click(container)
+        },
+      ],
+    ])('asks before closing with %s', async (_name, close) => {
+      const { onClose } = await failVerification()
+
+      close()
+
+      expect(within(await confirmation()).getByText(/uploaded but not verified/)).toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Close Form' }))
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('can still retry after choosing to keep the form open', async () => {
+      const { onClose, onSuccess } = await failVerification()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      fireEvent.click(within(await confirmation()).getByRole('button', { name: 'Keep Open' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry Verification' }))
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+      expect(onClose).not.toHaveBeenCalled()
+      expect(requests(`uploads/${signedUpload.upload_id}/complete`)).toHaveLength(2)
+      expect(uploadFileToSignedUrl).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('closes without asking when no upload is waiting for verification', async () => {
+    routeApi({ 'obu-firmware/upload-options': { body: ONE_VENDOR } })
+    const { onClose } = renderForm()
+    await screen.findByText(`.tar.sig file, for example ${FILE_NAME}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Close Without Verifying?')).not.toBeInTheDocument()
+  })
+
   it('does not offer to retry a verification the API rejected', async () => {
     routeApi({
       'obu-firmware/upload-options': { body: ONE_VENDOR },
@@ -297,6 +374,7 @@ describe('ObuFirmwareUploadForm', () => {
     expect(await screen.findByText('The stored object does not match the upload')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry Verification' })).not.toBeInTheDocument()
     expect(addButton()).toBeEnabled()
+    expect(document.querySelector('input[type="file"]')).toBeEnabled()
   })
 
   it('asks for a manufacturer when several accept uploads, and clears the file when it changes', async () => {
