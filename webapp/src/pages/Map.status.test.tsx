@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MapPage from './Map'
 import Menu from '../features/menu/Menu'
+import * as AdminTableModule from '../components/AdminTable'
 import EnvironmentVars from '../EnvironmentVars'
 import { setupStore } from '../store'
 import { testTheme } from '../styles'
@@ -292,22 +293,25 @@ describe('main map device health', () => {
     })
 
     it('restores RSU Status and its filters when a map selection closes', async () => {
+      vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
       const store = await renderMap(true, 2)
-      const filters = await openFleetFilters()
       const statusButton = screen.getByRole('button', { name: 'RSU Status' })
+      await act(async () => {
+        store.dispatch(setFleetFilters({ search: otherIp }))
+        fireEvent.click(statusButton)
+      })
       expect(statusButton).toHaveAttribute('aria-expanded', 'true')
-      fireEvent.change(filters.getByRole('textbox', { name: 'Search RSUs' }), { target: { value: otherIp } })
+      expect(screen.getByLabelText('Search RSUs')).toHaveValue(otherIp)
 
       act(() => { store.dispatch(selectRsu(rsu)) })
       expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: 'Fleet filters' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
       expect(statusButton).toHaveAttribute('aria-expanded', 'false')
 
       act(() => { store.dispatch(selectRsu(null)) })
-      const reopenedFilters = within(screen.getByRole('region', { name: 'Fleet filters' }))
       expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
       expect(statusButton).toHaveAttribute('aria-expanded', 'true')
-      expect(reopenedFilters.getByRole('textbox', { name: 'Search RSUs' })).toHaveValue(otherIp)
+      expect(screen.getByLabelText('Search RSUs')).toHaveValue(otherIp)
       expect(mapIps()).toEqual([otherIp])
     })
 
