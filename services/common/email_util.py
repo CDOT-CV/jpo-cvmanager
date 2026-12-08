@@ -34,11 +34,11 @@ def build_user_email_list(msg_type, org_name):
 def build_org_email_list(org_name):
     email_query = (
         "SELECT to_jsonb(row) FROM ("
-        f"SELECT email FROM public.organizations WHERE name = '{org_name}'"
+        "SELECT email FROM public.organizations WHERE name = :org_name"
         ") as row"
     )
 
-    data = query_db(email_query)
+    data = query_db(email_query, {"org_name": org_name})
 
     email_list = []
     for row in data:
@@ -72,11 +72,11 @@ def get_email_list_from_rsu(msg_type, rsu_ip):
         "WHERE organization_id IN ("
         "SELECT organization_id FROM public.rsu_organization "
         "WHERE rsu_id IN ("
-        f"SELECT rsu_id FROM public.rsus WHERE ipv4_address = '{rsu_ip}'"
+        "SELECT rsu_id FROM public.rsus WHERE ipv4_address = :rsu_ip"
         "))) as row"
     )
 
-    data = query_db(email_query)
+    data = query_db(email_query, {"rsu_ip": rsu_ip})
 
     org_email_list = {}
     # Grab the organization emails if they are configured with a non-None or empty string
