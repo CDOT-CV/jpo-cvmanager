@@ -69,12 +69,3 @@ vulnerabilities:
       Owner: @drewjj. Tracking: https://github.com/CDOT-CV/jpo-cvmanager/pull/472.
       Remove once the upgraded Flyway image passes the CVE scan on develop.
     expired_at: 2026-12-31
-  # CRITICAL; fixed in 7.1.0, 6.0.7; webapp-builder
-  - id: CVE-2026-137199
-    purls: ['pkg:npm/cross-spawn']
-    statement: >-
-      New advisory that fails every PR's webapp-builder scan. The command injection only
-      affects spawning batch files on Windows; the webapp builds on Linux. env-cmd (^7.0.0)
-      and eslint (^7.0.6) both accept the fixed 7.1.x, so remove this entry after bumping
-      cross-spawn in webapp/package-lock.json. Owner: @rylee-s.
-    expired_at: 2026-12-31
