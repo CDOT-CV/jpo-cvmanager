@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
@@ -274,10 +274,10 @@ describe('DisplayRsuErrors email readiness', () => {
 
     const send = screen.getByRole('button', { name: 'Send Error Summary Email' })
     expect(send).toBeEnabled()
-    fireEvent.click(send)
-    await waitFor(() => expect(sendSummary).toHaveBeenCalledWith(expect.objectContaining({
+    await act(async () => { fireEvent.click(send) })
+    expect(sendSummary).toHaveBeenCalledWith(expect.objectContaining({
       message: expect.stringContaining('RSU Online'),
-    })))
+    }))
   })
 
   it('enables email once all queries settle without requiring every device to have a record', () => {
@@ -337,8 +337,8 @@ describe('DisplayRsuErrors health-state regressions', () => {
     mockUseGetRsuOnlineStatusesQuery.mockReturnValue({ isError: true } as any)
     mockUseGetRsuLastOnlineQuery.mockReturnValue({ isError: true } as any)
     renderComponent(rsuPreloadedState, testRsu)
-    fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' }))
-    await waitFor(() => expect(sendSummary).toHaveBeenCalledOnce())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' })) })
+    expect(sendSummary).toHaveBeenCalledOnce()
     const message = sendSummary.mock.calls[0][0].message
     expect(message).toContain('RSU Unavailable (Last Online: Unavailable)')
     expect(message).toContain('SCMS Unknown (Certificate expiration: Unknown)')
@@ -370,8 +370,8 @@ describe('DisplayRsuErrors health-state regressions', () => {
       const report = within(screen.getByText(heading).parentElement!)
       expect(report.getByText(/refresh failed; showing last known data/)).toHaveTextContent(new Date(fetchedAt).toLocaleString())
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' }))
-    await waitFor(() => expect(sendSummary).toHaveBeenCalledOnce())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' })) })
+    expect(sendSummary).toHaveBeenCalledOnce()
     expect(sendSummary.mock.calls[0][0].message).toContain('refresh failed; showing last known data')
     expect(sendSummary.mock.calls[0][0].message).toContain(new Date(fetchedAt).toLocaleString())
     expect(sendSummary.mock.calls[0][0].message).toContain('RSU Offline')
