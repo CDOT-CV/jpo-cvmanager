@@ -48,7 +48,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
             "LOWER(CAST(user.email AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
             "LOWER(CAST(user.firstName AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
             "LOWER(CAST(user.lastName AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-            "LOWER(CAST(user.superUser AS string)) LIKE LOWER(CONCAT('%', :search, '%')))")
+            "LOWER(CAST(user.superUser AS string)) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(ro.role.name) LIKE LOWER(CONCAT('%', :search, '%')))")
     Page<User> findAllByOrganization(@Param("organization") Organization organization, @Param("search") String search,
             Pageable pageable);
 
