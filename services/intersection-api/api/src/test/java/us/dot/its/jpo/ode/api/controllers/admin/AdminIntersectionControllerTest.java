@@ -1,5 +1,6 @@
 package us.dot.its.jpo.ode.api.controllers.admin;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -247,6 +249,31 @@ class AdminIntersectionControllerTest {
                     .andExpect(status().isOk());
 
             verify(adminIntersectionService).getAllIntersections(eq(sampleOrganization), any(Pageable.class), eq(""));
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("sorts intersection IDs numerically before paging")
+        void intersectionIdSort_usesNumericConversion() throws Exception {
+            when(permissionService.isSuperUser()).thenReturn(true);
+            when(permissionService.getOrganizationById(1)).thenReturn(sampleOrganization);
+            when(adminIntersectionService.getAllIntersections(eq(sampleOrganization), any(Pageable.class), anyString()))
+                    .thenReturn(samplePage);
+
+            mockMvc.perform(get("/admin/intersections")
+                    .header("Organization", 1)
+                    .param("page", "1")
+                    .param("size", "2")
+                    .param("sort", "intersection_id,asc"))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(adminIntersectionService)
+                    .getAllIntersections(eq(sampleOrganization), pageableCaptor.capture(), eq(""));
+            Pageable pageable = pageableCaptor.getValue();
+            assertEquals(1, pageable.getPageNumber());
+            assertEquals(2, pageable.getPageSize());
+            assertEquals("CAST(i.intersectionNumber AS integer)", pageable.getSort().iterator().next().getProperty());
         }
 
         @Test
