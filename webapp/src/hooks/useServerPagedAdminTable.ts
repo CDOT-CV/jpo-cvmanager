@@ -37,7 +37,10 @@ export const useServerPagedAdminTable = ({
   })
 
   const [trigger] = useLazyQuery()
-  const { data: subscribedData } = useQuery(currentParams, { skip: !organization })
+  const { data: subscribedData } = useQuery(
+    { ...currentParams, organization: organization || -1 },
+    { skip: !organization }
+  )
   const { currentQueryRef, markTableRenderedData, handleRefresh } = useAdminTableQuerySync({
     organization,
     tableRef,
