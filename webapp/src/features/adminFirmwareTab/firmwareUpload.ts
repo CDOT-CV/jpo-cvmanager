@@ -57,6 +57,13 @@ export const getObjectStorageUploadError = (status: number, conflictMessage = DE
 
 export const getErrorMessage = (error: unknown) => {
   if (error instanceof Error) return error.message
+  // A response that isn't JSON, such as a proxy's HTML error page, is not shown as is
+  if (typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 'PARSING_ERROR') {
+    const { originalStatus } = error as { originalStatus?: unknown }
+    return typeof originalStatus === 'number'
+      ? `The firmware API returned an unexpected response (HTTP ${originalStatus}).`
+      : 'The firmware API returned an unexpected response.'
+  }
   if (typeof error === 'object' && error !== null && 'data' in error) {
     const data = (error as { data?: unknown }).data
     if (typeof data === 'string' && data) return data

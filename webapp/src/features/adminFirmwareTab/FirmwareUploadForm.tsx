@@ -16,14 +16,14 @@ import {
   Typography,
 } from '@mui/material'
 import toast from 'react-hot-toast'
-import { Upload } from '../../icons/upload'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import {
   useCompleteFirmwareUploadMutation,
   useCreateFirmwareUploadUrlMutation,
   useGetFirmwareUploadOptionsQuery,
 } from '../api/firmwareApiSlice'
-import { formatFileSize, getErrorMessage } from './firmwareUpload'
+import { getErrorMessage } from './firmwareUpload'
+import FirmwareFilePicker from './FirmwareFilePicker'
 import FirmwareUploadProgress from './FirmwareUploadProgress'
 import { runSignedUpload, UploadStage } from './signedUpload'
 
@@ -193,38 +193,14 @@ const FirmwareUploadForm = ({ open, onClose, onSuccess }: FirmwareUploadFormProp
               disabled={isWorking}
               inputProps={{ maxLength: 128 }}
             />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-              <Button
-                component="label"
-                variant="outlined"
-                color="info"
-                startIcon={<Upload />}
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                disabled={isWorking || !selectedManufacturer?.file_extension}
-              >
-                <span>Choose File</span>
-                <input
-                  key={vendorName}
-                  hidden
-                  type="file"
-                  accept={selectedManufacturer?.file_extension}
-                  disabled={isWorking || !selectedManufacturer?.file_extension}
-                  onChange={selectFile}
-                />
-              </Button>
-              {file ? (
-                <Stack direction="row" spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography noWrap title={file.name} sx={{ minWidth: 0 }}>
-                    {file.name}
-                  </Typography>
-                  <Typography sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    ({formatFileSize(file.size)})
-                  </Typography>
-                </Stack>
-              ) : (
-                <Typography color="text.secondary">No file selected</Typography>
-              )}
-            </Stack>
+            {/* A new manufacturer gets a new picker, which clears the chosen file */}
+            <FirmwareFilePicker
+              key={vendorName}
+              file={file}
+              accept={selectedManufacturer?.file_extension}
+              disabled={isWorking || !selectedManufacturer?.file_extension}
+              onChange={selectFile}
+            />
             {selectedManufacturer?.file_extension && (
               <FormHelperText>Required file extension: {selectedManufacturer.file_extension}</FormHelperText>
             )}

@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { Action, Column, Query } from '@material-table/core'
-import { Alert, Box, FormControl, InputLabel, MenuItem, Select, Switch, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Switch, Tooltip, Typography } from '@mui/material'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import { confirmAlert } from 'react-confirm-alert'
 import toast from 'react-hot-toast'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable from '../../components/AdminTable'
+import { useLatestQuery } from '../../hooks/useLatestQuery'
+import { useManufacturerFilter, useToolbarFilter } from '../../hooks/useToolbarFilter'
 import { ObuFirmwareObject, ObuFirmwarePublication, ObuFirmwareVerificationStatus } from '../../models/ObuFirmware'
 import {
   useDeleteObuFirmwareObjectMutation,
@@ -15,10 +17,10 @@ import {
 } from '../api/obuFirmwareApiSlice'
 import { formatFileSize, getErrorMessage } from '../adminFirmwareTab/firmwareUpload'
 import '../adminRsuTab/Admin.css'
+import ObuFirmwareUploadForm from './ObuFirmwareUploadForm'
 
 const DEFAULT_PAGE_SIZE = 25
 const HEADER_STYLE = { textTransform: 'none' as const }
-type PublishedFilter = '' | 'true' | 'false'
 
 const formatTimestamp = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '')
 
@@ -188,19 +190,32 @@ const ObuFirmwareDetails = ({ object }: { object: ObuFirmwareObject }) => (
 
 const AdminObuFirmwareTab = () => {
   const tableRef = useRef<any>(null)
-  const manufacturerRef = useRef('')
-  const publishedRef = useRef<PublishedFilter>('')
-  const [manufacturer, setManufacturer] = useState('')
-  const [published, setPublished] = useState<PublishedFilter>('')
   const [storageAvailable, setStorageAvailable] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isChanging, setIsChanging] = useState(false)
+  const [showUpload, setShowUpload] = useState(false)
   const changing = useRef(false)
 
   const [listObuFirmwareObjects] = useLazyListObuFirmwareObjectsQuery()
   const [setObuFirmwarePublished] = useSetObuFirmwarePublishedMutation()
   const [deleteObuFirmwareObject] = useDeleteObuFirmwareObjectMutation()
   const { data: uploadOptions, isFetching: isFetchingOptions } = useGetObuFirmwareUploadOptionsQuery()
+  const { valueRef: manufacturerRef, action: manufacturerFilter } = useManufacturerFilter(tableRef, {
+    id: 'obu-firmware-filter-manufacturer',
+    manufacturers: uploadOptions?.manufacturers,
+    disabled: isFetchingOptions,
+  })
+  const { valueRef: publishedRef, action: publishedFilter } = useToolbarFilter<'true' | 'false'>(tableRef, {
+    id: 'obu-firmware-filter-published',
+    label: 'Published',
+    tooltip: 'Filter by publish state',
+    options: [
+      { value: '', label: 'All firmware' },
+      { value: 'true', label: 'Published' },
+      { value: 'false', label: 'Not published' },
+    ],
+    minWidth: 170,
+  })
 
   const refreshListing = useCallback(() => {
     setIsRefreshing(true)
@@ -282,29 +297,42 @@ const AdminObuFirmwareTab = () => {
     )
   }
 
-  const handleQueryChange = useCallback(
-    async (query: Query<ObuFirmwareObject>) => {
-      try {
-        const result = await listObuFirmwareObjects({
+  // Filters are read when a load starts, so each load matches the filters shown then
+  const { loadLatest, isLatest } = useLatestQuery(
+    useCallback(
+      (query: Query<ObuFirmwareObject>) =>
+        listObuFirmwareObjects({
           page: query.page,
           size: query.pageSize,
           search: query.search || '',
           manufacturer: manufacturerRef.current || undefined,
           published: publishedRef.current === '' ? undefined : publishedRef.current === 'true',
           sort: obuFirmwareSort(query),
-        }).unwrap()
+        }).unwrap(),
+      [listObuFirmwareObjects, manufacturerRef, publishedRef]
+    )
+  )
+
+  const handleQueryChange = useCallback(
+    async (query: Query<ObuFirmwareObject>) => {
+      try {
+        // Only the newest query's rows, sort, and search reach the table, even if an
+        // older load finishes last
+        const result = await loadLatest(query)
         setStorageAvailable(result.storage_available)
 
         return { data: result.objects, page: query.page, totalCount: result.total_elements }
       } catch (error) {
-        console.error('Failed to fetch OBU firmware:', error)
-        toast.error('Failed to fetch OBU firmware')
+        if (isLatest(query)) {
+          console.error('Failed to fetch OBU firmware:', error)
+          toast.error('Failed to fetch OBU firmware')
+        }
         throw error
       } finally {
         setIsRefreshing(false)
       }
     },
-    [listObuFirmwareObjects]
+    [loadLatest, isLatest]
   )
 
   const columns: Column<ObuFirmwareObject>[] = COLUMN_LAYOUT.map((column) => ({
@@ -353,66 +381,8 @@ const AdminObuFirmwareTab = () => {
         })
       },
     }),
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by manufacturer',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 210, mx: 0.5 }} disabled={isFetchingOptions}>
-            <InputLabel id="obu-firmware-filter-manufacturer-label">Manufacturer</InputLabel>
-            <Select
-              labelId="obu-firmware-filter-manufacturer-label"
-              label="Manufacturer"
-              value={manufacturer}
-              onChange={(event) => {
-                manufacturerRef.current = event.target.value
-                setManufacturer(event.target.value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All manufacturers</MenuItem>
-              {uploadOptions?.manufacturers.map((option) => (
-                <MenuItem key={option.manufacturer_id} value={option.name}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by publish state',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 170, mx: 0.5 }}>
-            <InputLabel id="obu-firmware-filter-published-label">Published</InputLabel>
-            <Select
-              labelId="obu-firmware-filter-published-label"
-              label="Published"
-              value={published}
-              onChange={(event) => {
-                const value = event.target.value as PublishedFilter
-                publishedRef.current = value
-                setPublished(value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All firmware</MenuItem>
-              <MenuItem value="true">Published</MenuItem>
-              <MenuItem value="false">Not published</MenuItem>
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
+    manufacturerFilter,
+    publishedFilter,
     {
       position: 'toolbar',
       icon: () => null,
@@ -420,6 +390,13 @@ const AdminObuFirmwareTab = () => {
       iconProps: { itemType: 'outlined', color: 'info', title: 'Refresh' },
       disabled: isRefreshing,
       onClick: refreshListing,
+    },
+    {
+      position: 'toolbar',
+      icon: () => null,
+      tooltip: 'Add OBU firmware',
+      iconProps: { itemType: 'contained', title: 'New' },
+      onClick: () => setShowUpload(true),
     },
   ]
 
@@ -457,6 +434,17 @@ const AdminObuFirmwareTab = () => {
         thirdSortClick={false}
         title=""
       />
+
+      {showUpload && (
+        <ObuFirmwareUploadForm
+          open
+          onClose={() => setShowUpload(false)}
+          onSuccess={() => {
+            setShowUpload(false)
+            refreshListing()
+          }}
+        />
+      )}
     </Box>
   )
 }
