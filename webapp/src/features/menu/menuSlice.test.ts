@@ -3,6 +3,7 @@ import reducer, {
   toggleMapMenuSelection,
 
   // reducers
+  setFleetFilters,
   setCountsMsgType,
   setCountsStartDate,
   setCountsEndDate,
@@ -17,6 +18,8 @@ import reducer, {
   selectCountsStartDate,
   selectCountsEndDate,
 } from './menuSlice'
+import { changeOrganization } from '../../generalSlices/userSlice'
+import { emptyFleetFilters } from '../rsu-health/fleet-filters'
 import { RootState } from '../../store'
 import { configureStore } from '@reduxjs/toolkit'
 import { vi } from 'vitest'
@@ -55,6 +58,7 @@ describe('menu reducer', () => {
         displayCounts: false,
         displayRsuErrors: false,
         menuSelection: [],
+        fleetFilters: emptyFleetFilters,
       },
     }
 
@@ -78,8 +82,14 @@ describe('reducers', () => {
       displayCounts: false,
       displayRsuErrors: false,
       menuSelection: [],
+      fleetFilters: emptyFleetFilters,
     },
   }
+
+  it('clears fleet filters on organization switch', () => {
+    const filtered = reducer(initialState, setFleetFilters({ vendor: 'Acme', attention: 'offline' }))
+    expect(reducer(filtered, changeOrganization(2)).value.fleetFilters).toEqual(emptyFleetFilters)
+  })
 
   it('setCountsMsgType reducer updates state correctly', () => {
     const newMsgType = 'SPAT'
