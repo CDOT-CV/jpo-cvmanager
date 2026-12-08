@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Box, Fade, useMediaQuery } from '@mui/material'
 import { keyframes } from '@mui/system'
 import type { SxProps, Theme } from '@mui/material/styles'
-import { RSU_STATUS_COMPACT_WIDTH } from '../../pages/mapSlice'
+import { RSU_STATUS_COMPACT_WIDTH } from '../../pages/map-layout'
 import { headerTabHeight } from '../../styles'
 
 const panelTop = headerTabHeight + 91

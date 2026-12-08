@@ -118,6 +118,7 @@ import {
   selectCountsMsgType,
   selectCountsStartDate,
   selectVisibleFleetPanel,
+  selectFleetPanel,
   selectFleetFilters,
   setFleetPanel,
   type FleetPanel,
@@ -752,6 +753,7 @@ function MapPage() {
   const fleetFilters = useSelector(selectFleetFilters)
   const { devices, visibleDevices } = useFleetDevices(rsuData, fleetFilters, onlineStatusQuery, scmsStatusQuery)
   const visibleFleetPanel = useSelector(selectVisibleFleetPanel)
+  const fleetPanel = useSelector(selectFleetPanel)
   const selectedConfigRsus = useSelector(selectConfigList)
   const bulkConfigurationActive = Boolean(selectedConfigRsus?.length)
   const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
@@ -759,10 +761,10 @@ function MapPage() {
 
   useEffect(() => {
     if (locatedRsuId === undefined) return
-    if (!isRsuStatusOpen || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
+    if (fleetPanel !== 'rsuStatus' || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
       dispatch(clearLocatedRsu())
     }
-  }, [dispatch, isRsuStatusOpen, locatedRsuId, visibleDevices])
+  }, [dispatch, fleetPanel, locatedRsuId, visibleDevices])
 
   const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({

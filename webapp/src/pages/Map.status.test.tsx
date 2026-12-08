@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MapPage from './Map'
 import Menu from '../features/menu/Menu'
 import * as AdminTableModule from '../components/AdminTable'
+import * as ConfigureRsuModule from '../features/menu/ConfigureRSU'
+import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import EnvironmentVars from '../EnvironmentVars'
 import { setupStore } from '../store'
 import { testTheme } from '../styles'
@@ -105,6 +107,12 @@ const mockReducedMotion = (matches: boolean) => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   })))
+}
+
+const renderRealConfiguration = async () => {
+  const configuration = await vi.importActual<typeof ConfigureRsuModule>('../features/menu/ConfigureRSU')
+  vi.spyOn(ConfigureRsuModule, 'default').mockImplementation(configuration.default)
+  vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
 }
 
 describe('main map device health', () => {
@@ -408,7 +416,6 @@ describe('main map device health', () => {
   })
 
   it('restores Message Counts after inspecting a device and lets it close while the heatmap stays visible', async () => {
-    vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
     const store = await renderMap(true)
     const heatmap = screen.getByLabelText('Heatmap', { exact: true })
     fireEvent.click(heatmap)
@@ -425,6 +432,7 @@ describe('main map device health', () => {
   })
 
   it('restores the fleet panel after bulk configuration without letting the heatmap replace it', async () => {
+    await renderRealConfiguration()
     const store = await renderMap(true)
     fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
     act(() => {
@@ -447,8 +455,10 @@ describe('main map device health', () => {
   })
 
   it('leaves the fleet panel closed when Heatmap is enabled during bulk configuration started from the map', async () => {
+    await renderRealConfiguration()
     const store = await renderMap(true)
     act(() => {
+      store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
       store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
     })
     fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
@@ -482,7 +492,7 @@ describe('main map device health', () => {
 
   it.each(['single', 'bulk'] as const)('keeps %s configuration visible and inert during exit', async (selection) => {
     mockReducedMotion(false)
-    vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+    await renderRealConfiguration()
     const store = await renderMap(true)
 
     vi.useFakeTimers()
@@ -491,6 +501,7 @@ describe('main map device health', () => {
         if (selection === 'single') {
           store.dispatch(selectRsu(rsu))
         } else {
+          store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
           store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
         }
         vi.advanceTimersByTime(150)
