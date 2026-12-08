@@ -1,11 +1,30 @@
+.map-query-panels {
+  position: absolute;
+  z-index: 90;
+  top: 144px;
+  left: 340px;
+  right: 25px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-query-panels > .map-control-container {
+  position: relative;
+  inset: auto;
+}
+
+.map-query-panels > .map-control-container:not([inert]) {
+  pointer-events: auto;
+}
+
 .control {
   height: fit-content;
   width: 250px;
   padding: 10px;
-  position: absolute;
-  z-index: 90;
-  left: 340px;
-  top: 144px;
+  position: relative;
   border-radius: 4px;
 }
 
@@ -13,10 +32,6 @@
   height: fit-content;
   width: 300px;
   padding: 10px;
-  position: absolute;
-  z-index: 90;
-  left: 340px;
-  top: 144px;
   border-radius: 4px;
 }
 

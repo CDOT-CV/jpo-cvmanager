@@ -44,6 +44,7 @@ vi.mock('react-map-gl', async () => {
     Popup: ({ children }: any) => <div data-testid="rsu-popup">{children}</div>,
     Source: ({ id, data, children }: any) => <div data-testid={id} data-source={JSON.stringify(data)}>{children}</div>,
     Layer: () => null,
+    useMap: () => ({}),
   }
 })
 
@@ -483,6 +484,33 @@ describe('main map device health', () => {
       fireEvent.click(status)
       expect(panel).toHaveAttribute('inert')
       expect(panel).toHaveAttribute('aria-hidden', 'true')
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['V2X Message Viewer', 'Add Point'],
+    ['HAAS Alert Viewer', 'HAAS Alert Query Options'],
+  ])('animates the %s controls when toggling the layer', async (layer, content) => {
+    mockReducedMotion(false)
+    await renderMap()
+    const toggle = screen.getByLabelText(layer)
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(toggle)
+      const panel = screen.getByText(content, { exact: true }).closest('.map-control-container')!
+      expect(panel.parentElement).toHaveClass('map-query-panels')
+      expect(panel).not.toHaveAttribute('inert')
+      act(() => { vi.advanceTimersByTime(150) })
+
+      fireEvent.click(toggle)
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toHaveAttribute('aria-hidden', 'true')
+      expect(screen.queryByTestId('haas-alert-source')).not.toBeInTheDocument()
       act(() => { vi.advanceTimersByTime(150) })
       expect(panel).not.toBeInTheDocument()
     } finally {

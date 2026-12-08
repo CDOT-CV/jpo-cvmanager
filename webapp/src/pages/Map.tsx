@@ -128,7 +128,8 @@ import { toast } from 'react-hot-toast'
 import RoomOutlined from '@mui/icons-material/RoomOutlined'
 import { selectHaasLocationData } from '../generalSlices/haasAlertSlice'
 import { HaasLocationProperties } from '../models/haas/HaasWebsocketLocation'
-import { HaasAlertVisualization } from '../components/HaasAlertVisualization'
+import { HaasAlertQueryOptions, HaasAlertVisualization } from '../components/HaasAlertVisualization'
+import { MapPanelTransition } from '../features/menu/MapPanelTransition'
 import { Feature, Point } from 'geojson'
 import { PrimaryButton } from '../styles/components/PrimaryButton'
 import { ConditionalRenderRsu, ConditionalRenderRsuStatusMonitor, evaluateFeatureFlags } from '../feature-flags'
@@ -1666,131 +1667,57 @@ function MapPage() {
         </Map>
       </Container>
 
-      {activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id) &&
-        (filter && geoMsgData.length > 0 ? (
-          <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div id="timeContainer" style={{ textAlign: 'center' }}>
-              <p id="timeHeader">
-                {msgViewerSliderStartDate.toLocaleString([], dateTimeOptions)} -{' '}
-                {msgViewerSliderEndDate.toLocaleTimeString([], dateTimeOptions)}
-              </p>
-            </div>
-            <div id="sliderContainer" style={{ margin: '5px 10px' }}>
-              <Slider
-                min={0}
-                max={geoMsgFilterMaxOffset}
-                value={filterOffset}
-                onChange={(_: Event, value: number | number[]) => {
-                  dispatch(setGeoMsgFilterOffset(value as number))
-                }}
-                step={1}
-                valueLabelDisplay="auto"
-                valueLabelFormat={() => {
-                  const { start, end } = calculateTimeWindow(startGeoMsgDate, filterOffset, filterStep)
-                  return `${start.toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })} - ${end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                }}
-                marks={calculateDataAvailability.map(({ offset }) => ({
-                  value: offset,
-                  label: '', // No numbers, just bars
-                }))}
-                style={{ width: '100%' }}
-              />
-            </div>
-            <div id="controlContainer">
-              <Select
-                id="stepSelect"
-                onChange={(e) => {
-                  const newStep = Number(e.target.value)
-                  const maxOffset = geoMsgFilterMaxOffset
-
-                  // Adjust offset if it would exceed the new maximum
-                  if (filterOffset > maxOffset) {
-                    dispatch(setGeoMsgFilterOffset(maxOffset))
-                  }
-
-                  dispatch(setGeoMsgFilterStep(newStep))
-                }}
-                value={stepValueToOption(filterStep)?.value?.toString()}
-              >
-                {stepOptions.map((option) => {
-                  return (
-                    <MenuItem value={option.value} key={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  )
-                })}
-              </Select>
-
-              <Button variant="contained" size="small" onClick={() => dispatch(setGeoMsgFilter(false))}>
-                <Typography fontSize="small">New Search</Typography>
-              </Button>
-            </div>
-          </div>
-        ) : filter && geoMsgData.length === 0 ? (
-          <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div id="timeContainer">
-              <Typography fontSize="small">
-                No data found for the selected date range. Please try a new search with a different date range.
-              </Typography>
-            </div>
-            <div id="controlContainer">
-              <Button variant="contained" onClick={() => dispatch(setGeoMsgFilter(false))}>
-                New Search
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Paper className="control" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div className="buttonContainer">
-              <Button
-                variant="outlined"
-                color="info"
-                size="small"
-                onClick={(e) => handleButtonToggle(e, 'msgViewer')}
-                sx={{
-                  position: 'absolute',
-                  top: '10px',
-                  left: '10px',
-                }}
-                className="museo-slab capital-case"
-              >
-                Add Point
-              </Button>
-              <Button
-                variant="outlined"
-                color="info"
-                size="small"
-                sx={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                }}
-                onClick={() => {
-                  dispatch(clearGeoMsg())
-                }}
-                className="museo-slab capital-case"
-              >
-                Clear
-              </Button>
-            </div>
-            <div
-              style={{
-                marginBottom: '12px',
-              }}
-            >
-              <FormControl fullWidth>
-                <InputLabel htmlFor="message-type">Message Type</InputLabel>
+      <Box className="map-query-panels">
+        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)}>
+          {filter && geoMsgData.length > 0 ? (
+            <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div id="timeContainer" style={{ textAlign: 'center' }}>
+                <p id="timeHeader">
+                  {msgViewerSliderStartDate.toLocaleString([], dateTimeOptions)} -{' '}
+                  {msgViewerSliderEndDate.toLocaleTimeString([], dateTimeOptions)}
+                </p>
+              </div>
+              <div id="sliderContainer" style={{ margin: '5px 10px' }}>
+                <Slider
+                  min={0}
+                  max={geoMsgFilterMaxOffset}
+                  value={filterOffset}
+                  onChange={(_: Event, value: number | number[]) => {
+                    dispatch(setGeoMsgFilterOffset(value as number))
+                  }}
+                  step={1}
+                  valueLabelDisplay="auto"
+                  valueLabelFormat={() => {
+                    const { start, end } = calculateTimeWindow(startGeoMsgDate, filterOffset, filterStep)
+                    return `${start.toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })} - ${end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  }}
+                  marks={calculateDataAvailability.map(({ offset }) => ({
+                    value: offset,
+                    label: '', // No numbers, just bars
+                  }))}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div id="controlContainer">
                 <Select
-                  id="message-type"
-                  label="Message Type"
-                  value={geoMsgType}
-                  sx={{ width: '100%' }}
-                  onChange={(event) => dispatch(changeGeoMsgType(event.target.value as MessageType))}
+                  id="stepSelect"
+                  onChange={(e) => {
+                    const newStep = Number(e.target.value)
+                    const maxOffset = geoMsgFilterMaxOffset
+
+                    // Adjust offset if it would exceed the new maximum
+                    if (filterOffset > maxOffset) {
+                      dispatch(setGeoMsgFilterOffset(maxOffset))
+                    }
+
+                    dispatch(setGeoMsgFilterStep(newStep))
+                  }}
+                  value={stepValueToOption(filterStep)?.value?.toString()}
                 >
-                  {messageTypeOptions.map((option) => {
+                  {stepOptions.map((option) => {
                     return (
                       <MenuItem value={option.value} key={option.value}>
                         {option.label}
@@ -1798,50 +1725,130 @@ function MapPage() {
                     )
                   })}
                 </Select>
-              </FormControl>
+
+                <Button variant="contained" size="small" onClick={() => dispatch(setGeoMsgFilter(false))}>
+                  <Typography fontSize="small">New Search</Typography>
+                </Button>
+              </div>
             </div>
-            <div style={{ marginBottom: 15 }}>
-              <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DateTimePicker
-                  label="Select start date"
-                  value={dayjs(startGeoMsgDate)}
-                  maxDateTime={dayjs(endGeoMsgDate)}
-                  onChange={(e) => {
-                    if (e !== null) {
-                      dateChanged(e.toDate(), 'start')
-                    }
+          ) : filter && geoMsgData.length === 0 ? (
+            <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div id="timeContainer">
+                <Typography fontSize="small">
+                  No data found for the selected date range. Please try a new search with a different date range.
+                </Typography>
+              </div>
+              <div id="controlContainer">
+                <Button variant="contained" onClick={() => dispatch(setGeoMsgFilter(false))}>
+                  New Search
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Paper className="control" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div className="buttonContainer">
+                <Button
+                  variant="outlined"
+                  color="info"
+                  size="small"
+                  onClick={(e) => handleButtonToggle(e, 'msgViewer')}
+                  sx={{
+                    position: 'absolute',
+                    top: '10px',
+                    left: '10px',
                   }}
-                />
-              </LocalizationProvider>
-            </div>
-            <div style={{ marginBottom: 15 }}>
-              <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DateTimePicker
-                  label="Select end date"
-                  value={dayjs(endGeoMsgDate === '' ? new Date() : endGeoMsgDate)}
-                  minDateTime={startGeoMsgDate === '' ? null : dayjs(startGeoMsgDate)}
-                  maxDateTime={dayjs(new Date())}
-                  onChange={(e) => {
-                    if (e !== null) {
-                      dateChanged(e.toDate(), 'end')
-                    }
+                  className="museo-slab capital-case"
+                >
+                  Add Point
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="info"
+                  size="small"
+                  sx={{
+                    position: 'absolute',
+                    top: '10px',
+                    right: '10px',
                   }}
-                />
-              </LocalizationProvider>
-            </div>
-            <div>
-              <Button
-                variant="contained"
-                size="small"
-                disabled={isGeoMsgLoading}
-                onClick={handleGeoMsgDataSubmit}
-                className="museo-slab capital-case"
+                  onClick={() => {
+                    dispatch(clearGeoMsg())
+                  }}
+                  className="museo-slab capital-case"
+                >
+                  Clear
+                </Button>
+              </div>
+              <div
+                style={{
+                  marginBottom: '12px',
+                }}
               >
-                Submit
-              </Button>
-            </div>
-          </Paper>
-        ))}
+                <FormControl fullWidth>
+                  <InputLabel htmlFor="message-type">Message Type</InputLabel>
+                  <Select
+                    id="message-type"
+                    label="Message Type"
+                    value={geoMsgType}
+                    sx={{ width: '100%' }}
+                    onChange={(event) => dispatch(changeGeoMsgType(event.target.value as MessageType))}
+                  >
+                    {messageTypeOptions.map((option) => {
+                      return (
+                        <MenuItem value={option.value} key={option.value}>
+                          {option.label}
+                        </MenuItem>
+                      )
+                    })}
+                  </Select>
+                </FormControl>
+              </div>
+              <div style={{ marginBottom: 15 }}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DateTimePicker
+                    label="Select start date"
+                    value={dayjs(startGeoMsgDate)}
+                    maxDateTime={dayjs(endGeoMsgDate)}
+                    onChange={(e) => {
+                      if (e !== null) {
+                        dateChanged(e.toDate(), 'start')
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
+              </div>
+              <div style={{ marginBottom: 15 }}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DateTimePicker
+                    label="Select end date"
+                    value={dayjs(endGeoMsgDate === '' ? new Date() : endGeoMsgDate)}
+                    minDateTime={startGeoMsgDate === '' ? null : dayjs(startGeoMsgDate)}
+                    maxDateTime={dayjs(new Date())}
+                    onChange={(e) => {
+                      if (e !== null) {
+                        dateChanged(e.toDate(), 'end')
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
+              </div>
+              <div>
+                <Button
+                  variant="contained"
+                  size="small"
+                  disabled={isGeoMsgLoading}
+                  onClick={handleGeoMsgDataSubmit}
+                  className="museo-slab capital-case"
+                >
+                  Submit
+                </Button>
+              </div>
+            </Paper>
+          )}
+        </MapPanelTransition>
+        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.HAAS_ALERT.id) && Boolean(haasLocationData.data)}>
+          <HaasAlertQueryOptions theme={theme} />
+        </MapPanelTransition>
+      </Box>
       <RsuStatusDialog
         open={statusDialogOpen}
         onClose={() => setStatusDialogOpen(false)}
