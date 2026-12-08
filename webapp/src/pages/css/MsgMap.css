@@ -44,13 +44,6 @@
   margin-bottom: 50px;
 }
 
-.submitContainer {
-  width: '100%';
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
 #controlContainer {
   width: 100%;
   height: fit-content;

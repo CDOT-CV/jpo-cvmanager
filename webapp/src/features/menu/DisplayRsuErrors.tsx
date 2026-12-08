@@ -102,7 +102,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     return `SCMS ${getStatusLabel(status)}${expired ? ' (RSU SCMS certificate expired)' : ''} (Certificate expiration: ${expiration})`
   }
 
-  const sendRsuErrorSummaryEmail = async (rsu: string, online_status: string, scms_status: string) => {
+  const sendRsuErrorSummaryEmail = (rsu: string, online_status: string, scms_status: string) => {
     const messageTable = `
         <table>
             <tr>
@@ -219,7 +219,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   getStatusLabel(getRSUOnlineStatus(selectedRSU.properties.ipv4_address)) +
                   ' (Last Online: ' + getRSULastOnline() + ')'
 
-                return sendRsuErrorSummaryEmail(
+                sendRsuErrorSummaryEmail(
                   selectedRSU.properties.ipv4_address,
                   lastOnlineStatus,
                   getRSUSCMSDisplay(selectedRSU.properties.ipv4_address)
