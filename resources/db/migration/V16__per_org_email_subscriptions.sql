@@ -1,4 +1,4 @@
--- V15__per_org_email_subscriptions.sql
+-- V16__per_org_email_subscriptions.sql
 -- Scopes organization-specific email subscriptions to a single organization so
 -- a user can, for example, receive Daily Message Counts for one of their
 -- organizations but not the others. System-wide email types (Critical Error
