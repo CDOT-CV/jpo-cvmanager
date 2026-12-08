@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material'
 import { Provider } from 'react-redux'
 import fetchMock from 'jest-fetch-mock'
@@ -44,7 +44,7 @@ describe('RSU status retry requests', () => {
     fetchMock.dontMock()
   })
 
-  it.each(['Search', 'Print Fleet Summary', 'I-25 MILE 1'])('preserves focus on %s through a freshness tick and a completed poll', async (name) => {
+  it.each(['Search', 'Print Fleet Summary', 'Locate I-25 Mile 1 on map'])('preserves focus on %s through a freshness tick and a completed poll', async (name) => {
     vi.useFakeTimers()
     try {
       fetchMock.mockResponse(async (request) =>
@@ -96,19 +96,21 @@ describe('RSU status retry requests', () => {
       throw new Error(`Unexpected request: ${request.url}`)
     })
 
-    render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
-    const alert = (await screen.findByText(`${name} update failed`)).closest<HTMLElement>('[role="alert"]')!
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
+    })
+    const alert = screen.getByText(`${name} update failed`).closest<HTMLElement>('[role="alert"]')!
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     const retry = within(alert).getByRole('button', { name: 'Retry' })
-    act(() => {
+    await act(async () => {
       fireEvent.click(retry)
       fireEvent.click(retry)
     })
-    await waitFor(() => expect(attempts).toBe(2))
+    expect(attempts).toBe(2)
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.queryByText(`${name} update failed`)).not.toBeInTheDocument()
     await act(async () => { finishRetry(JSON.stringify(response)) })
-    await waitFor(() => expect(screen.queryByText('Loading')).not.toBeInTheDocument())
+    expect(screen.queryByText('Loading')).not.toBeInTheDocument()
     expect(screen.getAllByText(name === 'Online' ? 'Online' : 'Healthy').length).toBeGreaterThan(0)
     expect(fetchMock).toHaveBeenCalledTimes(3)
     const request = fetchMock.mock.calls.find(([value]) => (value as Request).url === targetUrl)![0] as Request
@@ -122,10 +124,12 @@ describe('RSU status retry requests', () => {
       if (request.url === scmsUrl) return JSON.stringify(scmsResponse)
       throw new Error(`Unexpected request: ${request.url}`)
     })
-    render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
-    const alert = (await screen.findByText('Online update failed')).closest<HTMLElement>('[role="alert"]')!
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByText('Online update failed')).toBeInTheDocument()
+    await act(async () => {
+      render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
+    })
+    const alert = screen.getByText('Online update failed').closest<HTMLElement>('[role="alert"]')!
+    await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Retry' })) })
+    expect(screen.getByText('Online update failed')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.queryByText('Offline')).not.toBeInTheDocument()
   })

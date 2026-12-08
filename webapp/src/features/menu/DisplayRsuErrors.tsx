@@ -3,7 +3,6 @@ import { useSelector, useDispatch } from 'react-redux'
 
 import { selectRsuData } from '../../generalSlices/rsuSlice'
 
-import '../../components/css/SnmpwalkMenu.css'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import MaterialTable from '@material-table/core'
 import { RootState } from '../../store'
@@ -13,13 +12,14 @@ import { RsuHealthSummary } from '../rsu-health/RsuHealthSummary'
 import { selectOrganizationName } from '../../generalSlices/userSlice'
 
 import GpsFixedSharp from '@mui/icons-material/GpsFixedSharp'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import FitScreenIcon from '@mui/icons-material/FitScreen'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 
 import AdminTable from '../../components/AdminTable'
 import { StatusRetryAlert } from '../../components/StatusRetryAlert'
-import { setMapViewState } from '../../pages/mapSlice'
-import { Accordion, AccordionDetails, AccordionSummary, Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography, useTheme } from '@mui/material'
+import { clearLocatedRsu, navigateToRsus, revealRsuLayer, RSU_LAYER_ID, selectActiveLayers } from '../../pages/mapSlice'
+import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
@@ -44,29 +44,42 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   const rsuData = useSelector(selectRsuData)
   const organization = useSelector(selectOrganizationName)
   const [selectedRSU, setSelectedRSU] = useState<RsuInfo | undefined>(initialSelectedRsu)
-  const locationTrigger = useRef<HTMLButtonElement | null>(null)
-  const statusHeading = useRef<HTMLDivElement | null>(null)
+  const detailsTrigger = useRef<HTMLButtonElement | null>(null)
+  const backButton = useRef<HTMLButtonElement | null>(null)
   const searchInput = useRef<HTMLInputElement | null>(null)
 
   useLayoutEffect(() => {
-    const trigger = locationTrigger.current
-    if (!trigger) return
-
+    if (!detailsTrigger.current) return
     if (selectedRSU) {
-      statusHeading.current?.focus()
+      backButton.current?.focus()
     } else {
-      const target = trigger.isConnected ? trigger : searchInput.current
+      const target = detailsTrigger.current.isConnected ? detailsTrigger.current : searchInput.current
       target?.focus()
-      locationTrigger.current = null
+      detailsTrigger.current = null
     }
   }, [selectedRSU])
-
   const selectedRsuIp = selectedRSU?.properties.ipv4_address ?? ''
   const health = useRsuHealth(organization, selectedRsuIp)
   const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
+  const rsuLayerVisible = useSelector(selectActiveLayers).includes(RSU_LAYER_ID)
   const filters = useSelector(selectFleetFilters)
   const { devices, visibleDevices, counts, vendors } = useFleetDevices(rsuData, filters, onlineStatusQuery, scmsStatusQuery)
   const visibleIps = new Set(visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address))
+  const showRsusOnMap = (rsus: RsuInfo[], rsuId?: number) => {
+    const coordinates = rsus.flatMap(({ geometry }) => {
+      const [lng, lat] = geometry.coordinates
+      const valid = Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90
+      return valid ? [[lng, lat] as [number, number]] : []
+    })
+    if (!coordinates.length) {
+      dispatch(clearLocatedRsu())
+      return
+    }
+
+    dispatch(revealRsuLayer())
+    dispatch(navigateToRsus({ coordinates, rsuId }))
+  }
+
   const contentRef = useRef(null)
   const errorRef = useRef(null)
   const userEmail = useSelector(selectEmail)
@@ -125,10 +138,9 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   const rsuTableData = devices.map(({ rsu, online, scms }) => {
     return {
       id: rsu.properties.ipv4_address,
+      device: rsu,
       rsu: rsu.properties.ipv4_address,
       road: rsu.properties.primary_route,
-      lat: rsu.geometry.coordinates[1],
-      lon: rsu.geometry.coordinates[0],
       online_status: online,
       scms_status: scms,
       cert_expiration: getRSUSCMSExpirationDisplay(rsu.properties.ipv4_address),
@@ -144,11 +156,8 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   const statusHeader = (
     <SideBarHeader
       mapHeading
-      closeButtonLabel={selectedRSU ? 'Back to RSU list' : 'Close RSU Status'}
-      onClick={() => {
-        if (selectedRSU) setSelectedRSU(undefined)
-        else dispatch(toggleMapMenuSelection('Display RSU Status'))
-      }}
+      closeButtonLabel="Close RSU Status"
+      onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))}
       title={selectedRSU ? `${selectedRSU.properties.ipv4_address} Status` : 'RSU Status'}
     >
       <RsuHealthSummary health={health} />
@@ -169,52 +178,41 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   return (
     <div style={containerStyle}>
-      <Stack ref={statusHeading} tabIndex={-1} spacing={1} sx={{ px: 1, pb: 1 }}>
+      <Stack spacing={1} sx={{ px: 1, pb: 1 }}>
         {statusHeader}
         {healthErrors}
       </Stack>
       {selectedRSU && (
         <Stack direction="column" spacing={1} sx={{ pl: 1, pr: 1, width: '100%' }}>
-          <div className="accordion">
-            <Accordion elevation={0}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>Online Status</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <div>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>RSU Online Status: </b>
-                    {getStatusLabel(getRSUOnlineStatus(selectedRSU.properties.ipv4_address))}
-                  </Typography>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>RSU Last Online: </b>
-                    {getRSULastOnline()}
-                  </Typography>
-                </div>
-              </AccordionDetails>
-            </Accordion>
-            <Accordion elevation={0}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>SCMS Status</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <div>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>SCMS Status: </b>
-                    {getStatusLabel(getRSUSCMSStatus(selectedRSU.properties.ipv4_address))}
-                  </Typography>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>SCMS Expiration: </b>
-                    {getRSUSCMSExpirationDisplay(selectedRSU.properties.ipv4_address)}
-                  </Typography>
-                </div>
-              </AccordionDetails>
-            </Accordion>
-          </div>
-          <div style={{ display: 'flex', alignContent: 'center', justifyContent: 'flex-start', flexDirection: 'row' }}>
+          <Button
+            size="small"
+            color="primary"
+            startIcon={<ArrowBackIcon />}
+            ref={backButton}
+            sx={{ alignSelf: 'flex-start', textTransform: 'none', color: theme.palette.mode === 'dark' ? 'primary.light' : 'primary.main' }}
+            onClick={() => setSelectedRSU(undefined)}
+          >
+            Back to RSU list
+          </Button>
+          <Box component="dl" sx={{ px: 1, pt: 2, pb: 1, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: 1 }}>
+            {[
+              ['Online Status', getStatusLabel(getRSUOnlineStatus(selectedRsuIp))],
+              ['Last Online', getRSULastOnline()],
+              ['SCMS Status', getStatusLabel(getRSUSCMSStatus(selectedRsuIp))],
+              ['Certificate Expiration', getRSUSCMSExpirationDisplay(selectedRsuIp)],
+            ].map(([label, value]) => (
+              <Box key={label} sx={{ display: 'contents' }}>
+                <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
+                <Typography component="dd" variant="body2" sx={{ m: 0 }}>{value}</Typography>
+              </Box>
+            ))}
+          </Box>
+          <Box sx={{ px: 1, pb: 1 }}>
             <Button
-              variant="contained"
-              style={{ margin: '1rem' }}
+              variant="outlined"
+              color="info"
+              size="small"
+              fullWidth
               disabled={health.isPending}
               onClick={() => {
                 const lastOnlineStatus =
@@ -227,11 +225,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   getRSUSCMSDisplay(selectedRSU.properties.ipv4_address)
                 )
               }}
-              className="museo-slab"
+              className="capital-case museo-slab"
             >
               Send Error Summary Email
             </Button>
-          </div>
+          </Box>
         </Stack>
       )}
       <Stack
@@ -245,13 +243,38 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           '& .MuiTablePagination-input': { mr: 'auto' },
         }}
       >
-        <Stack direction="row" spacing={1} justifyContent="flex-end" role="group" aria-label="Fleet reports" sx={{ px: 1 }}>
-          <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
-            Print Fleet Summary
-          </Button>
-          <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
-            Print Fleet Errors
-          </Button>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1 }}>
+          {rsuLayerVisible ? (
+            <Button
+              size="small"
+              variant="outlined"
+              color="info"
+              startIcon={<FitScreenIcon />}
+              disabled={!visibleDevices.length}
+              sx={{ textTransform: 'none' }}
+              onClick={() => showRsusOnMap(visibleDevices.map(({ rsu }) => rsu))}
+            >
+              Fit to results
+            </Button>
+          ) : (
+            <Button
+              size="small"
+              variant="outlined"
+              color="info"
+              sx={{ textTransform: 'none' }}
+              onClick={() => dispatch(revealRsuLayer())}
+            >
+              Show on map
+            </Button>
+          )}
+          <Stack direction="row" gap={1} flexWrap="wrap" role="group" aria-label="Fleet reports" sx={{ ml: 'auto' }}>
+            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
+              Print Fleet Summary
+            </Button>
+            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
+              Print Fleet Errors
+            </Button>
+          </Stack>
         </Stack>
         <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
           <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" aria-label="Filter by health" role="group">
@@ -297,7 +320,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
               ))}
             </TextField>
           </Stack>
-          <Stack direction="row" justifyContent="flex-end">
+          <Stack direction="row" justifyContent="flex-end" sx={{ pt: 0.5 }}>
             <Button
               size="small"
               sx={{ textTransform: 'none' }}
@@ -319,30 +342,15 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
               width: '30%',
               render: (rowData) => (
                 <Button
-                  onClick={(event) => {
-                    locationTrigger.current = event.currentTarget
-                    dispatch(setMapViewState({ latitude: rowData.lat, longitude: rowData.lon, zoom: 15 }))
-                    setSelectedRSU(rsuData.find((rsu) => rsu.properties.ipv4_address === rowData.rsu))
-                  }}
+                  onClick={() => showRsusOnMap([rowData.device], rowData.device.id)}
                   variant="text"
                   endIcon={<GpsFixedSharp />}
                   color="info"
-                  sx={{
-                    '&:hover': {
-                      backgroundColor: 'transparent',
-                    },
-                  }}
+                  title="Locate on map"
+                  aria-label={`Locate ${rowData.primary_route} Mile ${rowData.milepost} on map`}
+                  sx={{ textTransform: 'none' }}
                 >
-                  <Typography
-                    fontSize="small"
-                    sx={{
-                      '&:hover': {
-                        textDecoration: 'underline',
-                      },
-                    }}
-                  >
-                    {rowData.primary_route} Mile {rowData.milepost}
-                  </Typography>
+                  {`${rowData.primary_route} Mile ${rowData.milepost}`}
                 </Button>
               ),
             },
@@ -386,7 +394,26 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                 </>
               ),
             },
-            { title: 'RSU IP', field: 'rsu' },
+            {
+              title: 'RSU IP',
+              field: 'rsu',
+              render: (rowData) => (
+                <Stack alignItems="flex-start">
+                  <Typography variant="body2">{rowData.rsu}</Typography>
+                  <Button
+                    size="small"
+                    aria-label={`View details for ${rowData.rsu}`}
+                    sx={{ px: 0, minWidth: 0, textTransform: 'none' }}
+                    onClick={(event) => {
+                      detailsTrigger.current = event.currentTarget
+                      setSelectedRSU(rowData.device)
+                    }}
+                  >
+                    Details
+                  </Button>
+                </Stack>
+              ),
+            },
           ]}
           data={rsuTableData.filter(({ rsu }) => visibleIps.has(rsu))}
           title=""
