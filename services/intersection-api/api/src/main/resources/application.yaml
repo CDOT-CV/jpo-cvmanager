@@ -195,6 +195,13 @@ rsu-reboot:
   concurrency: ${RSU_REBOOT_CONCURRENCY:4}
   timeout: ${RSU_REBOOT_TIMEOUT:60s}
 
+recaptcha:
+  enabled: ${ENABLE_SUPPORT_REQUEST_RECAPTCHA:false}
+  project-id: ${RECAPTCHA_PROJECT_ID:}
+  site-key: ${RECAPTCHA_SITE_KEY:}
+  hostname: ${RECAPTCHA_HOSTNAME:}
+  minimum-score: ${RECAPTCHA_MINIMUM_SCORE:0.5}
+
 bucket4j:
   enabled: true
   filters:

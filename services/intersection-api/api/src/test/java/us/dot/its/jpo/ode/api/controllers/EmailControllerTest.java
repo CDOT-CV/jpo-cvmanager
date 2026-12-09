@@ -1,7 +1,11 @@
 package us.dot.its.jpo.ode.api.controllers;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,7 +22,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -37,7 +44,9 @@ import us.dot.its.jpo.ode.api.models.emails.contents.SupportRequestEmailContents
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountCountsItem;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountRsuItem;
+import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
 import us.dot.its.jpo.ode.api.services.EmailService;
+import us.dot.its.jpo.ode.api.services.RecaptchaVerificationService;
 import us.dot.its.jpo.ode.api.services.PermissionService;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = { "enable.api=true",
@@ -58,6 +67,9 @@ class EmailControllerTest {
 
     @MockitoBean
     private PermissionService permissionService;
+
+    @MockitoBean
+    private RecaptchaVerificationService recaptchaVerificationService;
 
     private static final List<EmailSendResponse> SUCCESS = List.of(new EmailSendResponse(0, "OK"));
 
@@ -361,15 +373,63 @@ class EmailControllerTest {
     class SupportRequests {
 
         @Test
-        @WithMockUser
-        @DisplayName("returns 200 for any authenticated caller")
-        void authenticated_returns200() throws Exception {
+        @DisplayName("returns 200 without verification for a user with an organization")
+        void existingUser_returns200() throws Exception {
             mockMvc.perform(post("/emails/support-requests")
+                    .with(authentication(supportUser(List.of(Map.of("org_id", 1, "org_name", "Test", "role", "USER")))))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSupportRequestBody())))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.successCount").value(1))
                     .andExpect(jsonPath("$.failureCount").value(0));
+        }
+
+        @Test
+        void newUserWithVerifiedChallenge_sendsEmail() throws Exception {
+            mockMvc.perform(post("/emails/support-requests")
+                    .with(authentication(supportUser(List.of())))
+                    .header("Recaptcha-Token", "verified-token")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(validSupportRequestBody())))
+                    .andExpect(status().isOk());
+
+            verify(recaptchaVerificationService).verifySupportRequest("verified-token");
+            verify(emailService).sendSupportRequest(any());
+        }
+
+        @Test
+        void newUserWithFailedChallenge_doesNotSendEmail() throws Exception {
+            doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+                    .when(recaptchaVerificationService).verifySupportRequest("rejected-token");
+
+            mockMvc.perform(post("/emails/support-requests")
+                    .with(authentication(supportUser(List.of())))
+                    .header("Recaptcha-Token", "rejected-token")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(validSupportRequestBody())))
+                    .andExpect(status().isForbidden());
+
+            verifyNoInteractions(emailService);
+        }
+
+        @Test
+        void anonymousCaller_doesNotSendEmail() throws Exception {
+            mockMvc.perform(post("/emails/support-requests")
+                    .accept(MediaType.APPLICATION_JSON)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(validSupportRequestBody())))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(emailService, recaptchaVerificationService);
+        }
+
+        private CvManagerAuthToken supportUser(List<Map<String, Object>> organizations) {
+            Jwt jwt = Jwt.withTokenValue("support-user-token")
+                    .header("alg", "RS256")
+                    .subject("support-user")
+                    .claim("cvmanager_data", Map.of("organizations", organizations))
+                    .build();
+            return new CvManagerAuthToken(jwt, List.of(), "support-user");
         }
 
         @Test
