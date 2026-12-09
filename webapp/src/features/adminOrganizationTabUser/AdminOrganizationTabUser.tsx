@@ -10,7 +10,7 @@ import { DropdownList, Multiselect } from 'react-widgets'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable from '../../components/AdminTable'
 import {
-  addOrModifyOrgAssociationByOrgName,
+  addOrModifyOrgAssociationByOrgId,
   deleteOrgAssociationByOrgId,
   selectAuthLoginData,
   selectEmail,
@@ -319,7 +319,13 @@ const AdminOrganizationTabUser = (props: AdminOrganizationTabUserProps) => {
       setSelectedUserList([])
       for (const user of userList) {
         if (user.email === authLoginData?.data?.email) {
-          dispatch(addOrModifyOrgAssociationByOrgName({ name: selectedOrgName, role: user.role as UserRole }))
+          dispatch(
+            addOrModifyOrgAssociationByOrgId({
+              name: selectedOrgName,
+              organization: selectedOrgId,
+              role: user.role as UserRole,
+            })
+          )
         }
       }
       toast.success('User(s) added successfully', { id: loadingToast })
@@ -346,7 +352,13 @@ const AdminOrganizationTabUser = (props: AdminOrganizationTabUserProps) => {
       }).unwrap()
       for (const row of rows) {
         if (row.newData.email === userEmail) {
-          dispatch(addOrModifyOrgAssociationByOrgName({ name: selectedOrgName, role: row.newData.role as UserRole }))
+          dispatch(
+            addOrModifyOrgAssociationByOrgId({
+              name: selectedOrgName,
+              organization: selectedOrgId,
+              role: row.newData.role as UserRole,
+            })
+          )
         }
       }
       toast.success('User(s) updated successfully', { id: loadingToast })

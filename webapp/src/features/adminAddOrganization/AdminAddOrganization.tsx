@@ -39,16 +39,21 @@ const AdminAddOrganization = () => {
     formState: { errors },
   } = useForm<AdminAddOrgForm>({ mode: 'onChange' })
 
-  const handleClose = () => {
+  const handleClose = (selectedOrgId?: number) => {
     setOpen(false)
-    navigate('/dashboard/admin/organizations')
+    if (selectedOrgId === undefined) {
+      navigate('/dashboard/admin/organizations')
+    } else {
+      navigate('/dashboard/admin/organizations', { state: { selectedOrgId } })
+    }
   }
 
   const onSubmit = async (data: AdminAddOrgForm) => {
     try {
-      await createOrganization(data).unwrap()
+      const createdOrgId = await createOrganization(data).unwrap()
       toast.success('Organization Creation is successful.')
       setIsRefreshingSession(true)
+      let sessionRefreshed = false
       try {
         await keycloak.updateToken(-1)
         if (!keycloak.token) {
@@ -62,6 +67,7 @@ const AdminAddOrganization = () => {
             { type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID },
           ])
         )
+        sessionRefreshed = true
       } catch (error) {
         console.error('Organization was created, but the Keycloak session refresh failed:', error)
         toast.error('Organization created, but your session could not be refreshed. Please sign out and sign in again.')
@@ -69,7 +75,7 @@ const AdminAddOrganization = () => {
         setIsRefreshingSession(false)
       }
       reset()
-      handleClose()
+      handleClose(sessionRefreshed ? createdOrgId : undefined)
     } catch (error) {
       const message =
         error && typeof error === 'object' && 'data' in error && error.data && typeof error.data === 'object'
@@ -103,8 +109,9 @@ const AdminAddOrganization = () => {
                 {...register('name', {
                   required: 'Please enter the organization name',
                   pattern: {
-                    value: /^[A-Za-z0-9 ]+$/,
-                    message: 'Name may contain only letters, numbers, and spaces',
+                    value: /^(?=.*[A-Za-z0-9])[A-Za-z0-9 ]+$/,
+                    message:
+                      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces',
                   },
                 })}
                 slotProps={{
@@ -151,7 +158,7 @@ const AdminAddOrganization = () => {
       </DialogContent>
       <DialogActions sx={{ padding: '20px' }}>
         <Button
-          onClick={handleClose}
+          onClick={() => handleClose()}
           disabled={isCreating || isRefreshingSession}
           variant="outlined"
           color="info"
