@@ -400,11 +400,20 @@ firmware folder, and uploads through this API do not reach OBUs.
    `file_name_pattern`, a JavaScript-compatible regular expression clients can use
    to check a name before uploading. The API remains the authority on whether a
    name is accepted.
-2. Request `POST /signed-upload-url` with `manufacturer_name`, `file_name`,
+2. Optionally check the file name with
+   `GET /file-name-check?manufacturer_name=&file_name=`. It applies the same name
+   checks as the next step and returns what the API reads from the name
+   (`device_type`, `variant`, `release_version`, `writable_system_partition`,
+   `secure_boot`), or the `400`/`404`/`409` the upload request would return. It
+   reserves and writes nothing, and it checks the name against the catalog and
+   uploads in progress only, not storage. A passing check does not guarantee the
+   upload: a file already in storage without catalog or upload records still makes
+   the next step return `409`, and another upload can take the name in between.
+3. Request `POST /signed-upload-url` with `manufacturer_name`, `file_name`,
    `content_length`, `checksum_algorithm`, `checksum`, and optionally
    `content_type` (default `application/octet-stream`). Upload the file to the
    returned URL using its method and required headers.
-3. Call `POST /uploads/{uploadId}/complete` to verify the size and checksum. A
+4. Call `POST /uploads/{uploadId}/complete` to verify the size and checksum. A
    verified upload is added to the OBU firmware catalog **unpublished**, and the
    response includes its `obu_firmware_id`. Completion can be retried with the
    same upload ID.
@@ -441,6 +450,10 @@ Each entry has a `verification_status`:
 | `UNTRACKED` | A file in an upload folder with no records; details are read from its name |
 | `LOCAL` | A catalog entry for a file in the OBU OTA server's local firmware folder |
 | `UNKNOWN` | The file could not be checked, because storage is unavailable or the entry uses another bucket |
+
+Each entry also has an `unsupported_reason`: why publishing would be refused,
+such as RSU firmware or an unsupported OBU build, or `null` when its build is
+supported. Clients can use it to explain why an entry cannot be published.
 
 When storage cannot be listed, the response has `storage_available: false` and
 contains catalog entries only, so deployments that serve only local firmware can
