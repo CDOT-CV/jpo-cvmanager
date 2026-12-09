@@ -23,6 +23,7 @@ it('should take a snapshot', () => {
 
 const subscription = (overrides: Partial<EmailSubscription>): EmailSubscription => ({
   category: 'Daily Message Counts',
+  organization_id: 1,
   organization: 'Org A',
   description: 'Receive automated daily message count emails',
   required_role: 'user',
@@ -48,7 +49,7 @@ const twoOrgSubscriptions = [
     supports_daily: false,
     supports_immediate: true,
   }),
-  subscription({ organization: 'Org B' }),
+  subscription({ organization_id: 2, organization: 'Org B' }),
 ]
 
 const renderForm = (subs: EmailSubscription[], onSave = vi.fn().mockResolvedValue(undefined)) => {
@@ -63,28 +64,37 @@ const renderForm = (subs: EmailSubscription[], onSave = vi.fn().mockResolvedValu
 describe('SubscriptionForm helpers', () => {
   it('groups subscriptions by organization in API order', () => {
     expect(groupByOrganization(twoOrgSubscriptions).map(([org, subs]) => [org, subs.length])).toEqual([
-      ['Org A', 2],
-      ['Org B', 1],
+      [1, 2],
+      [2, 1],
     ])
   })
 
   it('groups system-wide subscriptions under a null organization', () => {
     expect(
       groupByOrganization([
-        subscription({ organization: null, category: 'Support Requests' }),
+        subscription({ organization_id: null, organization: null, category: 'Support Requests' }),
         ...twoOrgSubscriptions,
       ]).map(([org, subs]) => [org, subs.length])
     ).toEqual([
       [null, 1],
-      ['Org A', 2],
-      ['Org B', 1],
+      [1, 2],
+      [2, 1],
     ])
   })
 
   it('keys system-wide subscriptions separately from organization ones', () => {
-    expect(subscriptionKey(subscription({ organization: null }))).not.toEqual(
-      subscriptionKey(subscription({ organization: 'Org A' }))
+    expect(subscriptionKey(subscription({ organization_id: null, organization: null }))).not.toEqual(
+      subscriptionKey(subscription({ organization_id: 1, organization: 'Org A' }))
     )
+  })
+
+  it('keys and groups by organization ID, not name', () => {
+    const sameName = [
+      subscription({ organization_id: 1, organization: 'Shared Name' }),
+      subscription({ organization_id: 2, organization: 'Shared Name' }),
+    ]
+    expect(subscriptionKey(sameName[0])).not.toEqual(subscriptionKey(sameName[1]))
+    expect(groupByOrganization(sameName).map(([org]) => org)).toEqual([1, 2])
   })
 
   it('subscribing selects the first supported frequency', () => {
@@ -131,14 +141,18 @@ describe('SubscriptionForm per-organization layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved: EmailSubscription[] = onSave.mock.calls[0][0]
-    expect(saved.filter((sub) => sub.organization === 'Org A').every((sub) => !isSubscribed(sub))).toBe(true)
-    expect(saved.find((sub) => sub.organization === 'Org B')).toMatchObject({
+    expect(saved.filter((sub) => sub.organization_id === 1).every((sub) => !isSubscribed(sub))).toBe(true)
+    expect(saved.find((sub) => sub.organization_id === 2)).toMatchObject({
+      organization_id: 2,
       daily: true,
     })
   })
 
   it('type toggle subscribes one organization without affecting the other', async () => {
-    const onSave = renderForm([subscription({ organization: 'Org A' }), subscription({ organization: 'Org B' })])
+    const onSave = renderForm([
+      subscription({ organization_id: 1, organization: 'Org A' }),
+      subscription({ organization_id: 2, organization: 'Org B' }),
+    ])
 
     fireEvent.click(
       screen.getByRole('checkbox', {
@@ -149,17 +163,35 @@ describe('SubscriptionForm per-organization layout', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved: EmailSubscription[] = onSave.mock.calls[0][0]
-    expect(saved.find((sub) => sub.organization === 'Org A')).toMatchObject({
+    expect(saved.find((sub) => sub.organization_id === 1)).toMatchObject({
       daily: true,
     })
-    expect(saved.find((sub) => sub.organization === 'Org B')).toMatchObject({
+    expect(saved.find((sub) => sub.organization_id === 2)).toMatchObject({
       daily: false,
     })
+  })
+
+  it('treats organizations with the same name but different IDs separately', async () => {
+    const onSave = renderForm([
+      subscription({ organization_id: 1, organization: 'Shared Name' }),
+      subscription({ organization_id: 2, organization: 'Shared Name' }),
+    ])
+
+    const sections = screen.getAllByRole('region', { name: 'Shared Name email subscriptions' })
+    expect(sections).toHaveLength(2)
+    fireEvent.click(within(sections[0]).getByRole('checkbox', { name: 'Subscribe to all Shared Name emails' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    const saved: EmailSubscription[] = onSave.mock.calls[0][0]
+    expect(saved.find((sub) => sub.organization_id === 1)).toMatchObject({ daily: true })
+    expect(saved.find((sub) => sub.organization_id === 2)).toMatchObject({ daily: false })
   })
 })
 
 describe('SubscriptionForm system-wide subscriptions', () => {
   const systemWide = subscription({
+    organization_id: null,
     organization: null,
     category: 'Critical Error Messages',
     required_role: 'operator',
@@ -190,9 +222,9 @@ describe('SubscriptionForm system-wide subscriptions', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved: EmailSubscription[] = onSave.mock.calls[0][0]
     expect(saved.find((sub) => sub.category === 'Critical Error Messages')).toMatchObject({
-      organization: null,
+      organization_id: null,
       immediate: true,
     })
-    expect(saved.filter((sub) => sub.organization === 'Org B')).toHaveLength(1)
+    expect(saved.filter((sub) => sub.organization_id === 2)).toHaveLength(1)
   })
 })

@@ -49,7 +49,7 @@ export const SYSTEM_WIDE_LABEL = 'System-wide'
 // Heading for a group of subscriptions; system-wide email types have no organization
 export const groupLabel = (organization: string | null): string => organization ?? SYSTEM_WIDE_LABEL
 
-export const subscriptionKey = (sub: EmailSubscription): string => `${sub.organization ?? ''}|${sub.category}`
+export const subscriptionKey = (sub: EmailSubscription): string => `${sub.organization_id ?? ''}|${sub.category}`
 
 export const isSubscribed = (sub: EmailSubscription): boolean =>
   sub.immediate || sub.hourly || sub.daily || sub.weekly || sub.monthly
@@ -73,12 +73,12 @@ export const setSubscribed = (sub: EmailSubscription, subscribed: boolean): Emai
   return frequency ? { ...cleared, [frequency]: true } : cleared
 }
 
-// Groups subscriptions by organization, keeping the order the API returned them in.
-// System-wide email types are grouped under a null organization.
-export const groupByOrganization = (subs: EmailSubscription[]): [string | null, EmailSubscription[]][] => {
-  const groups = new Map<string | null, EmailSubscription[]>()
+// Groups subscriptions by organization ID, keeping the order the API returned them in.
+// System-wide email types are grouped under a null organization ID.
+export const groupByOrganization = (subs: EmailSubscription[]): [number | null, EmailSubscription[]][] => {
+  const groups = new Map<number | null, EmailSubscription[]>()
   subs.forEach((sub) => {
-    groups.set(sub.organization, [...(groups.get(sub.organization) ?? []), sub])
+    groups.set(sub.organization_id, [...(groups.get(sub.organization_id) ?? []), sub])
   })
   return Array.from(groups.entries())
 }
@@ -143,11 +143,11 @@ const SubscriptionForm = ({
     }))
   }
 
-  const handleOrganizationToggle = (organization: string | null, subscribed: boolean) => {
+  const handleOrganizationToggle = (organizationId: number | null, subscribed: boolean) => {
     setSubscriptions((prev) => {
       const updated = { ...prev }
       Object.entries(prev).forEach(([key, sub]) => {
-        if (sub.organization === organization) {
+        if (sub.organization_id === organizationId) {
           updated[key] = setSubscribed(sub, subscribed)
         }
       })
@@ -211,7 +211,8 @@ const SubscriptionForm = ({
 
       <Divider sx={{ my: 1.5 }} />
 
-      {organizations.map(([organization, orgSubscriptions]) => {
+      {organizations.map(([organizationId, orgSubscriptions]) => {
+        const organization = orgSubscriptions[0].organization
         const label = groupLabel(organization)
         const subscribedCount = orgSubscriptions.filter((sub) => {
           const current = subscriptions[subscriptionKey(sub)]
@@ -220,7 +221,7 @@ const SubscriptionForm = ({
 
         return (
           <Box
-            key={label}
+            key={organizationId ?? 'system-wide'}
             component="section"
             aria-label={`${label} email subscriptions`}
             sx={{ mb: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}
@@ -254,7 +255,7 @@ const SubscriptionForm = ({
                 control={
                   <Switch
                     checked={subscribedCount > 0}
-                    onChange={(e) => handleOrganizationToggle(organization, e.target.checked)}
+                    onChange={(e) => handleOrganizationToggle(organizationId, e.target.checked)}
                     color="secondary"
                     inputProps={{
                       'aria-label': `Subscribe to all ${label} emails`,

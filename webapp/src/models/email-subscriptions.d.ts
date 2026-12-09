@@ -10,7 +10,10 @@ export type EmailUnsubscribeGetResponse = {
 
 export type EmailSubscription = {
   category: string
-  // null for system-wide email types, which are not set per organization
+  // Identifies the organization the subscription applies to; null for system-wide
+  // email types, which are not set per organization
+  organization_id: number | null
+  // Organization name, for display only; null for system-wide email types
   organization: string | null
   description: string
   required_role: string
