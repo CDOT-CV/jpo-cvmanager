@@ -81,13 +81,29 @@ The intersection API exposes a set of `/emails/*` endpoints for triggering outbo
 
 | Endpoint | Role Required | Description | Example |
 |---|---|---|---|
-| `POST /emails/support-requests` | Any authenticated user | User-submitted support request forwarded to the support team | [support_request_email_multiline_snapshot.html](api/src/test/resources/snapshots/emails/support_request_email_multiline_snapshot.html) |
+| `POST /emails/support-requests` | Signed in CV Manager user | Support request forwarded to the support team. Accounts without organization access require reCAPTCHA when verification is enabled. | [support_request_email_multiline_snapshot.html](api/src/test/resources/snapshots/emails/support_request_email_multiline_snapshot.html) |
 | `POST /emails/rsu-errors` | `USER` or super user | Summary of RSU errors detected by the conflict monitor | [rsu_error_summary_email_snapshot.html](api/src/test/resources/snapshots/emails/rsu_error_summary_email_snapshot.html) |
 | `POST /emails/api-errors` | `ROLE_SEND_CRITICAL_ERROR_MESSAGE_EMAILS` or super user | Critical API error notification with stack trace | [api_error_email_snapshot.html](api/src/test/resources/snapshots/emails/api_error_email_snapshot.html) |
 | `POST /emails/message-counts` | `ROLE_SEND_MESSAGE_COUNTS_EMAILS` or super user | Per-intersection message count summary | [message_count_snapshot.html](api/src/test/resources/snapshots/emails/message_count_snapshot.html) |
 | `POST /emails/firmware-upgrade-failures` | `ROLE_SEND_FIRMWARE_UPGRADE_EMAILS` or super user | Firmware upgrade failure notification for a specific RSU | [firmware_upgrade_failure_snapshot.html](api/src/test/resources/snapshots/emails/firmware_upgrade_failure_snapshot.html) |
 
 All email endpoints require `enable.api=true` and `enable.email=true`.
+
+### Access Request Verification
+
+The support endpoint always requires a valid Keycloak sign-in. When reCAPTCHA is enabled, accounts without organization access or superuser privileges also need a valid Google Cloud assessment. When disabled, the form skips reCAPTCHA and the API makes no calls to Google. Existing support rate limits apply in both cases.
+
+Enable the reCAPTCHA Enterprise API in the Google Cloud project and create a [score-based website key](https://docs.cloud.google.com/recaptcha/docs/create-key-website) for the webapp hostname. reCAPTCHA uses the same Application Default Credentials (ADC) as the Intersection API's Google Cloud firmware storage. Grant that identity the [reCAPTCHA Enterprise Agent IAM role](https://docs.cloud.google.com/recaptcha/docs/create-assessment-website) in that project. Local Compose uses the existing `GOOGLE_APPLICATION_CREDENTIALS_HOST_PATH` mount for both.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ENABLE_SUPPORT_REQUEST_RECAPTCHA` | `false` | Enables verification in both the webapp build and API in Compose. |
+| `RECAPTCHA_SITE_KEY` | unset | Public website key used by the webapp and the API. |
+| `RECAPTCHA_PROJECT_ID` | unset | Google Cloud project containing the website key. |
+| `RECAPTCHA_HOSTNAME` | unset | Exact webapp hostname, such as `localhost`, without scheme, port, or path. |
+| `RECAPTCHA_MINIMUM_SCORE` | `0.5` | Minimum accepted score, greater than 0 and at most 1. |
+
+Set these variables in the ignored root `.env` for Compose. Rebuild the webapp and recreate the API container after changing the flag or key. For a standalone Vite build, set `VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA` and `VITE_RECAPTCHA_SITE_KEY` separately and keep them aligned with the API configuration.
 
 ### Rate Limiting
 
