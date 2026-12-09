@@ -564,6 +564,24 @@
         ],
         "notBefore": 0,
         "groups": []
+      },
+      {
+        "id": "f:60b8a4e7-d427-4316-9ec0-cb8a6eeb34bd:8fd323ed-c788-48a4-b284-43ff1a43c7a7",
+        "attributes": {
+          "ENABLED": ["true"]
+        },
+        "credentials": [
+          {
+            "id": "58efa74f-5458-4efc-a0ef-fb1705c74003",
+            "type": "password",
+            "userLabel": "My password",
+            "createdDate": 1746774661287,
+            "secretData": "{\"value\":\"KXOpj1vu3jv+nf8Qvs7WJbd1NgZcOPg3ilp99kpW43U=\",\"salt\":\"+mN1WmKPXqvvdXKlhZF0LQ==\",\"additionalParameters\":{}}",
+            "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+          }
+        ],
+        "notBefore": 0,
+        "groups": []
       }
     ],
     "scopeMappings": [
