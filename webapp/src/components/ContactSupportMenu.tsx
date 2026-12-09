@@ -6,48 +6,73 @@ import 'react-widgets/styles.css'
 
 import './css/ContactSupportMenu.css'
 import toast from 'react-hot-toast'
-import Dialog from '@mui/material/Dialog'
-import { Button, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { AdminButton } from '../styles/components/AdminButton'
 import '../styles/fonts/museo-slab.css'
+import EnvironmentVars from '../EnvironmentVars'
 import { useSendContactSupportEmailMutation } from '../features/api/emailApiSlice'
+import { getSupportRecaptchaToken } from '../utils/recaptcha'
 
-const ContactSupportMenu = () => {
-  const [hidden, setHidden] = useState(true) // hidden by default
+type Props = {
+  getAccessToken?: () => Promise<string | undefined>
+}
+
+const ContactSupportMenu = ({ getAccessToken }: Props) => {
+  const [open, setOpen] = useState(false)
+  const verificationRequired = Boolean(getAccessToken) && EnvironmentVars.ENABLE_SUPPORT_REQUEST_RECAPTCHA
+  const siteKey = EnvironmentVars.RECAPTCHA_SITE_KEY?.trim()
+  const verificationUnavailable = verificationRequired && !siteKey
+
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
-  } = useForm()
+    formState: { errors, isSubmitting },
+  } = useForm<SupportRequestEmailContents>()
 
   const [submitSupportRequest] = useSendContactSupportEmailMutation()
 
   const onSubmit = async (data: SupportRequestEmailContents) => {
+    if (verificationUnavailable) return
+
     try {
-      const response = await submitSupportRequest(data).unwrap()
-      if (response.failureCount === 0) {
-        toast.success(`Successfully sent support request`)
-        reset()
-      } else {
-        toast.error(`Failed to send support request`)
+      const accessToken = await getAccessToken?.()
+      if (getAccessToken && !accessToken) {
+        toast.error('Your sign-in session has expired. Sign in again to contact support.')
+        return
       }
-    } catch (exception_var) {
-      console.error('Error in ContactSupportMenu onSubmit', exception_var)
-      toast.error('An exception occurred, please try again later')
+
+      const recaptchaToken = verificationRequired ? await getSupportRecaptchaToken(siteKey) : undefined
+      const response = await submitSupportRequest({
+        emailContents: data,
+        accessToken,
+        recaptchaToken,
+      }).unwrap()
+
+      if (!(response.successCount > 0 && response.failureCount === 0)) {
+        toast.error('Failed to send support request')
+        return
+      }
+
+      toast.success('Successfully sent support request')
+      reset()
+      setOpen(false)
+    } catch (error) {
+      const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
+      if (status === 403 && verificationRequired) {
+        toast.error('Complete the human verification again and retry.')
+      } else if (status === 429) {
+        toast.error('Too many support requests. Please try again later.')
+      } else {
+        toast.error('Failed to send support request. Please try again later.')
+      }
     }
-    setHidden(true)
   }
 
-  if (hidden) {
+  if (!open) {
     return (
       <div className="contactWrapper">
-        <Button
-          variant="contained"
-          onClick={() => {
-            setHidden(!hidden)
-          }}
-        >
+        <Button variant="contained" onClick={() => setOpen(true)}>
           Contact Support
         </Button>
       </div>
@@ -55,7 +80,7 @@ const ContactSupportMenu = () => {
   }
 
   return (
-    <Dialog open={true}>
+    <Dialog open>
       <DialogTitle>Contact Support</DialogTitle>
       <DialogContent>
         <Form
@@ -97,18 +122,28 @@ const ContactSupportMenu = () => {
             />
             {errors.message && <Form.Text className="text-danger">{errors.message.message}</Form.Text>}
           </Form.Group>
+          {verificationRequired && siteKey && (
+            <Typography component="p" variant="caption" color="text.secondary">
+              This site is protected by reCAPTCHA
+            </Typography>
+          )}
+          {verificationUnavailable && (
+            <Alert severity="error">Human verification is currently unavailable.</Alert>
+          )}
         </Form>
       </DialogContent>
       <DialogActions>
-        <AdminButton
-          onClick={() => {
-            setHidden(!hidden)
-          }}
-        >
+        <AdminButton disabled={isSubmitting} onClick={() => setOpen(false)}>
           Close
         </AdminButton>
-        <AdminButton form="contact-support-form" type="submit">
-          Send Email
+        <AdminButton
+          disabled={verificationUnavailable}
+          loading={isSubmitting}
+          loadingPosition="start"
+          form="contact-support-form"
+          type="submit"
+        >
+          {isSubmitting ? 'Sending...' : 'Send Email'}
         </AdminButton>
       </DialogActions>
     </Dialog>

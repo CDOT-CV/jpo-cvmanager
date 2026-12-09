@@ -39,6 +39,8 @@ class EnvironmentVars {
   }
 
   static MAPBOX_TOKEN = process.env.VITE_MAPBOX_TOKEN
+  static ENABLE_SUPPORT_REQUEST_RECAPTCHA = import.meta.env.VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA === 'true'
+  static RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY
   static CVIZ_API_SERVER_URL = process.env.VITE_CVIZ_API_SERVER_URL?.replace(/\/$/, '') // remove trailing slash
   static CVIZ_API_WS_URL = process.env.VITE_CVIZ_API_WS_URL?.replace(/\/$/, '') // remove trailing slash
   static KEYCLOAK_HOST_URL = process.env.VITE_KEYCLOAK_URL
