@@ -36,6 +36,9 @@ public interface RsuOrganizationRepository extends JpaRepository<RsuOrganization
     @Query("SELECT ro.rsu.ipv4Address FROM RsuOrganization ro WHERE ro.organization.id = :organizationId")
     List<InetAddress> findAllRsuIpsByOrganizationId(@Param("organizationId") Integer organizationId);
 
+    @Query("SELECT ro.rsu.ipv4Address FROM RsuOrganization ro WHERE ro.organization.id = :organizationId")
+    List<InetAddress> findAllRsuIpsByOrganizationId(@Param("organizationId") Integer organizationId);
+
     @Query("SELECT DISTINCT r FROM Rsu r WHERE NOT EXISTS " +
             "(SELECT 1 FROM RsuOrganization ro WHERE ro.rsu.id = r.id AND ro.organization.id = :organizationId)")
     List<Rsu> findAllRsusNotInOrganizationId(
