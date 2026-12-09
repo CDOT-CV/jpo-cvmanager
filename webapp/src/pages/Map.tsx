@@ -10,7 +10,7 @@ const mapStyles: { [key: string]: any } = {
   'mapbox-styles/main-dark.json': mainDark,
   'intersectionMapStyle.json': intersectionStyle,
 }
-import { CircleLayer, FillLayer, LineLayer } from 'mapbox-gl' // This is a dependency of react-map-gl even if you didn't explicitly install it
+import { CircleLayer, FillLayer, LineLayer, LngLatBounds } from 'mapbox-gl' // This is a dependency of react-map-gl even if you didn't explicitly install it
 import Map, { Popup, Source, Layer, MapRef } from 'react-map-gl'
 import { Container } from 'reactstrap'
 import EnvironmentVars from '../EnvironmentVars'
@@ -54,8 +54,8 @@ import {
   selectAddConfigPoint,
   updateConfigPoints,
   geoRsuQuery,
-  notifyGeoRsuQueryResult,
   clearConfig,
+  selectConfigList,
   clearFirmware,
 } from '../generalSlices/configSlice'
 import ClearIcon from '@mui/icons-material/Clear'
@@ -98,19 +98,27 @@ import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import { RootState } from '../store'
 import { headerTabHeight } from '../styles/index'
 import {
+  finishRsuNavigation,
   getClusterColorStops,
   getClusterLabelSizeStops,
   getClusterRadiusStops,
   getHeatmapCountsStops,
+  RSU_LAYER_ID,
+  clearLocatedRsu,
   selectActiveLayers,
+  selectLocatedRsuId,
+  selectRsuNavigation,
   selectViewState,
   setMapViewState,
   toggleLayerActive,
 } from './mapSlice'
+import { MAP_LAYERS_PANEL_ID, RSU_STATUS_COMPACT_WIDTH, RSU_STATUS_PANEL_ID } from './map-layout'
 import {
   selectCountsEndDate,
   selectCountsMsgType,
   selectCountsStartDate,
+  selectDisplayRsuErrors,
+  selectFleetFilters,
   selectMenuSelection,
   toggleMapMenuSelection,
 } from '../features/menu/menuSlice'
@@ -129,8 +137,6 @@ import { selectToken } from '../generalSlices/userSlice'
 
 import { MessageType } from '../models/MessageTypes'
 import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
-import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
-import { StatusRetryAlert } from '../components/StatusRetryAlert'
 import { RSU_POINT_LAYER_ID, RsuMapLayer } from '../components/map-layers/RsuMapLayer'
 import {
   INTERSECTION_ICON_ID,
@@ -143,7 +149,10 @@ import {
   WZDX_POINT_LAYER_ID,
   WzdxMapLayer,
 } from '../components/map-layers/WzdxMapLayer'
-import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
+import { attentionGroups, hasActiveFleetFilters, useFleetDevices } from '../features/rsu-health/fleet-filters'
+import { mapOverlayHeadingSx } from '../styles/map-overlay-heading'
+import { useRsuHealth } from '../features/rsu-health/useRsuHealth'
+import { RsuHealthControls } from '../features/rsu-health/RsuHealthControls'
 import { useGetGeoMsgDataMutation } from '../features/api/geoMsgApiSlice'
 
 import {
@@ -250,9 +259,10 @@ type LegendProps = {
   layers: MapLayer[]
   activeLayers: string[]
   onToggleLayer: (id: string) => void
+  rsuLayerSummary?: React.ReactNode
 }
 
-const Legend = React.memo(({ layers, activeLayers, onToggleLayer }: LegendProps) => (
+const Legend = React.memo(({ layers, activeLayers, onToggleLayer, rsuLayerSummary }: LegendProps) => (
   <FormGroup>
     {layers
       .filter((layer) => evaluateFeatureFlags(layer.tag))
@@ -264,6 +274,7 @@ const Legend = React.memo(({ layers, activeLayers, onToggleLayer }: LegendProps)
               control={<Checkbox checked={activeLayers.includes(layer.id)} onChange={() => onToggleLayer(layer.id)} />}
             />
           </div>
+          {layer.id === RSU_LAYER_ID && rsuLayerSummary}
         </div>
       ))}
   </FormGroup>
@@ -284,12 +295,11 @@ function MapPage() {
   const isSuperUser = useSelector(selectIsSuperUser)
   const rsuData = useSelector(selectRsuData)
   const selectedRsu = useSelector(selectSelectedRsu)
-  const scmsStatusQuery = useGetScmsStatusQuery(organization, { skip: !organization })
-  const onlineStatusQuery = useGetRsuOnlineStatusesQuery(organization, { skip: !organization })
   const rsuIpv4 = useSelector(selectRsuIpv4)
-  const lastOnlineQuery = useGetRsuLastOnlineQuery(rsuIpv4 ?? '', {
-    skip: !rsuIpv4,
-  })
+  const activeLayers = useSelector(selectActiveLayers)
+  const rsuLayerVisible = activeLayers.includes(RSU_LAYER_ID)
+  const health = useRsuHealth(organization, rsuIpv4 ?? '', rsuLayerVisible)
+  const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
   const addConfigPoint = useSelector(selectAddConfigPoint)
   const configCoordinates = useSelector(selectConfigCoordinates)
   const geoMsgType = useSelector(selectGeoMsgType)
@@ -322,7 +332,8 @@ function MapPage() {
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
   const menuSelection = useSelector(selectMenuSelection)
-  const activeLayers = useSelector(selectActiveLayers)
+  const rsuNavigation = useSelector(selectRsuNavigation)
+  const locatedRsuId = useSelector(selectLocatedRsuId)
 
   // RSU layer local state variables
   const [displayType, setDisplayType] = useState('online')
@@ -387,6 +398,65 @@ function MapPage() {
     syncMapToViewState()
   }, [syncMapToViewState])
 
+  const frameRsus = React.useCallback(() => {
+    const map = mapRef.current
+    if (!map || !rsuNavigation) return
+
+    const [first, ...rest] = rsuNavigation.coordinates
+    if (!first) return
+
+    const bounds = new LngLatBounds(first, first)
+    for (const coordinate of rest) bounds.extend(coordinate)
+
+    const container = map.getContainer().getBoundingClientRect()
+    const panel = document.getElementById(RSU_STATUS_PANEL_ID)?.getBoundingClientRect()
+    const padding = { top: 32, left: 32, right: 32, bottom: 32 }
+
+    let hasVisibleSpace = true
+    if (panel && panel.width && panel.height) {
+      const layers = document.getElementById(MAP_LAYERS_PANEL_ID)?.getBoundingClientRect()
+      if (window.innerWidth <= RSU_STATUS_COMPACT_WIDTH) {
+        padding.bottom = Math.max(32, container.bottom - panel.top + 16)
+        if (layers?.width && layers.height) {
+          const usableBottom = container.bottom - padding.bottom
+          const rightWidth = Math.max(0, container.right - padding.right - layers.right - 16)
+          const rightHeight = Math.max(0, usableBottom - container.top - padding.top)
+          const belowHeight = Math.max(0, usableBottom - layers.bottom - 16)
+          const fullWidth = Math.max(0, container.width - padding.left - padding.right)
+          if (rightWidth * rightHeight > 0 && rightWidth * rightHeight >= belowHeight * fullWidth) {
+            padding.left = Math.max(padding.left, layers.right - container.left + 16)
+          } else if (belowHeight > 0) {
+            padding.top = Math.max(padding.top, layers.bottom - container.top + 16)
+          } else if (layers.top - container.top > 24) {
+            padding.top = 12
+            padding.bottom = Math.max(padding.bottom, container.bottom - layers.top + 12)
+          } else {
+            hasVisibleSpace = false
+          }
+        }
+      } else {
+        padding.right = Math.max(32, container.right - panel.left + 16)
+        if (layers?.width) padding.left = Math.max(32, layers.right - container.left + 16)
+      }
+    }
+
+    const camera = hasVisibleSpace
+      ? map.cameraForBounds(bounds, { padding, maxZoom: 15, bearing: map.getBearing() })
+      : undefined
+    if (camera) {
+      map.jumpTo(camera)
+    } else {
+      const action = rsuNavigation.rsuId === undefined ? 'Cannot fit the RSU results' : 'Cannot locate the RSU'
+      toast.error(`${action}: not enough visible map space. Try collapsing Map Layers or widening the window.`)
+    }
+
+    dispatch(finishRsuNavigation(Boolean(camera)))
+  }, [dispatch, rsuNavigation])
+
+  useEffect(() => {
+    frameRsus()
+  }, [frameRsus])
+
   const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
   const queryDurationExceeded = countsEndDate.getTime() - countsStartDate.getTime() > maxDurationMs
 
@@ -448,13 +518,6 @@ function MapPage() {
   } | null>(null)
   const [pageOpen] = useState(true)
   const isAdminOrAbove = useSelector(selectIsAdminOrAbove)
-
-  // Vendor filter local state variable
-  const [selectedVendor, setSelectedVendor] = useState('Select Vendor')
-  const vendorArray: string[] = ['Select Vendor', 'Commsignia', 'Yunex', 'Kapsch']
-  const setVendor = (newVal) => {
-    setSelectedVendor(newVal)
-  }
 
   const mbStyle = mapStyles[theme.palette.custom.mapStyleFilePath] || mapStyles['mapbox-styles/cdot-dark.json']
 
@@ -683,72 +746,35 @@ function MapPage() {
     }
   }, [rsuData, rsuCounts])
 
-  const {
-    currentData: onlineData,
-    isLoading: onlineLoading,
-    isFetching: onlineFetching,
-    isError: onlineError,
-    isUninitialized: onlineUninitialized,
-  } = onlineStatusQuery
-  const {
-    currentData: scmsData,
-    isLoading: scmsLoading,
-    isFetching: scmsFetching,
-    isError: scmsError,
-    isUninitialized: scmsUninitialized,
-  } = scmsStatusQuery
+  const fleetFilters = useSelector(selectFleetFilters)
+  const { devices, visibleDevices } = useFleetDevices(rsuData, fleetFilters, onlineStatusQuery, scmsStatusQuery)
+  const isRsuStatusOpen = useSelector(selectDisplayRsuErrors)
+  const selectedConfigRsus = useSelector(selectConfigList)
+  const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
+  const hasFleetFilters = hasActiveFleetFilters(fleetFilters)
 
-  const rsuPointData = useMemo(
-    () =>
-      ({
-        type: 'FeatureCollection',
-        features: (rsuData ?? [])
-          .filter((rsu) => selectedVendor === 'Select Vendor' || rsu.properties.manufacturer_name === selectedVendor)
-          .map((rsu) => {
-            const ip = rsu.properties.ipv4_address
-            const status =
-              displayType === 'online'
-                ? getOnlineStatus(ip, {
-                    currentData: onlineData,
-                    isLoading: onlineLoading,
-                    isFetching: onlineFetching,
-                    isError: onlineError,
-                    isUninitialized: onlineUninitialized,
-                  })
-                : getScmsStatus(ip, {
-                    currentData: scmsData,
-                    isLoading: scmsLoading,
-                    isFetching: scmsFetching,
-                    isError: scmsError,
-                    isUninitialized: scmsUninitialized,
-                  })
+  useEffect(() => {
+    if (locatedRsuId === undefined) return
+    if (!isRsuStatusOpen || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
+      dispatch(clearLocatedRsu())
+    }
+  }, [dispatch, isRsuStatusOpen, locatedRsuId, visibleDevices])
 
-            return {
-              type: 'Feature' as const,
-              id: rsu.id,
-              geometry: rsu.geometry,
-              properties: {
-                ipv4_address: ip,
-                display_color: getStatusMarkerColor(status),
-              },
-            }
-          }),
-      }) as GeoJSON.FeatureCollection<GeoJSON.Point>,
-    [
-      displayType,
-      rsuData,
-      selectedVendor,
-      onlineData,
-      onlineLoading,
-      onlineFetching,
-      onlineError,
-      onlineUninitialized,
-      scmsData,
-      scmsLoading,
-      scmsFetching,
-      scmsError,
-      scmsUninitialized,
-    ]
+  const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: visibleDevices.map(({ rsu, online, scms }) => ({
+        type: 'Feature',
+        id: rsu.id,
+        geometry: rsu.geometry,
+        properties: {
+          ipv4_address: rsu.properties.ipv4_address,
+          ...(locatedRsuId === rsu.id ? { located: true } : {}),
+          display_color: getStatusMarkerColor(displayType === 'online' ? online : scms),
+        },
+      })),
+    }),
+    [displayType, locatedRsuId, visibleDevices]
   )
 
   const intersectionPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
@@ -825,26 +851,14 @@ function MapPage() {
   const selectedOnlineStatus = getOnlineStatus(rsuIpv4, onlineStatusQuery)
   const selectedScmsStatus = getScmsStatus(rsuIpv4, scmsStatusQuery)
 
-  const handleScmsStatus = () => {
-    setDisplayType('scms')
-  }
-
-  const handleOnlineStatus = () => {
-    setDisplayType('online')
-  }
-
-  const handleRsuDisplayTypeChange = (event: React.SyntheticEvent) => {
-    const target = event.target as HTMLInputElement
-    if (target.value === 'online') handleOnlineStatus()
-    else if (target.value === 'scms') handleScmsStatus()
-    if (!activeLayers.includes(MAP_LAYERS.RSU.id)) {
-      dispatch(toggleLayerActive(MAP_LAYERS.RSU.id))
-    }
+  const handleRsuDisplayTypeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value
+    if (value === 'online' || value === 'scms') setDisplayType(value)
   }
 
   const MAP_LAYERS: Record<string, MapLayer> = {
     RSU: {
-      id: 'rsu-layer',
+      id: RSU_LAYER_ID,
       label: 'RSU Viewer',
       type: 'symbol',
       tag: 'rsu',
@@ -955,6 +969,7 @@ function MapPage() {
         case MAP_LAYERS.RSU.id:
           dispatch(selectRsu(null))
           dispatch(clearFirmware())
+          if (addConfigPoint) dispatch(toggleConfigPointSelect())
           break
         case MAP_LAYERS.WZDX.id:
           setSelectedWZDxMarker(null)
@@ -976,6 +991,17 @@ function MapPage() {
           break
       }
     }
+  }
+
+  const toggleRsuStatus = () => {
+    if (selectedRsu) {
+      dispatch(selectRsu(null))
+      dispatch(clearFirmware())
+
+      if (isRsuStatusOpen) return
+    }
+
+    dispatch(toggleMapMenuSelection('Display RSU Status'))
   }
 
   const handleButtonToggle = (event: React.SyntheticEvent<Element, Event>, origin: 'config' | 'msgViewer') => {
@@ -1083,11 +1109,7 @@ function MapPage() {
 
   return (
     <div className="container">
-      <div className="menu-container map-control-container">
-        <ConditionalRenderRsu>
-          <StatusRetryAlert statusName="Online" query={onlineStatusQuery} />
-          <StatusRetryAlert statusName="SCMS" query={scmsStatusQuery} />
-        </ConditionalRenderRsu>
+      <Box id={MAP_LAYERS_PANEL_ID} className="menu-container map-control-container" sx={{ fontFamily: theme.typography.fontFamily, bgcolor: 'background.paper' }}>
         <Accordion
           style={{ backgroundColor: theme.palette.background.paper }}
           disableGutters={true}
@@ -1100,184 +1122,157 @@ function MapPage() {
             aria-controls="panel1-content"
             id="panel1-header"
           >
-            <Typography className="accordion-header museo-slab" color={theme.palette.text.primary}>
+            <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
               Map Layers
             </Typography>
           </AccordionSummary>
           <AccordionDetails>
-            <Legend layers={Object.values(MAP_LAYERS)} activeLayers={activeLayers} onToggleLayer={toggleLayer} />
+            <Legend
+              layers={Object.values(MAP_LAYERS)}
+              activeLayers={activeLayers}
+              onToggleLayer={toggleLayer}
+              rsuLayerSummary={hasFleetFilters && rsuLayerVisible && (
+                <Box sx={{ pl: 3.5, pb: 0.5 }}>
+                  <Typography variant="caption" display="block">
+                    {`${activeAttention ? activeAttention.label + ' · ' : ''}Showing ${visibleDevices.length} of ${devices.length} RSUs`}
+                  </Typography>
+                </Box>
+              )}
+            />
           </AccordionDetails>
         </Accordion>
         <ConditionalRenderRsu>
-          <Divider />
-          <Accordion
-            style={{ backgroundColor: theme.palette.background.paper }}
-            disableGutters={true}
-            sx={{ '&.accordion': { marginBottom: 0 } }}
-            defaultExpanded
-            elevation={0}
-          >
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
-              aria-controls="panel3-content"
-              id="panel3-header"
-            >
-              <Typography className="accordion-header museo-slab" color={theme.palette.text.primary}>
-                Filter RSUs
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails>
-              <FormControl fullWidth>
-                <InputLabel htmlFor="vendor">Vendor</InputLabel>
-                <Select
-                  id="vendor"
-                  label="Vendor"
-                  value={selectedVendor}
-                  defaultValue={selectedVendor}
-                  onChange={(event) => {
-                    const vendor = event.target.value as string
-                    setVendor(vendor)
-                  }}
-                >
-                  {vendorArray.map((vendor) => (
-                    <MenuItem key={vendor} value={vendor}>
-                      <Typography>{vendor}</Typography>
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <Typography sx={{ marginTop: '12px' }}>RSU Status</Typography>
-              <FormControl sx={{ ml: 2, mt: 1 }}>
-                <RadioGroup value={displayType} onChange={handleRsuDisplayTypeChange}>
-                  {[
-                    { key: 'online', label: <Typography>Online Status</Typography> },
-                    { key: 'scms', label: <Typography>SCMS Status</Typography> },
-                  ].map((val) => (
-                    <FormControlLabel
-                      value={val.key}
-                      key={val.key}
-                      sx={{ mt: -1 }}
-                      control={
-                        <Radio
-                          sx={{
-                            color: theme.palette.text.primary,
-                            '&.Mui-checked': {
-                              color: theme.palette.primary.main,
-                            },
-                          }}
-                        />
-                      }
-                      label={val.label}
-                    />
-                  ))}
-                </RadioGroup>
-              </FormControl>
-            </AccordionDetails>
-          </Accordion>
-        </ConditionalRenderRsu>
-
-        <ConditionalRenderRsu>
-          {isAdminOrAbove && (
+          {rsuLayerVisible && (
             <>
               <Divider />
-              <Accordion
-                style={{ backgroundColor: theme.palette.background.paper }}
-                disableGutters={true}
-                sx={{ '&.accordion': { marginBottom: 0 } }}
-                defaultExpanded
-                elevation={0}
-              >
-                <AccordionSummary
-                  expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
-                  aria-controls="panel3-content"
-                  id="panel3-header"
-                >
-                  <Typography className="accordion-header museo-slab" color={theme.palette.text.primary}>
-                    RSU Configuration
-                  </Typography>
-                </AccordionSummary>
-                <AccordionDetails>
-                  <FormGroup row className="form-group-row">
-                    <FormControlLabel
-                      control={<Switch checked={addConfigPoint} />}
-                      label={<Typography>Add Points</Typography>}
-                      onChange={(e) => handleButtonToggle(e, 'config')}
-                      sx={{ ml: 1 }}
-                    />
-                    <Tooltip title="Clear Points">
-                      <div>
-                        {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
-                        <IconButton
-                          disabled={configCoordinates.length == 0}
-                          onClick={() => {
-                            dispatch(clearConfig())
-                          }}
-                          size="large"
-                        >
-                          <ClearIcon />
-                        </IconButton>
-                      </div>
-                    </Tooltip>
-                  </FormGroup>
-                  <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                    <Button
-                      variant="outlined"
-                      color="info"
-                      sx={{
-                        '&.Mui-disabled': {
-                          backgroundColor: alpha(theme.palette.primary.light, 0.5),
-                        },
-                        width: '100%',
-                      }}
-                      disabled={!(configCoordinates.length > 2)}
-                      onClick={() => {
-                        dispatch(geoRsuQuery(selectedVendor))
-                          .then((result) => notifyGeoRsuQueryResult(result, isSuperUser))
-                          .catch(() => toast.error('Failed to query RSUs in the selected area'))
-                      }}
-                      className="museo-slab capital-case"
-                    >
-                      Configure RSUs
-                    </Button>
-                    {!isSuperUser && (
-                      <Typography variant="caption" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
-                        Only RSUs owned by your organization will be selected.
-                      </Typography>
-                    )}
-                  </FormGroup>
-                </AccordionDetails>
-              </Accordion>
+              <RsuHealthControls health={health}>
+                <FormControl component="fieldset" fullWidth>
+                  <Typography component="legend" variant="body2" color="text.secondary">Status View</Typography>
+                  <RadioGroup aria-label="RSU status view" value={displayType} onChange={handleRsuDisplayTypeChange}>
+                    {[
+                      { key: 'online', label: <Typography>Online Status</Typography> },
+                      { key: 'scms', label: <Typography>SCMS Status</Typography> },
+                    ].map((val) => (
+                      <FormControlLabel
+                        value={val.key}
+                        key={val.key}
+                        control={
+                          <Radio
+                            size="small"
+                            sx={{
+                              color: theme.palette.text.primary,
+                              '&.Mui-checked': {
+                                color: theme.palette.primary.main,
+                              },
+                            }}
+                          />
+                        }
+                        label={val.label}
+                      />
+                    ))}
+                  </RadioGroup>
+                </FormControl>
+              </RsuHealthControls>
             </>
           )}
         </ConditionalRenderRsu>
-      </div>
+
+        <ConditionalRenderRsu>
+          {isAdminOrAbove && rsuLayerVisible && (
+            <Accordion
+              style={{ backgroundColor: theme.palette.background.paper }}
+              disableGutters={true}
+              sx={{ '&.accordion': { marginBottom: 0 } }}
+              defaultExpanded
+              elevation={0}
+            >
+              <AccordionSummary
+                expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
+                aria-controls="rsu-config-content"
+                id="rsu-config-header"
+              >
+                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
+                  RSU Configuration
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
+                  <FormControlLabel
+                    control={<Switch checked={addConfigPoint} />}
+                    label={<Typography>Add Points</Typography>}
+                    onChange={(e) => handleButtonToggle(e, 'config')}
+                    sx={{ m: 0, minWidth: 0 }}
+                  />
+                  <Tooltip title="Clear Points">
+                    <div>
+                      {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
+                      <IconButton
+                        aria-label="Clear configuration points"
+                        disabled={configCoordinates.length == 0}
+                        onClick={() => {
+                          dispatch(clearConfig())
+                        }}
+                        size="large"
+                      >
+                        <ClearIcon />
+                      </IconButton>
+                    </div>
+                  </Tooltip>
+                </FormGroup>
+                <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                  <Button
+                    variant="outlined"
+                    color="info"
+                    sx={{
+                      '&.Mui-disabled': {
+                        backgroundColor: alpha(theme.palette.primary.light, 0.5),
+                      },
+                      width: '100%',
+                    }}
+                    disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
+                    onClick={() => {
+                      dispatch(geoRsuQuery({
+                        vendor: fleetFilters.vendor || undefined,
+                        visibleIps: hasFleetFilters
+                          ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
+                          : undefined,
+                      }))
+                    }}
+                  >
+                    Configure RSUs
+                  </Button>
+                  {!isSuperUser && (
+                      <Typography variant="caption" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
+                        Only RSUs owned by your organization will be selected.
+                      </Typography>
+                  )}
+                </FormGroup>
+              </AccordionDetails>
+            </Accordion>
+          )}
+        </ConditionalRenderRsu>
+      </Box>
       <ConditionalRenderRsu>
-        <PrimaryButton
-          sx={{
-            zIndex: 90,
-            position: 'absolute',
-            top: `${headerTabHeight + 25}px`,
-            right: '25px',
-          }}
-          className="museo-slab capital-case"
-          onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
-        >
-          Message Counts
-        </PrimaryButton>
-      </ConditionalRenderRsu>
-      <ConditionalRenderRsu>
-        <PrimaryButton
-          sx={{
-            zIndex: 90,
-            position: 'absolute',
-            top: `${headerTabHeight + 25}px`,
-            right: '200px',
-          }}
-          className="museo-slab capital-case"
-          onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))}
-        >
-          Display RSU Status
-        </PrimaryButton>
+        <Box sx={{ position: 'absolute', zIndex: 90, top: headerTabHeight + 25, right: 25, display: 'flex', gap: 2 }}>
+          <Tooltip title={selectedConfigRsus?.length ? 'Close bulk configuration to open RSU Status' : ''}>
+            <span style={{ display: 'inline-flex' }}>
+              <PrimaryButton
+                aria-expanded={isRsuStatusOpen && !selectedRsu && !selectedConfigRsus?.length}
+                disabled={Boolean(selectedConfigRsus?.length)}
+                className="museo-slab capital-case"
+                onClick={toggleRsuStatus}
+              >
+                RSU Status
+              </PrimaryButton>
+            </span>
+          </Tooltip>
+          <PrimaryButton
+            className="museo-slab capital-case"
+            onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
+          >
+            Message Counts
+          </PrimaryButton>
+        </Box>
       </ConditionalRenderRsu>
       <Container
         fluid={true}
@@ -1296,6 +1291,7 @@ function MapPage() {
           onLoad={() => {
             syncMapToViewState()
             ensureMapIcons()
+            frameRsus()
           }}
           onStyleData={ensureMapIcons}
           onMoveEnd={(evt) => dispatch(setMapViewState(evt.viewState))}
@@ -1389,7 +1385,7 @@ function MapPage() {
         >
           {/* Add preview sources and layers */}
           {activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id) ||
-            (activeLayers.includes(MAP_LAYERS.RSU.id) && previewPoint && (
+            (rsuLayerVisible && previewPoint && (
               <Source id="preview-point" type="geojson" data={previewPoint}>
                 <Layer
                   id="preview-point-layer"
@@ -1404,7 +1400,7 @@ function MapPage() {
               </Source>
             ))}
 
-          {activeLayers.includes('rsu-layer') && (
+          {rsuLayerVisible && (
             <div>
               {configCoordinates.length >= 1 ? (
                 <Source id={MAP_LAYERS.RSU.id + '-fill'} type="geojson" data={configPolygonSource}>
@@ -1668,7 +1664,7 @@ function MapPage() {
               onIncidentClose={() => setSelectedHaasIncident(null)}
             />
           )}
-          {activeLayers.includes(MAP_LAYERS.RSU.id) && <RsuMapLayer data={rsuPointData} />}
+          {rsuLayerVisible && <RsuMapLayer data={rsuPointData} />}
         </Map>
       </Container>
 

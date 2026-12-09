@@ -43,6 +43,7 @@ const initialState = {
   msgFwdConfigType: 'database' as 'database' | 'rsu',
   // Shared by cache and live reads so late replies cannot replace a newer selection.
   forwardingReadRequestId: undefined as string | undefined,
+  geometryRequestId: undefined as string | undefined,
 }
 
 export const getCachedSnmpFwdConfigsFromDatabase = createAsyncThunk<
@@ -385,7 +386,7 @@ export const startFirmwareUpgrade = createAsyncThunk(
 
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
-  async (vendor: string, { getState, dispatch, rejectWithValue }) => {
+  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, dispatch, rejectWithValue, requestId }) => {
     const currentState = getState() as RootState
     const token = selectToken(currentState)
     const organization = selectOrganizationName(currentState)
@@ -399,24 +400,33 @@ export const geoRsuQuery = createAsyncThunk(
       return rejectWithValue(response?.message || 'Failed to query RSUs by geometry')
     }
 
-    if (selectIsSuperUser(currentState)) {
-      return response
+    // Superusers can see every RSU, so only other users need the ownership check
+    let ownedIps: Set<string> | undefined
+    if (!selectIsSuperUser(currentState)) {
+      const ownershipQuery = dispatch(
+        rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organization ?? '', size: 1000 })
+      )
+      try {
+        const rsuPage = await ownershipQuery.unwrap()
+        ownedIps = new Set(rsuPage.content.filter((rsu) => rsu.owner_organization === organization).map((rsu) => rsu.ip))
+      } catch {
+        return rejectWithValue('Failed to verify RSU ownership')
+      } finally {
+        ownershipQuery.unsubscribe()
+      }
     }
 
-    const ownershipQuery = dispatch(
-      rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organization ?? '', size: 1000 })
+    const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
+    const matches = (response.body ?? []).filter(
+      (ip) => (!ownedIps || ownedIps.has(ip)) && (!visibleIpSet || visibleIpSet.has(ip))
     )
-    let ownedIps: Set<string>
-    try {
-      const rsuPage = await ownershipQuery.unwrap()
-      ownedIps = new Set(rsuPage.content.filter((rsu) => rsu.owner_organization === organization).map((rsu) => rsu.ip))
-    } catch {
-      return rejectWithValue('Failed to verify RSU ownership')
-    } finally {
-      ownershipQuery.unsubscribe()
+    if (matches.length === 0 && (getState() as RootState).config.value.geometryRequestId === requestId) {
+      const message = visibleIps
+        ? 'No RSUs in the selected area match the current filters.'
+        : 'No RSUs found in the selected area.'
+      toast.error(message, { id: 'rsu-geometry-empty' })
     }
-
-    return { ...response, body: (response.body ?? []).filter((ip) => ownedIps.has(ip)) }
+    return { ...response, body: matches }
   },
   {
     // Will guard thunk from being executed
@@ -429,23 +439,6 @@ export const geoRsuQuery = createAsyncThunk(
     },
   }
 )
-
-export const notifyGeoRsuQueryResult = (
-  result: ReturnType<typeof geoRsuQuery.fulfilled | typeof geoRsuQuery.rejected>,
-  isSuperUser = false
-) => {
-  if (geoRsuQuery.rejected.match(result)) {
-    // The thunk never ran (its condition guard skipped it), so there is nothing to report
-    if (result.meta.condition) return
-    toast.error((result.payload as string) || 'Failed to query RSUs in the selected area')
-  } else if ((result.payload?.body ?? []).length === 0) {
-    toast.error(
-      isSuperUser
-        ? 'No RSUs were found in the selected area'
-        : 'No RSUs owned by your organization were found in the selected area'
-    )
-  }
-}
 
 export const configSlice = createSlice({
   name: 'config',
@@ -468,8 +461,11 @@ export const configSlice = createSlice({
     },
     updateConfigPoints: (state, action) => {
       state.value.configCoordinates = action.payload
+      if (state.value.geometryRequestId) state.loading = false
+      state.value.geometryRequestId = undefined
     },
     clearConfig: (state) => {
+      state.value.geometryRequestId = undefined
       state.value.configCoordinates = []
       state.value.configList = []
       state.loading = false
@@ -599,7 +595,8 @@ export const configSlice = createSlice({
           (action.payload as string | undefined) || 'An error occurred while starting the firmware upgrade'
         state.value.firmwareUpgradeErr = true
       })
-      .addCase(geoRsuQuery.pending, (state) => {
+      .addCase(geoRsuQuery.pending, (state, action) => {
+        state.value.geometryRequestId = action.meta.requestId
         state.loading = true
         state.value.errorState = ''
         state.value.destIp = ''
@@ -608,11 +605,15 @@ export const configSlice = createSlice({
         state.value.rebootChangeSuccess = false
       })
       .addCase(geoRsuQuery.fulfilled, (state, action) => {
+        if (state.value.geometryRequestId !== action.meta.requestId) return
+        state.value.geometryRequestId = undefined
         state.value.configList = action.payload.body ?? []
         state.value.addConfigPoint = false
         state.loading = false
       })
-      .addCase(geoRsuQuery.rejected, (state) => {
+      .addCase(geoRsuQuery.rejected, (state, action) => {
+        if (state.value.geometryRequestId !== action.meta.requestId) return
+        state.value.geometryRequestId = undefined
         state.loading = false
       })
       .addMatcher(isAnyOf(deleteSnmpSet.pending, deleteSnmpRow.pending), (state) => {

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
@@ -86,7 +86,7 @@ const rsuPreloadedState = {
   user: {
     value: {
       authLoginData: { token: 'test-token' },
-      organization: { organization: 'test-org', role: 'admin' },
+      organization: { name: 'test-org', organization: 'test-org', role: 'admin' },
     },
   },
 }
@@ -160,7 +160,7 @@ describe('DisplayRsuErrors table view (no RSU selected)', () => {
       user: {
         value: {
           authLoginData: { token: 'test-token' },
-          organization: { organization: '', role: 'admin' },
+          organization: { name: '', organization: '', role: 'admin' },
         },
       },
     }
@@ -188,7 +188,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
       </ThemeProvider>
     )
 
-  it('renders Healthy in SCMS status accordion when health === true', () => {
+  it('renders Healthy in the device health summary when health === true', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: true, expiration: VALID_EXPIRATION_ISO } },
     } as any)
@@ -198,7 +198,7 @@ describe('DisplayRsuErrors detail view (RSU selected)', () => {
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0)
   })
 
-  it('renders Unhealthy in SCMS status accordion when health === false', () => {
+  it('renders Unhealthy in the device health summary when health === false', () => {
     mockUseGetScmsStatusQuery.mockReturnValue({
       currentData: { [TEST_IP]: { health: false, expiration: '2025-01-01T00:00:00Z' } },
     } as any)
@@ -263,6 +263,23 @@ describe('DisplayRsuErrors email readiness', () => {
     })
   })
 
+  it('sends the last received results during a background poll', async () => {
+    const sendSummary = vi.fn(() => ({ unwrap: () => Promise.resolve() }))
+    vi.mocked(useSendRsuErrorSummaryEmailMutation).mockReturnValue([sendSummary] as any)
+    mockUseGetRsuOnlineStatusesQuery.mockReturnValue({
+      currentData: { [TEST_IP]: { current_status: 'online' } },
+      isFetching: true,
+    } as any)
+    renderComponent(rsuPreloadedState, testRsu)
+
+    const send = screen.getByRole('button', { name: 'Send Error Summary Email' })
+    expect(send).toBeEnabled()
+    await act(async () => { fireEvent.click(send) })
+    expect(sendSummary).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('RSU Online'),
+    }))
+  })
+
   it('enables email once all queries settle without requiring every device to have a record', () => {
     mockUseGetRsuOnlineStatusesQuery.mockReturnValue({ isFetching: true } as any)
     const store = setupStore(rsuPreloadedState)
@@ -305,8 +322,8 @@ describe('DisplayRsuErrors health-state regressions', () => {
     mockUseGetRsuOnlineStatusesQuery.mockReturnValue({ isError: true, refetch: retryOnline } as any)
     mockUseGetScmsStatusQuery.mockReturnValue({ isError: true, refetch: retryScms } as any)
     renderComponent()
-    fireEvent.click(within(screen.getByText('Online status unavailable.').closest('[role="alert"]')!).getByText('Retry'))
-    fireEvent.click(within(screen.getByText('SCMS status unavailable.').closest('[role="alert"]')!).getByText('Retry'))
+    fireEvent.click(within(screen.getByText('Online update failed').closest('[role="alert"]')!).getByText('Retry'))
+    fireEvent.click(within(screen.getByText('SCMS update failed').closest('[role="alert"]')!).getByText('Retry'))
     expect(retryOnline).toHaveBeenCalledOnce()
     expect(retryScms).toHaveBeenCalledOnce()
     expect(screen.queryByText('Offline')).not.toBeInTheDocument()
@@ -320,12 +337,44 @@ describe('DisplayRsuErrors health-state regressions', () => {
     mockUseGetRsuOnlineStatusesQuery.mockReturnValue({ isError: true } as any)
     mockUseGetRsuLastOnlineQuery.mockReturnValue({ isError: true } as any)
     renderComponent(rsuPreloadedState, testRsu)
-    fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' }))
-    await waitFor(() => expect(sendSummary).toHaveBeenCalledOnce())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' })) })
+    expect(sendSummary).toHaveBeenCalledOnce()
     const message = sendSummary.mock.calls[0][0].message
     expect(message).toContain('RSU Unavailable (Last Online: Unavailable)')
     expect(message).toContain('SCMS Unknown (Certificate expiration: Unknown)')
     expect(message).not.toMatch(/Never Online|Never downloaded|Unhealthy|expired/)
+  })
+
+  it('warns when last-known status data exceeds the freshness window', () => {
+    mockUseGetRsuOnlineStatusesQuery.mockReturnValue({
+      currentData: { [TEST_IP]: { current_status: 'online' } },
+      fulfilledTimeStamp: Date.now() - 180_000, refetch: vi.fn(),
+    } as any)
+    renderComponent()
+    expect(screen.getByRole('status')).toHaveTextContent('Showing stale data')
+    expect(screen.getAllByText('Online').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Offline')).not.toBeInTheDocument()
+  })
+
+  it('includes fetch times and refresh-failure warnings in printed and emailed summaries', async () => {
+    const fetchedAt = Date.now() - 180_000
+    const sendSummary = vi.fn<(contents: RsuErrorSummaryEmailContents) => { unwrap: () => Promise<void> }>()
+    sendSummary.mockReturnValue({ unwrap: () => Promise.resolve() })
+    vi.mocked(useSendRsuErrorSummaryEmailMutation).mockReturnValue([sendSummary] as any)
+    mockUseGetRsuOnlineStatusesQuery.mockReturnValue({
+      currentData: { [TEST_IP]: { current_status: 'offline' } },
+      isError: true, fulfilledTimeStamp: fetchedAt, refetch: vi.fn(),
+    } as any)
+    renderComponent(rsuPreloadedState, testRsu)
+    for (const heading of ['RSU Summary', 'RSU Error Summary']) {
+      const report = within(screen.getByText(heading).parentElement!)
+      expect(report.getByText(/refresh failed; showing last known data/)).toHaveTextContent(new Date(fetchedAt).toLocaleString())
+    }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send Error Summary Email' })) })
+    expect(sendSummary).toHaveBeenCalledOnce()
+    expect(sendSummary.mock.calls[0][0].message).toContain('refresh failed; showing last known data')
+    expect(sendSummary.mock.calls[0][0].message).toContain(new Date(fetchedAt).toLocaleString())
+    expect(sendSummary.mock.calls[0][0].message).toContain('RSU Offline')
   })
 
   it('prints confirmed problems and unknown health while excluding healthy devices', () => {
@@ -367,4 +416,36 @@ describe('DisplayRsuErrors health-state regressions', () => {
     expect(errorReport.queryByText(TEST_IP)).not.toBeInTheDocument()
   })
 
+})
+
+describe('DisplayRsuErrors list navigation', () => {
+  it('restores the fleet table sort, page, filters, and focus after viewing details', () => {
+    mockRsuOnline()
+    mockUseGetScmsStatusQuery.mockReturnValue({ currentData: {} } as any)
+    const fleet = [6, 5, 4, 3, 2, 1].map((milepost) => ({
+      ...testRsu,
+      id: milepost,
+      properties: { ...testRsu.properties, ipv4_address: `10.0.0.${milepost}`, milepost },
+    }))
+    renderComponent({
+      ...rsuPreloadedState,
+      rsu: { value: { ...rsuPreloadedState.rsu.value, rsuData: fleet } },
+    })
+    const search = screen.getByLabelText('Search RSUs')
+    fireEvent.change(search, { target: { value: '10.0.0.' } })
+    const sort = screen.getByText('Location', { selector: '[aria-sort]' })
+    fireEvent.click(sort)
+    expect(sort).toHaveAttribute('aria-sort', 'ascending')
+    fireEvent.click(screen.getByLabelText('Next Page', { selector: 'button' }))
+    const details = screen.getByLabelText('View details for 10.0.0.6')
+    fireEvent.click(details)
+    expect(screen.getByText('Send Error Summary Email', { selector: 'button' })).toBeVisible()
+    const back = screen.getByText('Back to RSU list', { selector: 'button' })
+    expect(back).toHaveFocus()
+    fireEvent.click(back)
+    expect(search).toHaveValue('10.0.0.')
+    expect(sort).toHaveAttribute('aria-sort', 'ascending')
+    expect(details).toHaveFocus()
+    expect(screen.queryByLabelText('View details for 10.0.0.1')).not.toBeInTheDocument()
+  })
 })
