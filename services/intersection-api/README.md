@@ -38,15 +38,15 @@ Request coordinates are a closed polygon ring in `[longitude, latitude]` order. 
 
 The response removes Mongo `_id` and `recordGeneratedAt` fields and preserves the remaining stored GeoJSON properties. Query bounds are normalized to whole UTC seconds and compared inclusively; retained features are sorted using their stored timestamp strings, matching the prior service. Invalid requests return HTTP 400, unavailable MongoDB returns HTTP 503, and unexpected query failures return HTTP 500 through the API's Problem Details handling. The old Python route could wrap unsupported message types and connection failures in HTTP 200 responses; Java reports their actual error status. Authorization failures use the shared security-chain response.
 
-| Environment variable | Default | Purpose |
-|---|---|---|
-| `ENABLE_RSU_FEATURES` | `true` | Enables this route; disabled requests return 501 after authorization. |
-| `MONGO_PROCESSED_BSM_COLLECTION_NAME` | `ProcessedBsm` standalone; `processed_bsm` in Compose | Processed BSM collection. |
-| `MONGO_PROCESSED_PSM_COLLECTION_NAME` | `ProcessedPsm` standalone; `processed_psm` in Compose | Processed PSM collection. |
-| `MAX_GEO_QUERY_RECORDS` | `10000` | Maximum number of distinct schema-version-2 features retained before sorting. Blank values use 10000. |
-| `CM_DATABASE_NAME` | `CV` | Database used by the shared Intersection API Mongo client. |
-| `DB_HOST_IP`, `DB_HOST_PORT`, `MONGO_READ_WRITE_USER`, `MONGO_READ_WRITE_PASS`, `CM_MONGO_AUTH_DB` | Compose Mongo defaults | Shared Mongo connection settings used by all Java API repositories. |
-| `CM_MONGO_URI` | unset | Optional full connection-string override for the shared Java Mongo client. When moving from a custom Python `MONGO_DB_URI`, set its equivalent here. |
+| Environment variable                                                                               | Default                                               | Purpose                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENABLE_RSU_FEATURES`                                                                              | `true`                                                | Enables this route; disabled requests return 501 after authorization.                                                                                |
+| `MONGO_PROCESSED_BSM_COLLECTION_NAME`                                                              | `ProcessedBsm` standalone; `processed_bsm` in Compose | Processed BSM collection.                                                                                                                            |
+| `MONGO_PROCESSED_PSM_COLLECTION_NAME`                                                              | `ProcessedPsm` standalone; `processed_psm` in Compose | Processed PSM collection.                                                                                                                            |
+| `MAX_GEO_QUERY_RECORDS`                                                                            | `10000`                                               | Maximum number of distinct schema-version-2 features retained before sorting. Blank values use 10000.                                                |
+| `CM_DATABASE_NAME`                                                                                 | `CV`                                                  | Database used by the shared Intersection API Mongo client.                                                                                           |
+| `DB_HOST_IP`, `DB_HOST_PORT`, `MONGO_READ_WRITE_USER`, `MONGO_READ_WRITE_PASS`, `CM_MONGO_AUTH_DB` | Compose Mongo defaults                                | Shared Mongo connection settings used by all Java API repositories.                                                                                  |
+| `CM_MONGO_URI`                                                                                     | unset                                                 | Optional full connection-string override for the shared Java Mongo client. When moving from a custom Python `MONGO_DB_URI`, set its equivalent here. |
 
 The cap may be zero, which returns `[]`; a negative or nonnumeric cap prevents the API from starting. No second Mongo client is created for this route. Release the updated Intersection API and webapp together.
 
@@ -79,13 +79,13 @@ Mock generation requires both the `mock_geo_messages` profile and `MOCK_GEO_MESS
 
 The intersection API exposes a set of `/emails/*` endpoints for triggering outbound notification emails. The following email types are supported:
 
-| Endpoint | Role Required | Description | Example |
-|---|---|---|---|
-| `POST /emails/support-requests` | Signed in CV Manager user | Support request forwarded to the support team. Accounts without organization access require reCAPTCHA when verification is enabled. | [support_request_email_multiline_snapshot.html](api/src/test/resources/snapshots/emails/support_request_email_multiline_snapshot.html) |
-| `POST /emails/rsu-errors` | `USER` or super user | Summary of RSU errors detected by the conflict monitor | [rsu_error_summary_email_snapshot.html](api/src/test/resources/snapshots/emails/rsu_error_summary_email_snapshot.html) |
-| `POST /emails/api-errors` | `ROLE_SEND_CRITICAL_ERROR_MESSAGE_EMAILS` or super user | Critical API error notification with stack trace | [api_error_email_snapshot.html](api/src/test/resources/snapshots/emails/api_error_email_snapshot.html) |
-| `POST /emails/message-counts` | `ROLE_SEND_MESSAGE_COUNTS_EMAILS` or super user | Per-intersection message count summary | [message_count_snapshot.html](api/src/test/resources/snapshots/emails/message_count_snapshot.html) |
-| `POST /emails/firmware-upgrade-failures` | `ROLE_SEND_FIRMWARE_UPGRADE_EMAILS` or super user | Firmware upgrade failure notification for a specific RSU | [firmware_upgrade_failure_snapshot.html](api/src/test/resources/snapshots/emails/firmware_upgrade_failure_snapshot.html) |
+| Endpoint                                 | Role Required                                           | Description                                                                                                  | Example                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /emails/support-requests`          | Signed in CV Manager user                               | Support request forwarded to the support team. Accounts without organization access require reCAPTCHA when verification is enabled. | [support_request_email_multiline_snapshot.html](api/src/test/resources/snapshots/emails/support_request_email_multiline_snapshot.html) |
+| `POST /emails/rsu-errors`                | `USER` or super user                                    | Summary of RSU errors detected by the conflict monitor                                                       | [rsu_error_summary_email_snapshot.html](api/src/test/resources/snapshots/emails/rsu_error_summary_email_snapshot.html)                 |
+| `POST /emails/api-errors`                | `ROLE_SEND_CRITICAL_ERROR_MESSAGE_EMAILS` or super user | Critical API error notification with stack trace                                                             | [api_error_email_snapshot.html](api/src/test/resources/snapshots/emails/api_error_email_snapshot.html)                                 |
+| `POST /emails/message-counts`            | `ROLE_SEND_MESSAGE_COUNTS_EMAILS` or super user         | Per-intersection message count summary                                                                       | [message_count_snapshot.html](api/src/test/resources/snapshots/emails/message_count_snapshot.html)                                     |
+| `POST /emails/firmware-upgrade-failures` | `ROLE_SEND_FIRMWARE_UPGRADE_EMAILS` or super user       | Firmware upgrade failure notification for a specific RSU                                                     | [firmware_upgrade_failure_snapshot.html](api/src/test/resources/snapshots/emails/firmware_upgrade_failure_snapshot.html)               |
 
 All email endpoints require `enable.api=true` and `enable.email=true`.
 
@@ -113,17 +113,17 @@ The intersection API uses [Bucket4j](https://github.com/bucket4j/bucket4j) to en
 
 Each caller gets their own bucket, keyed by their JWT subject (`sub` claim). If no valid JWT is present the client's remote IP address is used as the fallback key.
 
-| Environment Variable | Default | Description |
-|---|---|---|
-| `EMAIL_RATE_LIMIT_PER_USER` | `12` | Maximum email requests per user per hour |
+| Environment Variable        | Default | Description                              |
+| --------------------------- | ------- | ---------------------------------------- |
+| `EMAIL_RATE_LIMIT_PER_USER` | `12`    | Maximum email requests per user per hour |
 
 #### Global Limit
 
 A single shared bucket caps the total number of emails the instance will send per hour, regardless of how many individual users are making requests.
 
-| Environment Variable | Default | Description |
-|---|---|---|
-| `EMAIL_RATE_LIMIT_PER_INSTANCE` | `120` | Maximum email requests across all users per hour |
+| Environment Variable            | Default | Description                                      |
+| ------------------------------- | ------- | ------------------------------------------------ |
+| `EMAIL_RATE_LIMIT_PER_INSTANCE` | `120`   | Maximum email requests across all users per hour |
 
 #### How It Works
 
