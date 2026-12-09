@@ -22,6 +22,7 @@ public interface UserEmailNotificationMapper {
      */
     @Mapping(source = "emailType.emailType", target = "category")
     @Mapping(source = "organization.name", target = "organization")
+    @Mapping(source = "organization.id", target = "organizationId")
     @Mapping(source = "emailType.description", target = "description")
     @Mapping(source = "emailType.requiredRole.name", target = "requiredRole")
     @Mapping(source = "emailType.supportsImmediate", target = "supportsImmediate")
@@ -40,13 +41,14 @@ public interface UserEmailNotificationMapper {
     @Mapping(source = "emailType.supportsDaily", target = "supportsDaily")
     @Mapping(source = "emailType.supportsWeekly", target = "supportsWeekly")
     @Mapping(source = "emailType.supportsMonthly", target = "supportsMonthly")
-    @Mapping(source = "organizationName", target = "organization")
+    @Mapping(source = "organization.name", target = "organization")
+    @Mapping(source = "organization.id", target = "organizationId")
     @Mapping(target = "immediate", constant = "false")
     @Mapping(target = "hourly", constant = "false")
     @Mapping(target = "daily", constant = "false")
     @Mapping(target = "weekly", constant = "false")
     @Mapping(target = "monthly", constant = "false")
-    UserEmailNotificationDto fromEmailType(EmailType emailType, String organizationName);
+    UserEmailNotificationDto fromEmailType(EmailType emailType, Organization organization);
 
     // id, user, emailType, organization
     @Mapping(target = "id", ignore = true) // Never set id when creating/updating - it's auto-generated

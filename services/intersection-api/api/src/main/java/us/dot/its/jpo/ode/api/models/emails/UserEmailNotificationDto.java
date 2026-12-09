@@ -17,9 +17,18 @@ public class UserEmailNotificationDto {
     public String category;
 
     /**
-     * Organization the subscription applies to; null for system-wide email types.
+     * Name of the organization the subscription applies to; null for system-wide
+     * email types. Informational only: subscriptions are identified by
+     * {@link #organizationId}.
      */
     public String organization;
+
+    /**
+     * ID of the organization the subscription applies to; required for
+     * organization-scoped email types and null for system-wide email types.
+     */
+    @JsonProperty("organization_id")
+    public Integer organizationId;
 
     public String description;
 

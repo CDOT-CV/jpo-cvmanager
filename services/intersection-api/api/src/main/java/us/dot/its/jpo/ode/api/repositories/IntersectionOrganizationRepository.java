@@ -27,11 +27,13 @@ public interface IntersectionOrganizationRepository extends JpaRepository<Inters
             @Param("orgNames") List<String> orgNames);
 
     /**
-     * Returns [intersectionNumber, organizationName] pairs for the given intersections.
+     * Returns the organization assignments of the given intersections, with the
+     * intersection and organization loaded.
      */
-    @Query("SELECT io.intersection.intersectionNumber, io.organization.name FROM IntersectionOrganization io " +
-            "WHERE io.intersection.intersectionNumber IN :intersectionNumbers")
-    List<Object[]> findOrganizationNamesByIntersectionNumbers(
+    @Query("SELECT io FROM IntersectionOrganization io "
+            + "JOIN FETCH io.intersection JOIN FETCH io.organization "
+            + "WHERE io.intersection.intersectionNumber IN :intersectionNumbers")
+    List<IntersectionOrganization> findAllByIntersectionNumbers(
             @Param("intersectionNumbers") Collection<String> intersectionNumbers);
 
     @Query("SELECT DISTINCT i FROM Intersection i " +

@@ -1,5 +1,6 @@
 package us.dot.its.jpo.ode.api.services;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.*;
@@ -23,6 +24,7 @@ import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Role;
 import us.dot.its.jpo.ode.api.models.postgres.tables.User;
 import us.dot.its.jpo.ode.api.models.postgres.tables.UserEmailNotification;
+import us.dot.its.jpo.ode.api.models.postgres.tables.UserOrganization;
 import us.dot.its.jpo.ode.api.models.emails.contents.RsuErrorSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.SupportRequestEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountEmailContents;
@@ -31,6 +33,7 @@ import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.UserEmailNotificationRepository;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 
 import us.dot.its.jpo.ode.api.repositories.EmailTypeRepository;
+import us.dot.its.jpo.ode.api.repositories.UserOrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.UserRepository;
 
 
@@ -59,6 +63,8 @@ class EmailServiceTest {
     private IntersectionNotificationSummaryEmailGenerator intersectionNotificationSummaryEmailGenerator;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserOrganizationRepository userOrganizationRepository;
     @Mock
     private OrganizationRepository organizationRepository;
     @Mock
@@ -82,9 +88,13 @@ class EmailServiceTest {
     private static final String TEST_EMAIL = "user@example.com";
     private static final String TEST_ORG_NAME = "Test Org";
     private static final Organization TEST_ORG = new Organization();
-    private static final Map<String, UserRole> ADMIN_ORG_ROLES = Map.of(TEST_ORG_NAME, UserRole.ADMIN);
-    private static final Map<String, UserRole> OPERATOR_ORG_ROLES = Map.of(TEST_ORG_NAME, UserRole.OPERATOR);
-    private static final Map<String, UserRole> USER_ORG_ROLES = Map.of(TEST_ORG_NAME, UserRole.USER);
+    private static final int TEST_ORG_ID = 1;
+    private static final int OTHER_ORG_ID = 2;
+    private static final String OTHER_ORG_NAME = "Other Org";
+    private static final Map<Integer, Pair<Organization, UserRole>> ADMIN_ORG_ROLES = orgRoles(testOrgRole(UserRole.ADMIN));
+    private static final Map<Integer, Pair<Organization, UserRole>> OPERATOR_ORG_ROLES = orgRoles(
+            testOrgRole(UserRole.OPERATOR));
+    private static final Map<Integer, Pair<Organization, UserRole>> USER_ORG_ROLES = orgRoles(testOrgRole(UserRole.USER));
     private static final User TEST_USER = new User();
     private static final Role ROLE_USER = new Role();
     private static final Role ROLE_ADMIN = new Role();
@@ -99,6 +109,30 @@ class EmailServiceTest {
                     true, false, false, false, false),
             createEmailType("Access Requests", "Receive organization access requests from users", "admin",
                     true, false, false, false, false));
+
+    private static Pair<Organization, UserRole> orgRole(int id, String name, UserRole role) {
+        Organization org = new Organization();
+        org.setId(id);
+        org.setName(name);
+        return Pair.of(org, role);
+    }
+
+    private static Pair<Organization, UserRole> testOrgRole(UserRole role) {
+        return orgRole(TEST_ORG_ID, TEST_ORG_NAME, role);
+    }
+
+    private static Pair<Organization, UserRole> otherOrgRole(UserRole role) {
+        return orgRole(OTHER_ORG_ID, OTHER_ORG_NAME, role);
+    }
+
+    @SafeVarargs
+    private static Map<Integer, Pair<Organization, UserRole>> orgRoles(Pair<Organization, UserRole>... roles) {
+        Map<Integer, Pair<Organization, UserRole>> map = new HashMap<>();
+        for (Pair<Organization, UserRole> role : roles) {
+            map.put(role.getLeft().getId(), role);
+        }
+        return map;
+    }
 
     private static UserEmailNotification createUserEmailNotification(String category, String description,
             String roleName,
@@ -206,8 +240,9 @@ class EmailServiceTest {
         MockitoAnnotations.openMocks(this);
 
         TEST_USER.setEmail(TEST_EMAIL);
+        TEST_ORG.setId(TEST_ORG_ID);
         TEST_ORG.setName(TEST_ORG_NAME);
-        lenient().when(organizationRepository.findByNameIn(anyList())).thenReturn(List.of(TEST_ORG));
+        lenient().when(organizationRepository.findAllById(anyList())).thenReturn(List.of(TEST_ORG));
         ROLE_USER.setName("user");
         ROLE_ADMIN.setName("admin");
 
@@ -398,21 +433,21 @@ class EmailServiceTest {
                         false, false, false, false, false,
                         true, false, false, false, false));
 
-        UserEmailNotificationDto SUPPORT_REQUEST_DTO = new UserEmailNotificationDto("Support Requests", "Test Org", "Receive support requests from users", "admin",
+        UserEmailNotificationDto SUPPORT_REQUEST_DTO = new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin",
                 true, false, false, false, false,
                 true, false, false, false, false);
 
-        UserEmailNotificationDto INTERSECTION_NOTIFICATION_SUMMARY_DTO = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", "Receive automated intersection notification summary emails",
+        UserEmailNotificationDto INTERSECTION_NOTIFICATION_SUMMARY_DTO = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", 1, "Receive automated intersection notification summary emails",
                 "user",
                 true, false, false, false, false,
                 true, true, true, true, true);
 
-        UserEmailNotificationDto DAILY_MESSAGE_COUNTS_DTO = new UserEmailNotificationDto("Daily Message Counts", "Test Org", "Receive automated daily message count emails",
+        UserEmailNotificationDto DAILY_MESSAGE_COUNTS_DTO = new UserEmailNotificationDto("Daily Message Counts", "Test Org", 1, "Receive automated daily message count emails",
                 "user",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
-        UserEmailNotificationDto ACCESS_REQUESTS_DTO = new UserEmailNotificationDto("Access Requests", "Test Org", "Receive organization access requests from users",
+        UserEmailNotificationDto ACCESS_REQUESTS_DTO = new UserEmailNotificationDto("Access Requests", "Test Org", 1, "Receive organization access requests from users",
                 "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
@@ -445,10 +480,10 @@ class EmailServiceTest {
                         true, false, false, false, false,
                         true, true, true, true, true));
 
-        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", "Receive automated daily message count emails", "user",
+        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", 1, "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
                 true, false, false, false, false);
-        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", "Receive organization access requests from users", "admin",
+        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", 1, "Receive organization access requests from users", "admin",
                 true, false, false, false, false,
                 true, false, false, false, false);
 
@@ -508,10 +543,10 @@ class EmailServiceTest {
                         false, false, false, false, false,
                         true, false, false, false, false));
 
-        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", "Receive support requests from users", "admin",
+        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
-        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", "Receive automated intersection notification summary emails",
+        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", 1, "Receive automated intersection notification summary emails",
                 "user",
                 false, false, false, false, false,
                 true, true, true, true, true);
@@ -574,10 +609,10 @@ class EmailServiceTest {
                         false, false, false, false, false,
                         true, false, false, false, false));
 
-        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", "Receive support requests from users", "admin",
+        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin",
                 true, true, false, false, false,
                 true, true, false, false, false);
-        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", "Receive automated intersection notification summary emails",
+        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", 1, "Receive automated intersection notification summary emails",
                 "user",
                 true, false, true, false, false,
                 true, true, true, true, true);
@@ -636,17 +671,17 @@ class EmailServiceTest {
                         true, false, false, false, false,
                         true, true, true, true, true));
 
-        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", "Receive support requests from users", "admin",
+        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin",
                 true, true, false, false, false,
                 true, true, false, false, false);
-        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", "Receive automated intersection notification summary emails",
+        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", 1, "Receive automated intersection notification summary emails",
                 "user",
                 false, false, false, false, false,
                 true, true, true, true, true);
-        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", "Receive automated daily message count emails", "user",
+        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", 1, "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
                 true, false, false, false, false);
-        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", "Receive organization access requests from users", "admin",
+        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", 1, "Receive organization access requests from users", "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -729,17 +764,17 @@ class EmailServiceTest {
                         false, false, false, false, false,
                         true, false, false, false, false));
 
-        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", "Receive support requests from users", "operator",
+        UserEmailNotificationDto supportRequestsDto = new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "operator",
                 true, true, false, false, false,
                 true, true, false, false, false);
-        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", "Receive automated intersection notification summary emails",
+        UserEmailNotificationDto intersectionNotificationSummaryDto = new UserEmailNotificationDto("Intersection Notification Summary", "Test Org", 1, "Receive automated intersection notification summary emails",
                 "user",
                 false, false, false, false, false,
                 true, true, true, true, true);
-        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", "Receive automated daily message count emails", "user",
+        UserEmailNotificationDto dailyMessageCountsDto = new UserEmailNotificationDto("Daily Message Counts", "Test Org", 1, "Receive automated daily message count emails", "user",
                 false, false, false, false, false,
                 true, false, false, false, false);
-        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", "Receive organization access requests from users", "admin",
+        UserEmailNotificationDto accessRequestDto = new UserEmailNotificationDto("Access Requests", "Test Org", 1, "Receive organization access requests from users", "admin",
                 true, false, false, false, false,
                 true, false, false, false, false);
 
@@ -802,7 +837,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(knownType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Unknown Category", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Unknown Category", "Test Org", 1, "desc", "user",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -819,7 +854,7 @@ class EmailServiceTest {
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         // subscribed=false (all frequency flags false) → nothing is added, no exception
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("User Notifications", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("User Notifications", "Test Org", 1, "desc", "user",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -841,7 +876,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", "desc", "operator",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -856,7 +891,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", "desc", "admin",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -876,7 +911,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", "desc", "operator",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -892,7 +927,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", "desc", "admin",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -907,7 +942,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", "desc", "admin",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -928,7 +963,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", "desc", "operator",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
                 false, false, false, false, false,
                 true, false, false, false, false);
 
@@ -945,7 +980,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Only", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Only", "Test Org", 1, "desc", "user",
                 true, false, false, false, false, // immediate=true not supported
                 false, false, true, false, false);
 
@@ -961,7 +996,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
                 false, true, false, false, false, // hourly=true not supported
                 true, false, false, false, false);
 
@@ -977,7 +1012,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
                 false, false, true, false, false, // daily=true not supported
                 true, false, false, false, false);
 
@@ -993,7 +1028,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
                 false, false, false, true, false, // weekly=true not supported
                 true, false, false, false, false);
 
@@ -1009,7 +1044,7 @@ class EmailServiceTest {
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", "desc", "user",
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
                 false, false, false, false, true, // monthly=true not supported
                 true, false, false, false, false);
 
@@ -1035,29 +1070,24 @@ class EmailServiceTest {
     @Test
     void testGetAllEmailSubscriptionOptionsForUser_OneOptionPerOrganizationAndQualifiedType() {
         Organization otherOrg = new Organization();
-        otherOrg.setName("Other Org");
+        otherOrg.setId(OTHER_ORG_ID);
+        otherOrg.setName(OTHER_ORG_NAME);
         UserEmailNotification savedOtherOrgCounts = createUserEmailNotification(
                 "Daily Message Counts", "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
                 true, false, false, false, false);
         savedOtherOrgCounts.setOrganization(otherOrg);
-        UserEmailNotificationDto savedDto = new UserEmailNotificationDto("Daily Message Counts", "Other Org",
+        UserEmailNotificationDto savedDto = new UserEmailNotificationDto("Daily Message Counts", "Other Org", 2,
                 "desc", "user", true, false, false, false, false, true, false, false, false, false);
 
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL))
                 .thenReturn(List.of(savedOtherOrgCounts));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
         when(userEmailNotificationMapper.toDto(savedOtherOrgCounts)).thenReturn(savedDto);
-        when(userEmailNotificationMapper.fromEmailType(any(EmailType.class), anyString()))
-                .thenAnswer(invocation -> {
-                    EmailType type = invocation.getArgument(0);
-                    return new UserEmailNotificationDto(type.getEmailType(), invocation.getArgument(1),
-                            type.getDescription(), type.getRequiredRole().getName(),
-                            false, false, false, false, false, true, false, false, false, false);
-                });
+        mockFromEmailType();
 
         List<UserEmailNotificationDto> options = emailService.getAllEmailSubscriptionOptionsForUser(TEST_EMAIL,
-                Map.of(TEST_ORG_NAME, UserRole.ADMIN, "Other Org", UserRole.USER), false);
+                orgRoles(testOrgRole(UserRole.ADMIN), otherOrgRole(UserRole.USER)), false);
 
         // Admin in Test Org sees all 4 types; user in Other Org sees only the 2 user-level types
         assertEquals(6, options.size());
@@ -1073,13 +1103,14 @@ class EmailServiceTest {
     @Test
     void testUpdateEmailSubscriptions_SameTypeInOtherOrgIsAddedSeparately() {
         Organization otherOrg = new Organization();
-        otherOrg.setName("Other Org");
+        otherOrg.setId(OTHER_ORG_ID);
+        otherOrg.setName(OTHER_ORG_NAME);
         UserEmailNotification existingTestOrgCounts = createUserEmailNotification(
                 "Daily Message Counts", "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
                 true, false, false, false, false);
         UserEmailNotificationDto otherOrgCountsDto = new UserEmailNotificationDto("Daily Message Counts",
-                "Other Org", "desc", "user", true, false, false, false, false, true, false, false, false, false);
+                "Other Org", 2, "desc", "user", true, false, false, false, false, true, false, false, false, false);
         UserEmailNotification newOtherOrgCounts = createUserEmailNotification(
                 "Daily Message Counts", "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
@@ -1090,12 +1121,12 @@ class EmailServiceTest {
                 .thenReturn(List.of(existingTestOrgCounts));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
-        when(organizationRepository.findByNameIn(List.of("Other Org"))).thenReturn(List.of(otherOrg));
+        when(organizationRepository.findAllById(List.of(OTHER_ORG_ID))).thenReturn(List.of(otherOrg));
         when(userEmailNotificationMapper.toEntity(otherOrgCountsDto, TEST_USER, VALID_EMAIL_TYPES.get(2), otherOrg))
                 .thenReturn(newOtherOrgCounts);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL,
-                Map.of(TEST_ORG_NAME, UserRole.USER, "Other Org", UserRole.USER), false, List.of(otherOrgCountsDto));
+                orgRoles(testOrgRole(UserRole.USER), otherOrgRole(UserRole.USER)), false, List.of(otherOrgCountsDto));
 
         ArgumentCaptor<List<UserEmailNotification>> captor = ArgumentCaptor.captor();
         verify(userEmailNotificationRepository).saveAll(captor.capture());
@@ -1106,7 +1137,8 @@ class EmailServiceTest {
     @Test
     void testUpdateEmailSubscriptions_UnsubscribeOneOrgLeavesOtherOrg() {
         Organization otherOrg = new Organization();
-        otherOrg.setName("Other Org");
+        otherOrg.setId(OTHER_ORG_ID);
+        otherOrg.setName(OTHER_ORG_NAME);
         UserEmailNotification testOrgCounts = createUserEmailNotification(
                 "Daily Message Counts", "Receive automated daily message count emails", "user",
                 true, false, false, false, false,
@@ -1117,14 +1149,14 @@ class EmailServiceTest {
                 true, false, false, false, false);
         otherOrgCounts.setOrganization(otherOrg);
         UserEmailNotificationDto unsubscribeOtherOrg = new UserEmailNotificationDto("Daily Message Counts",
-                "Other Org", "desc", "user", false, false, false, false, false, true, false, false, false, false);
+                "Other Org", 2, "desc", "user", false, false, false, false, false, true, false, false, false, false);
 
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL))
                 .thenReturn(List.of(testOrgCounts, otherOrgCounts));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL,
-                Map.of(TEST_ORG_NAME, UserRole.USER, "Other Org", UserRole.USER), false, List.of(unsubscribeOtherOrg));
+                orgRoles(testOrgRole(UserRole.USER), otherOrgRole(UserRole.USER)), false, List.of(unsubscribeOtherOrg));
 
         ArgumentCaptor<List<UserEmailNotification>> captor = ArgumentCaptor.captor();
         verify(userEmailNotificationRepository).deleteAll(captor.capture());
@@ -1139,11 +1171,11 @@ class EmailServiceTest {
 
         // Admin in Test Org, but only a user in Other Org: admin-level type for Other Org is rejected
         UserEmailNotificationDto supportRequestsOtherOrg = new UserEmailNotificationDto("Support Requests",
-                "Other Org", "desc", "admin", true, false, false, false, false, true, true, false, false, false);
+                "Other Org", 2, "desc", "admin", true, false, false, false, false, true, true, false, false, false);
 
         assertThrows(AccessDeniedException.class,
                 () -> emailService.updateEmailSubscriptions(TEST_EMAIL,
-                        Map.of(TEST_ORG_NAME, UserRole.ADMIN, "Other Org", UserRole.USER), false,
+                        orgRoles(testOrgRole(UserRole.ADMIN), otherOrgRole(UserRole.USER)), false,
                         List.of(supportRequestsOtherOrg)));
         verify(userEmailNotificationRepository, never()).saveAll(anyList());
     }
@@ -1154,12 +1186,12 @@ class EmailServiceTest {
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto countsForUnknownOrg = new UserEmailNotificationDto("Daily Message Counts",
-                "Not My Org", "desc", "user", true, false, false, false, false, true, false, false, false, false);
+                "Not My Org", 99, "desc", "user", true, false, false, false, false, true, false, false, false, false);
 
         AccessDeniedException ex = assertThrows(AccessDeniedException.class,
                 () -> emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
                         List.of(countsForUnknownOrg)));
-        assertTrue(ex.getMessage().contains("Not My Org"));
+        assertTrue(ex.getMessage().contains("99"));
     }
 
     // -------------------------------------------------------------------------
@@ -1176,7 +1208,10 @@ class EmailServiceTest {
         when(userEmailNotificationMapper.fromEmailType(any(EmailType.class), any()))
                 .thenAnswer(invocation -> {
                     EmailType type = invocation.getArgument(0);
-                    return new UserEmailNotificationDto(type.getEmailType(), invocation.getArgument(1),
+                    Organization org = invocation.getArgument(1);
+                    String orgName = org == null ? null : org.getName();
+                    Integer orgId = org == null ? null : org.getId();
+                    return new UserEmailNotificationDto(type.getEmailType(), orgName, orgId,
                             type.getDescription(), type.getRequiredRole().getName(),
                             false, false, false, false, false, true, false, false, false, false);
                 });
@@ -1192,7 +1227,7 @@ class EmailServiceTest {
         mockFromEmailType();
 
         List<UserEmailNotificationDto> options = emailService.getAllEmailSubscriptionOptionsForUser(TEST_EMAIL,
-                Map.of(TEST_ORG_NAME, UserRole.ADMIN, "Other Org", UserRole.USER), false);
+                orgRoles(testOrgRole(UserRole.ADMIN), otherOrgRole(UserRole.USER)), false);
 
         // Admin role in any organization qualifies for the system-wide type, listed once with no organization
         assertEquals(List.of("Support Requests", "Daily Message Counts", "Daily Message Counts"),
@@ -1207,7 +1242,7 @@ class EmailServiceTest {
         UserEmailNotification saved = new UserEmailNotification();
         saved.setEmailType(supportRequests);
         saved.setImmediate(true);
-        UserEmailNotificationDto savedDto = new UserEmailNotificationDto("Support Requests", null,
+        UserEmailNotificationDto savedDto = new UserEmailNotificationDto("Support Requests", null, null,
                 "desc", "admin", true, false, false, false, false, true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of(saved));
@@ -1247,7 +1282,7 @@ class EmailServiceTest {
     @Test
     void testUpdateEmailSubscriptions_SystemWideTypeSavedWithoutOrganization() {
         EmailType supportRequests = createSystemWideEmailType("Support Requests", "admin");
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null, null,
                 "desc", "admin", true, false, false, false, false, true, false, false, false, false);
         UserEmailNotification entity = new UserEmailNotification();
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
@@ -1258,7 +1293,7 @@ class EmailServiceTest {
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false, List.of(dto));
 
         verify(userEmailNotificationRepository).saveAll(List.of(entity));
-        verify(organizationRepository, never()).findByNameIn(anyList());
+        verify(organizationRepository, never()).findAllById(anyList());
     }
 
     @Test
@@ -1267,7 +1302,7 @@ class EmailServiceTest {
         UserEmailNotification saved = new UserEmailNotification();
         saved.setEmailType(supportRequests);
         saved.setImmediate(true);
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null, null,
                 "desc", "admin", false, false, false, false, false, true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of(saved));
@@ -1281,7 +1316,7 @@ class EmailServiceTest {
     @Test
     void testUpdateEmailSubscriptions_SuperUserWithoutOrganizationsCanSubscribeToSystemWideType() {
         EmailType supportRequests = createSystemWideEmailType("Support Requests", "admin");
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null, null,
                 "desc", "admin", true, false, false, false, false, true, false, false, false, false);
         UserEmailNotification entity = new UserEmailNotification();
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
@@ -1298,7 +1333,7 @@ class EmailServiceTest {
     void testUpdateEmailSubscriptions_SystemWideTypeWithoutRequiredRole_ThrowsAccessDenied() {
         when(emailTypeRepository.findAll()).thenReturn(List.of(createSystemWideEmailType("Support Requests", "admin")));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", null, null,
                 "desc", "admin", true, false, false, false, false, true, false, false, false, false);
 
         assertThrows(AccessDeniedException.class,
@@ -1310,7 +1345,7 @@ class EmailServiceTest {
     void testUpdateEmailSubscriptions_SystemWideTypeWithOrganization_ThrowsIllegalArgument() {
         when(emailTypeRepository.findAll()).thenReturn(List.of(createSystemWideEmailType("Support Requests", "admin")));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", TEST_ORG_NAME,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Support Requests", TEST_ORG_NAME, 1,
                 "desc", "admin", true, false, false, false, false, true, false, false, false, false);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
@@ -1322,11 +1357,137 @@ class EmailServiceTest {
     void testUpdateEmailSubscriptions_OrganizationScopedTypeWithoutOrganization_ThrowsIllegalArgument() {
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
-        UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Message Counts", null,
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Message Counts", null, null,
                 "desc", "user", true, false, false, false, false, true, false, false, false, false);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false, List.of(dto)));
         assertTrue(ex.getMessage().contains("requires an organization"));
+    }
+
+    // -------------------------------------------------------------------------
+    // Database-backed role lookup, duplicate and organization ID tests
+    // -------------------------------------------------------------------------
+
+    @Test
+    void testIsSuperUser_ReadsFlagFromDatabase() {
+        User superUser = new User();
+        superUser.setSuperUser(true);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(superUser);
+
+        assertTrue(emailService.isSuperUser(TEST_EMAIL));
+    }
+
+    @Test
+    void testIsSuperUser_DeletedUser_ThrowsAccessDenied() {
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(null);
+
+        assertThrows(AccessDeniedException.class, () -> emailService.isSuperUser(TEST_EMAIL));
+    }
+
+    private static UserOrganization userOrganization(Organization org, String roleName) {
+        Role role = new Role();
+        role.setName(roleName);
+        UserOrganization userOrg = new UserOrganization();
+        userOrg.setOrganization(org);
+        userOrg.setRole(role);
+        return userOrg;
+    }
+
+    @Test
+    void testGetOrgRolesForUser_MapsDatabaseMembershipsByOrganizationId() {
+        Organization otherOrg = new Organization();
+        otherOrg.setId(OTHER_ORG_ID);
+        otherOrg.setName(OTHER_ORG_NAME);
+        when(userOrganizationRepository.findAllByEmail(TEST_EMAIL)).thenReturn(List.of(
+                userOrganization(TEST_ORG, "admin"), userOrganization(otherOrg, "user")));
+
+        assertEquals(orgRoles(testOrgRole(UserRole.ADMIN), otherOrgRole(UserRole.USER)),
+                emailService.getOrgRolesForUser(TEST_EMAIL, false));
+    }
+
+    @Test
+    void testGetOrgRolesForUser_SuperUserIsAdminInEveryOrganization() {
+        when(userOrganizationRepository.findAllByEmail(TEST_EMAIL))
+                .thenReturn(List.of(userOrganization(TEST_ORG, "user")));
+
+        assertEquals(ADMIN_ORG_ROLES, emailService.getOrgRolesForUser(TEST_EMAIL, true));
+    }
+
+    @Test
+    void testUpdateEmailSubscriptions_RevokedMembership_ThrowsAccessDenied() {
+        // Roles read from the database after the user was removed from every
+        // organization, even though their token may still list Test Org
+        when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
+        when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
+        UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Message Counts", TEST_ORG_NAME,
+                TEST_ORG_ID, "desc", "user", true, false, false, false, false, true, false, false, false, false);
+
+        assertThrows(AccessDeniedException.class,
+                () -> emailService.updateEmailSubscriptions(TEST_EMAIL, Map.of(), false, List.of(dto)));
+        verify(userEmailNotificationRepository, never()).saveAll(anyList());
+        verify(userEmailNotificationRepository, never()).deleteAll(anyList());
+    }
+
+    @Test
+    void testUpdateEmailSubscriptions_DuplicateSubscription_ThrowsIllegalArgumentBeforeChanges() {
+        UserEmailNotification saved = createUserEmailNotification(
+                "Intersection Notification Summary", "Receive automated intersection notification summary emails",
+                "user", true, false, false, false, false, true, true, true, true, true);
+        when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
+        when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of(saved));
+        UserEmailNotificationDto unsubscribe = new UserEmailNotificationDto("Intersection Notification Summary",
+                TEST_ORG_NAME, TEST_ORG_ID, "desc", "user", false, false, false, false, false,
+                true, true, true, true, true);
+        UserEmailNotificationDto subscribe = new UserEmailNotificationDto("Intersection Notification Summary",
+                TEST_ORG_NAME, TEST_ORG_ID, "desc", "user", false, true, false, false, false,
+                true, true, true, true, true);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
+                        List.of(unsubscribe, subscribe)));
+        assertTrue(ex.getMessage().contains("Duplicate subscription"));
+        verify(userEmailNotificationRepository, never()).deleteAll(anyList());
+        verify(userEmailNotificationRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void testUpdateEmailSubscriptions_SameTypeInDifferentOrganizationsIsNotDuplicate() {
+        when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
+        when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
+        UserEmailNotificationDto testOrgDto = new UserEmailNotificationDto("Daily Message Counts", TEST_ORG_NAME,
+                TEST_ORG_ID, "desc", "user", false, false, false, false, false, true, false, false, false, false);
+        UserEmailNotificationDto otherOrgDto = new UserEmailNotificationDto("Daily Message Counts",
+                OTHER_ORG_NAME, OTHER_ORG_ID, "desc", "user", false, false, false, false, false,
+                true, false, false, false, false);
+
+        assertDoesNotThrow(() -> emailService.updateEmailSubscriptions(TEST_EMAIL,
+                orgRoles(testOrgRole(UserRole.USER), otherOrgRole(UserRole.USER)), false,
+                List.of(testOrgDto, otherOrgDto)));
+    }
+
+    @Test
+    void testUpdateEmailSubscriptions_MatchesSavedSubscriptionByOrganizationIdAfterRename() {
+        // The saved subscription's organization (ID 1) is now named "Renamed Org";
+        // the request still carries the old name but the same ID
+        Organization renamedOrg = new Organization();
+        renamedOrg.setId(TEST_ORG_ID);
+        renamedOrg.setName("Renamed Org");
+        UserEmailNotification saved = createUserEmailNotification(
+                "Daily Message Counts", "Receive automated daily message count emails", "user",
+                true, false, false, false, false, true, false, false, false, false);
+        saved.setOrganization(renamedOrg);
+        UserEmailNotificationDto unsubscribe = new UserEmailNotificationDto("Daily Message Counts",
+                TEST_ORG_NAME, TEST_ORG_ID, "desc", "user", false, false, false, false, false,
+                true, false, false, false, false);
+        when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
+        when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of(saved));
+
+        emailService.updateEmailSubscriptions(TEST_EMAIL,
+                orgRoles(orgRole(TEST_ORG_ID, "Renamed Org", UserRole.USER)), false,
+                List.of(unsubscribe));
+
+        verify(userEmailNotificationRepository).deleteAll(List.of(saved));
+        verify(userEmailNotificationRepository, never()).saveAll(anyList());
     }
 }

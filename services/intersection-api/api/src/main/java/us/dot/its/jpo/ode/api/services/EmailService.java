@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ import us.dot.its.jpo.ode.api.emails.generators.ApiErrorEmailGenerator;
 import us.dot.its.jpo.ode.api.emails.generators.FirmwareUpgradeFailureEmailGenerator;
 import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.UserEmailNotificationRepository;
+import us.dot.its.jpo.ode.api.repositories.UserOrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.UserRepository;
 import us.dot.its.jpo.ode.api.emails.generators.MessageCountEmailGenerator;
 import us.dot.its.jpo.ode.api.emails.generators.RsuErrorSummaryEmailGenerator;
@@ -47,6 +49,7 @@ public class EmailService {
     private final UserEmailNotificationMapper userEmailNotificationMapper;
     private final UserEmailNotificationRepository userEmailNotificationRepository;
     private final UserRepository userRepository;
+    private final UserOrganizationRepository userOrganizationRepository;
     private final OrganizationRepository organizationRepository;
     private final PermissionService permissionService;
     private final SupportRequestEmailGenerator supportRequestEmailGenerator;
@@ -153,12 +156,12 @@ public class EmailService {
      *
      * @param userEmail   email of the user
      * @param orgRoles    the user's role in each of their organizations, keyed by
-     *                    organization name
+     *                    organization ID
      * @param isSuperUser whether the user is a super user, who qualifies for every
      *                    system-wide email type
      */
     public List<UserEmailNotificationDto> getAllEmailSubscriptionOptionsForUser(String userEmail,
-            Map<String, UserRole> orgRoles, boolean isSuperUser) {
+            Map<Integer, Pair<Organization, UserRole>> orgRoles, boolean isSuperUser) {
         List<UserEmailNotification> userSubscriptions = userEmailNotificationRepository
                 .findNotificationsByUser(userEmail);
         List<EmailType> allSubscriptionTypes = emailTypeRepository.findAll();
@@ -171,24 +174,55 @@ public class EmailService {
             }
         }
 
-        for (Map.Entry<String, UserRole> orgRole : new TreeMap<>(orgRoles).entrySet()) {
+        List<Pair<Organization, UserRole>> sortedOrgRoles = orgRoles.values().stream()
+                .sorted(Comparator.comparing(orgRole -> orgRole.getLeft().getName(),
+                        Comparator.nullsLast(Comparator.<String>naturalOrder())))
+                .toList();
+        for (Pair<Organization, UserRole> orgRole : sortedOrgRoles) {
             for (EmailType subType : allSubscriptionTypes) {
-                if (subType.getOrganizationScoped() && isAuthorized(orgRole.getValue(), subType)) {
-                    options.add(toSubscriptionOption(subType, orgRole.getKey(), userSubscriptions));
+                if (subType.getOrganizationScoped() && isAuthorized(orgRole.getRight(), subType)) {
+                    options.add(toSubscriptionOption(subType, orgRole.getLeft(), userSubscriptions));
                 }
             }
         }
         return options;
     }
 
-    private UserEmailNotificationDto toSubscriptionOption(EmailType subType, String orgName,
-            List<UserEmailNotification> userSubscriptions) {
+    /**
+     * Whether the user is currently a super-user, read from the database rather
+     * than token claims, which can be stale.
+     *
+     * @throws AccessDeniedException when no user has the given email
+     */
+    public boolean isSuperUser(String userEmail) {
+        User user = userRepository.findByEmail(userEmail);
+        if (user == null) {
+            throw new AccessDeniedException("User not found");
+        }
+        return Boolean.TRUE.equals(user.getSuperUser());
+    }
+
+    /**
+     * The user's current role in each of their organizations.
+     */
+    public Map<Integer, Pair<Organization, UserRole>> getOrgRolesForUser(String userEmail, boolean isSuperUser) {
+        return userOrganizationRepository.findAllByEmail(userEmail).stream()
+                .collect(Collectors.toMap(
+                        userOrg -> userOrg.getOrganization().getId(),
+                        userOrg -> Pair.of(userOrg.getOrganization(),
+                                isSuperUser ? UserRole.ADMIN : UserRole.fromString(userOrg.getRole().getName())),
+                        (first, second) -> first));
+    }
+
+    private UserEmailNotificationDto toSubscriptionOption(EmailType subType, Organization organization,
+                                                          List<UserEmailNotification> userSubscriptions) {
+        Integer orgId = organization == null ? null : organization.getId();
         return userSubscriptions.stream()
                 .filter(sub -> sub.getEmailType().getEmailType().equals(subType.getEmailType())
-                        && Objects.equals(getOrganizationName(sub), orgName))
+                        && Objects.equals(getOrganizationId(sub), orgId))
                 .findFirst()
                 .map(userEmailNotificationMapper::toDto)
-                .orElseGet(() -> userEmailNotificationMapper.fromEmailType(subType, orgName));
+                .orElseGet(() -> userEmailNotificationMapper.fromEmailType(subType, organization));
     }
 
     /**
@@ -196,11 +230,12 @@ public class EmailService {
      * otherwise their highest role in any organization, or null when they belong
      * to none.
      */
-    private static UserRole getSystemRole(Map<String, UserRole> orgRoles, boolean isSuperUser) {
+    private static UserRole getSystemRole(Map<Integer, Pair<Organization, UserRole>> orgRoles, boolean isSuperUser) {
         if (isSuperUser) {
             return UserRole.ADMIN;
         }
         return orgRoles.values().stream()
+                .map(Pair::getRight)
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
@@ -211,20 +246,21 @@ public class EmailService {
         return memberRole != null && memberRole.hasMinimumRole(requiredRole);
     }
 
-    private static String getOrganizationName(UserEmailNotification subscription) {
-        return subscription.getOrganization() == null ? null : subscription.getOrganization().getName();
+    private static Integer getOrganizationId(UserEmailNotification subscription) {
+        return subscription.getOrganization() == null ? null : subscription.getOrganization().getId();
     }
 
     private static boolean isSameSubscription(UserEmailNotificationDto dto, UserEmailNotification entity) {
         return dto.getCategory().equals(entity.getEmailType().getEmailType())
-                && Objects.equals(dto.getOrganization(), getOrganizationName(entity));
+                && Objects.equals(dto.getOrganizationId(), getOrganizationId(entity));
     }
 
     private static List<UserEmailNotificationDto> filterValidSubscriptionsForUser(
-            List<UserEmailNotificationDto> requestedSubscriptions, Map<String, UserRole> orgRoles,
+            List<UserEmailNotificationDto> requestedSubscriptions, Map<Integer, Pair<Organization, UserRole>> orgRoles,
             boolean isSuperUser, List<EmailType> validEmailTypes) {
         UserRole systemRole = getSystemRole(orgRoles, isSuperUser);
         List<UserEmailNotificationDto> list = new ArrayList<>();
+        Set<String> requestedKeys = new HashSet<>();
         for (UserEmailNotificationDto requestedSubscription : requestedSubscriptions) {
             EmailType emailType = validEmailTypes.stream()
                     .filter(type -> type.getEmailType().equals(requestedSubscription.getCategory()))
@@ -232,29 +268,35 @@ public class EmailService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Invalid email category: " + requestedSubscription.getCategory()));
 
-            String orgName = requestedSubscription.getOrganization();
+            Integer orgId = requestedSubscription.getOrganizationId();
             if (!emailType.getOrganizationScoped()) {
-                if (orgName != null) {
+                if (orgId != null) {
                     throw new IllegalArgumentException("Email type " + emailType.getEmailType()
-                            + " is system-wide and cannot be set for organization " + orgName);
+                            + " is system-wide and cannot be set for organization " + orgId);
                 }
                 if (!isAuthorized(systemRole, emailType)) {
                     throw new AccessDeniedException("User does not have required role "
                             + emailType.getRequiredRole().getName() + " for email type " + emailType.getEmailType());
                 }
             } else {
-                if (orgName == null) {
+                if (orgId == null) {
                     throw new IllegalArgumentException(
-                            "Email type " + emailType.getEmailType() + " requires an organization");
+                            "Email type " + emailType.getEmailType() + " requires an organization_id");
                 }
-                if (!orgRoles.containsKey(orgName)) {
-                    throw new AccessDeniedException("User is not a member of organization " + orgName);
+                Pair<Organization, UserRole> orgRole = orgRoles.get(orgId);
+                if (orgRole == null) {
+                    throw new AccessDeniedException("User is not a member of organization " + orgId);
                 }
-                if (!isAuthorized(orgRoles.get(orgName), emailType)) {
+                if (!isAuthorized(orgRole.getRight(), emailType)) {
                     throw new AccessDeniedException("User does not have required role "
-                            + emailType.getRequiredRole().getName() + " in organization " + orgName
-                        + " for email type " + emailType.getEmailType());
+                            + emailType.getRequiredRole().getName() + " in organization "
+                            + orgRole.getLeft().getName() + " for email type " + emailType.getEmailType());
                 }
+            }
+
+            if (!requestedKeys.add(emailType.getEmailType() + "|" + orgId)) {
+                throw new IllegalArgumentException("Duplicate subscription for email type "
+                        + emailType.getEmailType() + (orgId == null ? "" : " in organization " + orgId));
             }
 
             if ((requestedSubscription.getImmediate() && !emailType.getSupportsImmediate()) ||
@@ -279,12 +321,12 @@ public class EmailService {
      *
      * @param userEmail              email of the user
      * @param orgRoles               the user's role in each of their
-     *                               organizations, keyed by organization name
+     *                               organizations, keyed by organization ID
      * @param isSuperUser            whether the user is a super user
      * @param requestedSubscriptions requested subscription states
      */
     @Transactional
-    public void updateEmailSubscriptions(String userEmail, Map<String, UserRole> orgRoles, boolean isSuperUser,
+    public void updateEmailSubscriptions(String userEmail, Map<Integer, Pair<Organization, UserRole>> orgRoles, boolean isSuperUser,
             List<UserEmailNotificationDto> requestedSubscriptions) {
         List<UserEmailNotification> currentSubscriptions = userEmailNotificationRepository
                 .findNotificationsByUser(userEmail);
@@ -298,15 +340,15 @@ public class EmailService {
                 .filter(sub -> currentSubscriptions.stream()
                         .noneMatch(currentSub -> isSameSubscription(sub, currentSub)))
                 .toList();
-        List<String> organizationNamesToAdd = subscriptionsToAdd.stream()
-                .map(UserEmailNotificationDto::getOrganization)
+        List<Integer> organizationIdsToAdd = subscriptionsToAdd.stream()
+                .map(UserEmailNotificationDto::getOrganizationId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        Map<String, Organization> organizationsByName = organizationNamesToAdd.isEmpty() ? Map.of()
-                : organizationRepository.findByNameIn(organizationNamesToAdd)
+        Map<Integer, Organization> organizationsById = organizationIdsToAdd.isEmpty() ? Map.of()
+                : organizationRepository.findAllById(organizationIdsToAdd)
                 .stream()
-                .collect(Collectors.toMap(Organization::getName, org -> org));
+                .collect(Collectors.toMap(Organization::getId, org -> org));
 
         List<UserEmailNotification> addedSubscriptions = subscriptionsToAdd.stream()
                 .map(subDto -> {
@@ -315,10 +357,10 @@ public class EmailService {
                             .findFirst()
                             .orElseThrow(() -> new IllegalArgumentException(
                                     "Invalid email category: " + subDto.getCategory()));
-                    Organization organization = subDto.getOrganization() == null ? null
-                            : Optional.ofNullable(organizationsByName.get(subDto.getOrganization()))
+                    Organization organization = subDto.getOrganizationId() == null ? null
+                            : Optional.ofNullable(organizationsById.get(subDto.getOrganizationId()))
                                     .orElseThrow(() -> new IllegalArgumentException(
-                                            "Invalid organization: " + subDto.getOrganization()));
+                                            "Invalid organization: " + subDto.getOrganizationId()));
                     return userEmailNotificationMapper.toEntity(subDto, user, emailType, organization);
                 })
                 .toList();
