@@ -185,7 +185,7 @@ public class OrganizationManagementService {
                     "Organization with name already exists: " + newOrganizationBody.getName());
         }
         Organization org = new Organization();
-        org.setName(newOrganizationBody.getName());
+        org.setName(newOrganizationBody.getName().trim());
         org.setEmail(newOrganizationBody.getEmail());
         Organization savedOrg = organizationRepository.save(org);
 

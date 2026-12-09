@@ -171,7 +171,19 @@ class OrganizationControllerTest {
         void nameWithDisallowedCharacters_returns400() throws Exception {
             mockMvc.perform(post("/organizations")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"name\":\"New Org 2\",\"email\":\"new@org.test\"}"))
+                    .content("{\"name\":\"New/Org\",\"email\":\"new@org.test\"}"))
+                    .andExpect(status().isBadRequest());
+
+            Mockito.verifyNoInteractions(organizationManagementService);
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 400 when the organization name contains only whitespace")
+        void whitespaceOnlyName_returns400() throws Exception {
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"   \",\"email\":\"new@org.test\"}"))
                     .andExpect(status().isBadRequest());
 
             Mockito.verifyNoInteractions(organizationManagementService);

@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { Action, Column, Query } from '@material-table/core'
-import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material'
+import { Box, Button, Typography } from '@mui/material'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import { confirmAlert } from 'react-confirm-alert'
 import { Options } from '../../components/AdminDeletionOptions'
 import toast from 'react-hot-toast'
 import AdminTable from '../../components/AdminTable'
+import { useManufacturerFilter } from '../../hooks/useToolbarFilter'
 import { FirmwareObject } from '../../models/Firmware'
 import {
   useDeleteFirmwareObjectMutation,
@@ -64,8 +65,6 @@ const FirmwareDeletionDetails = ({ object }: { object: FirmwareObject }) => (
 
 const AdminFirmwareTab = () => {
   const tableRef = useRef<any>(null)
-  const manufacturerRef = useRef('')
-  const [manufacturer, setManufacturer] = useState('')
   const [showUpload, setShowUpload] = useState(false)
   const [showUpgradeStatus, setShowUpgradeStatus] = useState(false)
   const [rulesFirmwareId, setRulesFirmwareId] = useState<number>()
@@ -76,6 +75,11 @@ const AdminFirmwareTab = () => {
   const [deleteFirmwareObject] = useDeleteFirmwareObjectMutation()
   const [listFirmwareObjects] = useLazyListFirmwareObjectsQuery()
   const { data: uploadOptions, isFetching: isFetchingOptions } = useGetFirmwareUploadOptionsQuery()
+  const { valueRef: manufacturerRef, action: manufacturerFilter } = useManufacturerFilter(tableRef, {
+    id: 'firmware-filter-manufacturer',
+    manufacturers: uploadOptions?.manufacturers,
+    disabled: isFetchingOptions,
+  })
   const { data: upgradeRules, isError: rulesFailed, refetch: refreshRules } = useListFirmwareRulesQuery()
 
   const refreshListing = useCallback(() => {
@@ -145,7 +149,7 @@ const AdminFirmwareTab = () => {
         setIsRefreshing(false)
       }
     },
-    [listFirmwareObjects]
+    [listFirmwareObjects, manufacturerRef]
   )
 
   const columns: Column<FirmwareObject>[] = [
@@ -245,38 +249,7 @@ const AdminFirmwareTab = () => {
         })
       },
     }),
-    {
-      position: 'toolbar',
-      icon: () => null,
-      tooltip: 'Filter by manufacturer',
-      iconProps: {
-        itemType: 'custom',
-        render: () => (
-          <FormControl size="small" sx={{ minWidth: 210, mx: 0.5 }} disabled={isFetchingOptions}>
-            <InputLabel id="firmware-filter-manufacturer-label">Manufacturer</InputLabel>
-            <Select
-              labelId="firmware-filter-manufacturer-label"
-              label="Manufacturer"
-              value={manufacturer}
-              onChange={(event) => {
-                const value = event.target.value
-                manufacturerRef.current = value
-                setManufacturer(value)
-                tableRef.current?.onQueryChange({ page: 0 })
-              }}
-            >
-              <MenuItem value="">All manufacturers</MenuItem>
-              {uploadOptions?.manufacturers.map((option) => (
-                <MenuItem key={option.manufacturer_id} value={option.name}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ),
-      } as any,
-      onClick: () => undefined,
-    },
+    manufacturerFilter,
     {
       position: 'toolbar',
       icon: () => null,

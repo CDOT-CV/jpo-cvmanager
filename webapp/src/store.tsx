@@ -15,6 +15,7 @@ import { scmsApiSlice } from './features/api/scmsApiSlice'
 import { subscriptionManagementApiSlice } from './features/api/subscriptionManagementApiSlice'
 import { unsubscribeApiSlice } from './features/api/unsubscribeApiSlice'
 import { userApiSlice } from './features/api/userApiSlice'
+import { obuFirmwareApiSlice } from './features/api/obuFirmwareApiSlice'
 import dataSelectorReducer from './features/intersections/data-selector/dataSelectorSlice'
 import asn1DecoderSlice from './features/intersections/decoder/asn1-decoder-slice'
 import intersectionMapLayerStyleReducer from './features/intersections/map/map-layer-style-slice'
@@ -59,6 +60,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
       [userApiSlice.reducerPath]: userApiSlice.reducer,
       [adminIntersectionApiSlice.reducerPath]: adminIntersectionApiSlice.reducer,
       [firmwareApiSlice.reducerPath]: firmwareApiSlice.reducer,
+      [obuFirmwareApiSlice.reducerPath]: obuFirmwareApiSlice.reducer,
     },
     preloadedState,
     middleware: (getDefaultMiddleware) =>
@@ -82,6 +84,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
         .concat(userApiSlice.middleware)
         .concat(adminIntersectionApiSlice.middleware)
         .concat(firmwareApiSlice.middleware)
+        .concat(obuFirmwareApiSlice.middleware)
         .concat(organizationPatchInvalidationMiddleware),
     devTools: true,
   })

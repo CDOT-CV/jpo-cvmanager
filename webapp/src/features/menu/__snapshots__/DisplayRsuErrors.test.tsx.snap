@@ -11,29 +11,282 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
       <div
         class="MuiStack-root css-mocked-MuiStack-root"
       >
-        <p
-          class="MuiTypography-root MuiTypography-body1 css-mocked-MuiTypography-root"
+        <h6
+          class="MuiTypography-root MuiTypography-subtitle2 css-mocked-MuiTypography-root"
         >
           RSU Status
-        </p>
+        </h6>
+        <div
+          class="MuiStack-root css-mocked-MuiStack-root"
+        >
+          <div
+            aria-live="polite"
+            class="MuiBox-root css-1u5x3l2"
+            role="status"
+          >
+            <span
+              class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+            >
+              Update time unavailable
+            </span>
+          </div>
+          <button
+            aria-label="Close RSU Status"
+            class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-mocked-MuiButtonBase-root-MuiIconButton-root"
+            tabindex="0"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="CloseIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div
+      class="MuiStack-root css-mocked-MuiStack-root"
+    >
+      <div
+        class="MuiStack-root css-mocked-MuiStack-root"
+      >
         <button
-          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-mocked-MuiButtonBase-root-MuiIconButton-root"
+          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
           tabindex="0"
           type="button"
         >
-          <svg
-            aria-hidden="true"
-            class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
-            data-testid="CloseIcon"
-            focusable="false"
-            viewBox="0 0 24 24"
+          <span
+            class="MuiButton-icon MuiButton-startIcon MuiButton-iconSizeSmall css-mocked-MuiButton-startIcon"
           >
-            <path
-              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-            />
-          </svg>
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="FitScreenIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3zM18 8H6v8h12z"
+              />
+            </svg>
+          </span>
+          Fit to results
         </button>
+        <div
+          aria-label="Fleet reports"
+          class="MuiStack-root css-mocked-MuiStack-root"
+          role="group"
+        >
+          <button
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Print Fleet Summary
+          </button>
+          <button
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo capital-case museo-slab css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Print Fleet Errors
+          </button>
+        </div>
       </div>
+      <section
+        aria-label="Fleet filters"
+        class="MuiStack-root css-mocked-MuiStack-root"
+      >
+        <div
+          aria-label="Filter by health"
+          class="MuiStack-root css-mocked-MuiStack-root"
+          role="group"
+        >
+          <button
+            aria-pressed="false"
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Offline
+             (
+            0
+            )
+          </button>
+          <button
+            aria-pressed="false"
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Unstable
+             (
+            0
+            )
+          </button>
+          <button
+            aria-pressed="false"
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            SCMS Unhealthy
+             (
+            0
+            )
+          </button>
+          <button
+            aria-pressed="false"
+            class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+            tabindex="0"
+            type="button"
+          >
+            Unknown
+             (
+            0
+            )
+          </button>
+          <button
+            aria-label="About health filter counts"
+            class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-mocked-MuiButtonBase-root-MuiIconButton-root"
+            data-mui-internal-clone-element="true"
+            tabindex="0"
+            title="An RSU can count in more than one category."
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-mocked-MuiSvgIcon-root"
+              data-testid="InfoOutlinedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8"
+              />
+            </svg>
+          </button>
+        </div>
+        <div
+          class="MuiStack-root css-mocked-MuiStack-root"
+        >
+          <div
+            class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-mocked-MuiFormControl-root-MuiTextField-root"
+          >
+            <label
+              class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
+              data-shrink="false"
+              for="mui-201"
+              id="mui-201-label"
+            >
+              Search RSUs
+            </label>
+            <div
+              class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl MuiInputBase-sizeSmall css-mocked-MuiInputBase-root-MuiOutlinedInput-root"
+            >
+              <input
+                class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiInputBase-input-MuiOutlinedInput-input"
+                id="mui-201"
+                placeholder="Search"
+                type="text"
+                value=""
+              />
+              <fieldset
+                aria-hidden="true"
+                class="MuiOutlinedInput-notchedOutline css-mocked-MuiNotchedOutlined-root-MuiOutlinedInput-notchedOutline"
+              >
+                <legend
+                  class="css-mocked-MuiNotchedOutlined-root"
+                >
+                  <span>
+                    Search RSUs
+                  </span>
+                </legend>
+              </fieldset>
+            </div>
+          </div>
+          <div
+            class="MuiFormControl-root MuiTextField-root css-mocked-MuiFormControl-root-MuiTextField-root"
+          >
+            <label
+              class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined MuiFormLabel-colorPrimary MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-sizeSmall MuiInputLabel-outlined css-mocked-MuiFormLabel-root-MuiInputLabel-root"
+              data-shrink="false"
+              for="mui-203"
+              id="mui-203-label"
+            >
+              Vendor
+            </label>
+            <div
+              class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-formControl MuiInputBase-sizeSmall MuiSelect-root css-mocked-MuiInputBase-root-MuiOutlinedInput-root"
+            >
+              <div
+                aria-expanded="false"
+                aria-haspopup="listbox"
+                aria-labelledby="mui-203-label mui-203"
+                class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-mocked-MuiNativeSelect-root-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
+                id="mui-203"
+                role="combobox"
+                tabindex="0"
+              >
+                <span
+                  aria-hidden="true"
+                  class="notranslate"
+                >
+                  ​
+                </span>
+              </div>
+              <input
+                aria-hidden="true"
+                class="MuiSelect-nativeInput css-mocked-MuiSelect-nativeInput"
+                tabindex="-1"
+                value=""
+              />
+              <svg
+                aria-hidden="true"
+                class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiSelect-icon MuiSelect-iconOutlined css-mocked-MuiSvgIcon-root-MuiNativeSelect-root-MuiSelect-icon"
+                data-testid="ArrowDropDownIcon"
+                focusable="false"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  d="M7 10l5 5 5-5z"
+                />
+              </svg>
+              <fieldset
+                aria-hidden="true"
+                class="MuiOutlinedInput-notchedOutline css-mocked-MuiNotchedOutlined-root-MuiOutlinedInput-notchedOutline"
+              >
+                <legend
+                  class="css-mocked-MuiNotchedOutlined-root"
+                >
+                  <span>
+                    Vendor
+                  </span>
+                </legend>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+        <div
+          class="MuiStack-root css-mocked-MuiStack-root"
+        >
+          <button
+            class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary Mui-disabled MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+            disabled=""
+            tabindex="-1"
+            type="button"
+          >
+            Clear filters
+          </button>
+        </div>
+      </section>
       <div
         class="admin-table MuiBox-root css-1971fya"
       >
@@ -41,118 +294,6 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
           class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation2 css-mocked-MuiPaper-root"
           style="position: relative;"
         >
-          <div
-            class="makeStyles-toolbarWrapper-6"
-          >
-            <div
-              class="MuiToolbar-root MuiToolbar-gutters MuiToolbar-regular css-mocked-MuiToolbar-root"
-            >
-              
-              <div
-                class="MuiFormControl-root MuiTextField-root css-mocked-MuiFormControl-root-MuiTextField-root"
-              >
-                <div
-                  class="MuiInputBase-root MuiInput-root MuiInput-underline MuiInputBase-colorPrimary MuiInputBase-formControl MuiInputBase-adornedStart MuiInputBase-adornedEnd css-mocked-MuiInputBase-root-MuiInput-root"
-                >
-                  <div
-                    class="MuiInputAdornment-root MuiInputAdornment-positionStart MuiInputAdornment-standard MuiInputAdornment-sizeMedium css-mocked-MuiInputAdornment-root"
-                  >
-                    <span
-                      class="notranslate"
-                    >
-                      ​
-                    </span>
-                    <svg
-                      aria-hidden="true"
-                      aria-label="Search"
-                      class="MuiSvgIcon-root MuiSvgIcon-fontSizeSmall css-mocked-MuiSvgIcon-root"
-                      data-mui-internal-clone-element="true"
-                      data-testid="search"
-                      focusable="false"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"
-                      />
-                    </svg>
-                  </div>
-                  <input
-                    aria-label="Search"
-                    class="MuiInputBase-input MuiInput-input MuiInputBase-inputAdornedStart MuiInputBase-inputAdornedEnd css-mocked-MuiInputBase-input-MuiInput-input"
-                    id="mui-80"
-                    placeholder="Search"
-                    type="text"
-                    value=""
-                  />
-                  <div
-                    class="MuiInputAdornment-root MuiInputAdornment-positionEnd MuiInputAdornment-standard MuiInputAdornment-sizeMedium css-mocked-MuiInputAdornment-root"
-                  >
-                    <button
-                      aria-label="Clear Search"
-                      class="MuiButtonBase-root Mui-disabled MuiIconButton-root Mui-disabled MuiIconButton-sizeMedium css-mocked-MuiButtonBase-root-MuiIconButton-root"
-                      disabled=""
-                      tabindex="-1"
-                      type="button"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        aria-label="clear"
-                        class="MuiSvgIcon-root MuiSvgIcon-fontSizeSmall css-mocked-MuiSvgIcon-root"
-                        data-testid="clear"
-                        focusable="false"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div
-                class="MuiBox-root css-15k1nh5"
-              />
-              <div
-                class="MuiBox-root css-p9qzma"
-              >
-                <div>
-                  <div
-                    style="display: flex;"
-                  >
-                    <span>
-                      <div
-                        style="display: flex;"
-                      >
-                        <button
-                          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
-                          tabindex="0"
-                          type="button"
-                        >
-                          <p
-                            class="MuiTypography-root MuiTypography-body1 capital-case museo-slab css-mocked-MuiTypography-root"
-                          >
-                            Print Full Report
-                          </p>
-                        </button>
-                        <button
-                          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo MuiButton-root MuiButton-outlined MuiButton-outlinedInfo MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
-                          tabindex="0"
-                          type="button"
-                        >
-                          <p
-                            class="MuiTypography-root MuiTypography-body1 capital-case museo-slab css-mocked-MuiTypography-root"
-                          >
-                            Print Error Report
-                          </p>
-                        </button>
-                      </div>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
           <div
             class="MuiBox-root css-187halg"
           >
@@ -177,10 +318,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: 30%;"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="0"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="0"
                             draggable="false"
                             role="button"
@@ -219,10 +360,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="1"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="1"
                             draggable="false"
                             role="button"
@@ -261,10 +402,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="2"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="2"
                             draggable="false"
                             role="button"
@@ -303,10 +444,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.3333333333333333 * (100% - 0px - 30%));"
                         >
                           <div
-                            aria-describedby="rfd-hidden-text-21-hidden-text-126"
-                            data-rfd-drag-handle-context-id="21"
+                            aria-describedby="rfd-hidden-text-24-hidden-text-144"
+                            data-rfd-drag-handle-context-id="24"
                             data-rfd-drag-handle-draggable-id="3"
-                            data-rfd-draggable-context-id="21"
+                            data-rfd-draggable-context-id="24"
                             data-rfd-draggable-id="3"
                             draggable="false"
                             role="button"
@@ -360,17 +501,13 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           value="1"
                         >
                           <button
+                            aria-label="Locate I-25 Mile 1 on map"
                             class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo MuiButton-root MuiButton-text MuiButton-textInfo MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorInfo css-mocked-MuiButtonBase-root-MuiButton-root"
                             tabindex="0"
+                            title="Locate on map"
                             type="button"
                           >
-                            <p
-                              class="MuiTypography-root MuiTypography-body1 css-mocked-MuiTypography-root"
-                            >
-                              I-25
-                               Mile 
-                              1
-                            </p>
+                            I-25 Mile 1
                             <span
                               class="MuiButton-icon MuiButton-endIcon MuiButton-iconSizeMedium css-mocked-MuiButton-endIcon"
                             >
@@ -434,7 +571,23 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           style="color: inherit; width: calc(0.3333333333333333 * (0px - 0px - 30%)); box-sizing: border-box; font-size: inherit; font-family: inherit; font-weight: inherit;"
                           value="10.0.0.1"
                         >
-                          10.0.0.1
+                          <div
+                            class="MuiStack-root css-mocked-MuiStack-root"
+                          >
+                            <p
+                              class="MuiTypography-root MuiTypography-body2 css-mocked-MuiTypography-root"
+                            >
+                              10.0.0.1
+                            </p>
+                            <button
+                              aria-label="View details for 10.0.0.1"
+                              class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary css-mocked-MuiButtonBase-root-MuiButton-root"
+                              tabindex="0"
+                              type="button"
+                            >
+                              Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
@@ -464,6 +617,49 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                     <div
                       class="MuiTablePagination-spacer css-mocked-MuiTablePagination-spacer"
                     />
+                    <p
+                      class="MuiTablePagination-selectLabel css-mocked-MuiTablePagination-selectLabel"
+                      id="mui-95"
+                    >
+                      Rows per page:
+                    </p>
+                    <div
+                      class="MuiInputBase-root MuiInputBase-colorPrimary MuiTablePagination-input css-mocked-MuiInputBase-root-MuiTablePagination-select"
+                    >
+                      <div
+                        aria-controls="mui-89"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-labelledby="mui-95 mui-94"
+                        class="MuiSelect-select MuiTablePagination-select MuiSelect-standard MuiInputBase-input css-mocked-MuiSelect-select-MuiInputBase-input"
+                        id="mui-94"
+                        role="combobox"
+                        tabindex="0"
+                      >
+                        <div
+                          class="MuiBox-root css-c8mw91"
+                        >
+                          5 rows 
+                        </div>
+                      </div>
+                      <input
+                        aria-hidden="true"
+                        class="MuiSelect-nativeInput css-mocked-MuiSelect-nativeInput"
+                        tabindex="-1"
+                        value="5"
+                      />
+                      <svg
+                        aria-hidden="true"
+                        class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiSelect-icon MuiTablePagination-selectIcon MuiSelect-iconStandard css-mocked-MuiSvgIcon-root-MuiSelect-icon"
+                        data-testid="ArrowDropDownIcon"
+                        focusable="false"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M7 10l5 5 5-5z"
+                        />
+                      </svg>
+                    </div>
                     <p
                       class="MuiTablePagination-displayedRows css-mocked-MuiTablePagination-displayedRows"
                     >
@@ -598,6 +794,11 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
         >
           RSU Summary
         </h1>
+        <p
+          style="color: black;"
+        >
+          Online: Fetch time unavailable | SCMS: Fetch time unavailable
+        </p>
         <br />
         <p
           style="color: black;"
@@ -637,10 +838,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="0"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="0"
                               draggable="false"
                               role="button"
@@ -679,10 +880,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="1"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="1"
                               draggable="false"
                               role="button"
@@ -721,10 +922,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="2"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="2"
                               draggable="false"
                               role="button"
@@ -763,10 +964,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-22-hidden-text-132"
-                              data-rfd-drag-handle-context-id="22"
+                              aria-describedby="rfd-hidden-text-25-hidden-text-150"
+                              data-rfd-drag-handle-context-id="25"
                               data-rfd-drag-handle-draggable-id="3"
-                              data-rfd-draggable-context-id="22"
+                              data-rfd-draggable-context-id="25"
                               data-rfd-draggable-id="3"
                               draggable="false"
                               role="button"
@@ -882,6 +1083,11 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
         >
           RSU Error Summary
         </h1>
+        <p
+          style="color: black;"
+        >
+          Online: Fetch time unavailable | SCMS: Fetch time unavailable
+        </p>
         <br />
         <p
           style="color: black;"
@@ -919,10 +1125,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="0"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="0"
                               draggable="false"
                               role="button"
@@ -961,10 +1167,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="1"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="1"
                               draggable="false"
                               role="button"
@@ -1003,10 +1209,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="2"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="2"
                               draggable="false"
                               role="button"
@@ -1045,10 +1251,10 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                             style="box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-23-hidden-text-138"
-                              data-rfd-drag-handle-context-id="23"
+                              aria-describedby="rfd-hidden-text-26-hidden-text-156"
+                              data-rfd-drag-handle-context-id="26"
                               data-rfd-drag-handle-draggable-id="3"
-                              data-rfd-draggable-context-id="23"
+                              data-rfd-draggable-context-id="26"
                               data-rfd-draggable-id="3"
                               draggable="false"
                               role="button"

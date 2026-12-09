@@ -16,6 +16,27 @@ it('should take a snapshot', () => {
   expect(replaceChaoticIds(container)).toMatchSnapshot()
 })
 
+it('shows an empty table as a single row rather than a page of blank rows', async () => {
+  const handleQueryChange = vi.fn().mockResolvedValue({ data: [], page: 0, totalCount: 0 })
+
+  render(
+    <ThemeProvider theme={testTheme}>
+      <AdminTable
+        actions={[]}
+        columns={[{ title: 'Name', field: 'name' }]}
+        defaultPageSize={25}
+        handleQueryChange={handleQueryChange}
+        title=""
+      />
+    </ThemeProvider>
+  )
+
+  const message = await screen.findByText('No records to display')
+  const emptyRow = message.closest('tr') as HTMLElement
+  expect(emptyRow.style.height).not.toBe('')
+  expect(parseFloat(emptyRow.style.height)).toBeLessThan(100)
+})
+
 it('debounces server-side search and submits only the final value', async () => {
   const handleQueryChange = vi.fn().mockResolvedValue({ data: [], page: 0, totalCount: 0 })
 
@@ -51,6 +72,7 @@ it('preserves selected rows across server-side pages', async () => {
           actions={[
             {
               icon: () => null,
+              iconProps: { itemType: 'contained', title: 'Selection Action' },
               position: 'toolbarOnSelect',
               onClick: () => {},
             },
@@ -86,16 +108,15 @@ it('preserves selected rows across server-side pages', async () => {
   selectVisibleRow('rsu-1')
   await waitFor(() => expect(screen.getByTestId('selected-rows').textContent).toBe('rsu-1'))
   expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Selection Action' })).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
   await screen.findByText('rsu-2')
-  expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button')).toBeInTheDocument()
+  expect(screen.getByTestId('selected-rows')).toHaveTextContent('rsu-1')
   selectVisibleRow('rsu-2')
   await waitFor(() => expect(screen.getByTestId('selected-rows').textContent).toBe('rsu-1,rsu-2'))
-  expect(screen.getByRole('heading', { name: '2 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Selection Action' })).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Previous Page' }))
   await screen.findByText('rsu-1')

@@ -7,7 +7,6 @@ beforeEach(() => {
   fetchMock.doMock()
   EnvironmentVars.rsuCountsEndpoint = 'VITE_ENV/rsucounts'
   EnvironmentVars.wzdxEndpoint = 'VITE_ENV/wzdx-feed'
-  EnvironmentVars.adminOrg = 'VITE_ENV/admin-org'
 })
 
 it('Test apiHelper mock', async () => {

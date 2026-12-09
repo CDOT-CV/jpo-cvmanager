@@ -4,7 +4,7 @@ import AdminOrganizationTab from './AdminOrganizationTab'
 import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
 import { replaceChaoticIds } from '../../utils/test-utils'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -64,12 +64,18 @@ vi.mock('../adminOrganizationTabUser/AdminOrganizationTabUser', () => ({
   ),
 }))
 
-const renderComponent = () =>
+const renderComponent = (initialEntries?: any[]) =>
   render(
     <ThemeProvider theme={testTheme}>
-      <BrowserRouter>
-        <AdminOrganizationTab />
-      </BrowserRouter>
+      {initialEntries ? (
+        <MemoryRouter initialEntries={initialEntries}>
+          <AdminOrganizationTab />
+        </MemoryRouter>
+      ) : (
+        <BrowserRouter>
+          <AdminOrganizationTab />
+        </BrowserRouter>
+      )}
     </ThemeProvider>
   )
 
@@ -87,6 +93,17 @@ describe('AdminOrganizationTab', () => {
   it('should take a snapshot', () => {
     const { container } = renderComponent()
     expect(replaceChaoticIds(container)).toMatchSnapshot()
+  })
+
+  it('selects an organization returned from the add-organization flow', async () => {
+    mocks.organizations = [
+      { id: 1, name: 'Alpha' },
+      { id: 2, name: 'New Organization' },
+    ]
+
+    renderComponent([{ pathname: '/', state: { selectedOrgId: 2 } }])
+
+    expect(await screen.findByTestId('selected-organization')).toHaveTextContent('2')
   })
 
   it('refreshes organization and related data caches', () => {

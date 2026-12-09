@@ -11,6 +11,8 @@ const rsuPointLayer: CircleLayer = {
   paint: {
     'circle-radius': 7.5,
     'circle-color': ['get', 'display_color'],
+    'circle-stroke-color': '#fff',
+    'circle-stroke-width': ['case', ['boolean', ['get', 'located'], false], 3, 0],
   },
 }
 

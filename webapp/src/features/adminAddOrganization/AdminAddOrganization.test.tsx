@@ -104,7 +104,7 @@ describe('create organization', () => {
     }))
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Organization Creation is successful.')
     expect(mocks.toastError).not.toHaveBeenCalled()
-    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations')
+    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations', { state: { selectedOrgId: 123 } })
     expect(mocks.updateToken).toHaveBeenCalledWith(-1)
     expect(mocks.authLogin).toHaveBeenCalledWith('refreshed-token')
   })
@@ -112,11 +112,20 @@ describe('create organization', () => {
   it('shows name validation errors before submission and clears them when corrected', async () => {
     renderComponent()
     const nameInput = screen.getByPlaceholderText('Enter Organization Name')
+
+    fireEvent.change(nameInput, { target: { value: '   ' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces'
+    )
+    expect(mocks.createOrganization).not.toHaveBeenCalled()
+
     fireEvent.change(nameInput, {
-      target: { value: 'New Organization 2' },
+      target: { value: 'New/Organization' },
     })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Name may contain only letters and spaces')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces'
+    )
     expect(mocks.createOrganization).not.toHaveBeenCalled()
 
     fireEvent.change(nameInput, { target: { value: 'New Organization' } })

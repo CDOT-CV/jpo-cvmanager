@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -72,9 +73,9 @@ public class AdminIntersectionController {
     private final AdminIntersectionService adminIntersectionService;
     private final PermissionService permissionService;
     private static final Map<String, String> SORT_FIELD_MAPPING = Map.of(
-            "intersection_id", "intersectionNumber",
             "intersection_name", "intersectionName",
             "origin_ip", "originIp");
+    private static final String NUMERIC_INTERSECTION_NUMBER_SORT = "CAST(i.intersectionNumber AS integer)";
 
     /**
      * Returns all intersections for the specified organization.
@@ -107,8 +108,12 @@ public class AdminIntersectionController {
 
         Sort mappedSort = Sort.unsorted();
         for (Sort.Order order : pageable.getSort()) {
-            String property = SORT_FIELD_MAPPING.getOrDefault(order.getProperty(), order.getProperty());
-            mappedSort = mappedSort.and(Sort.by(order.getDirection(), property));
+            if ("intersection_id".equals(order.getProperty())) {
+                mappedSort = mappedSort.and(JpaSort.unsafe(order.getDirection(), NUMERIC_INTERSECTION_NUMBER_SORT));
+            } else {
+                String property = SORT_FIELD_MAPPING.getOrDefault(order.getProperty(), order.getProperty());
+                mappedSort = mappedSort.and(Sort.by(order.getDirection(), property));
+            }
         }
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), mappedSort);
     }

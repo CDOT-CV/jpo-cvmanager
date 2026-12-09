@@ -1,7 +1,5 @@
 import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import apiHelper from '../apis/api-helper'
 import AuthApi from '../apis/auth-api'
-import EnvironmentVars from '../EnvironmentVars'
 import { LocalStorageManager, SecureStorageManager, UserManager } from '../managers'
 import { RootState } from '../store'
 
@@ -28,49 +26,6 @@ export const keycloakLogin = createAsyncThunk('user/login', async (token: string
     return rejectWithValue(`Login Unsuccessful: ${(exception_var as Error).message}`)
   }
 })
-
-export const addOrModifyOrgAssociationByOrgName = createAsyncThunk(
-  'user/addOrModifyOrgAssociationByOrgName',
-  async ({ name, role }: { name: string; role: UserRole }, { getState }) => {
-    const currentState = getState() as RootState
-    const token = selectToken(currentState)
-    const authLoginData = selectAuthLoginData(currentState)
-
-    if (!token || !authLoginData) {
-      return null
-    }
-    const existingIndex = authLoginData.data.organizations.findIndex((org) => org.name === name)
-    if (existingIndex > -1) {
-      return { name, role, organization: authLoginData.data.organizations[existingIndex].organization }
-    }
-
-    // Organization is new/unknown - fetch the organization ID from the backend
-    const data = await apiHelper._getDataWithCodes({
-      url: EnvironmentVars.adminOrg,
-      token,
-      query_params: { org_name: name },
-    })
-    switch (data?.status) {
-      case 200:
-        // Organization exists
-        const organization = (data.body as any)?.organization_id
-        if (organization) {
-          return { name, role, organization }
-        } else {
-          console.error(
-            `Unable to retrieve organization ID for ${name}. Status: ${data?.status}, Message: ${data?.message}`
-          )
-          return null
-        }
-      default:
-        // organization does not exist or error occurred
-        console.error(
-          `Organization ${name} does not exist or error occurred. Status: ${data?.status}, Message: ${data?.message}`
-        )
-        return null
-    }
-  }
-)
 
 export const userSlice = createSlice({
   name: 'user',
@@ -112,6 +67,23 @@ export const userSlice = createSlice({
           name: organization.name,
           role: organization.role,
         })
+    },
+    addOrModifyOrgAssociationByOrgId: (
+      state,
+      action: PayloadAction<{ name: string; organization: number; role: UserRole }>
+    ) => {
+      const authLoginData = state.value.authLoginData
+      if (!authLoginData?.token) {
+        return
+      }
+
+      const { name, organization, role } = action.payload
+      const existingOrg = authLoginData.data.organizations.find((org) => org.organization === organization)
+      if (existingOrg) {
+        existingOrg.role = role
+      } else {
+        authLoginData.data.organizations.push({ name, role, organization })
+      }
     },
     deleteOrgAssociationByOrgName: (state, action: PayloadAction<string>) => {
       if (!state.value.authLoginData) {
@@ -185,10 +157,16 @@ export const userSlice = createSlice({
         state.loading = false
         state.value.loginMessage = ''
         state.value.loginFailure = false
+        const selectedOrganizationId = state.value.organization?.organization
+        const selectedOrganization =
+          selectedOrganizationId === undefined
+            ? undefined
+            : action.payload?.data?.organizations?.find((org) => org.organization === selectedOrganizationId)
+        const organization = selectedOrganization ?? action.payload?.data?.organizations?.[0]
         state.value.authLoginData = action.payload
-        state.value.organization = action.payload?.data?.organizations?.[0]
+        state.value.organization = organization
         LocalStorageManager.setAuthData(action.payload)
-        SecureStorageManager.setUserRole(action.payload?.data?.organizations?.[0])
+        SecureStorageManager.setUserRole(organization)
       })
       .addCase(keycloakLogin.rejected, (state, action: PayloadAction<unknown>) => {
         state.loading = false
@@ -197,22 +175,6 @@ export const userSlice = createSlice({
         LocalStorageManager.removeAuthData()
         SecureStorageManager.removeUserRole()
       })
-      .addCase(addOrModifyOrgAssociationByOrgName.fulfilled, (state, action) => {
-        if (action.payload) {
-          const { name, role, organization } = action.payload
-          if (!state.value.authLoginData) {
-            return
-          }
-          const existingOrgIndex = state.value.authLoginData.data.organizations.findIndex((org) => org.name === name)
-          if (existingOrgIndex > -1) {
-            // Update the role of the existing organization association
-            state.value.authLoginData.data.organizations[existingOrgIndex].role = role
-          } else {
-            // Add a new organization association
-            state.value.authLoginData.data.organizations.push({ name, role, organization })
-          }
-        }
-      })
   },
 })
 
@@ -220,6 +182,7 @@ export const {
   logout,
   changeOrganization,
   changeOrganizationName,
+  addOrModifyOrgAssociationByOrgId,
   changeNameOfOrganization,
   deleteOrgAssociationByOrgName,
   deleteOrgAssociationByOrgId,
