@@ -112,11 +112,20 @@ describe('create organization', () => {
   it('shows name validation errors before submission and clears them when corrected', async () => {
     renderComponent()
     const nameInput = screen.getByPlaceholderText('Enter Organization Name')
+
+    fireEvent.change(nameInput, { target: { value: '   ' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces'
+    )
+    expect(mocks.createOrganization).not.toHaveBeenCalled()
+
     fireEvent.change(nameInput, {
       target: { value: 'New/Organization' },
     })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Name may contain only letters, numbers, and spaces')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces'
+    )
     expect(mocks.createOrganization).not.toHaveBeenCalled()
 
     fireEvent.change(nameInput, { target: { value: 'New Organization' } })

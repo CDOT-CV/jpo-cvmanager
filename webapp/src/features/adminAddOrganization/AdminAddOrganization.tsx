@@ -109,8 +109,9 @@ const AdminAddOrganization = () => {
                 {...register('name', {
                   required: 'Please enter the organization name',
                   pattern: {
-                    value: /^[A-Za-z0-9 ]+$/,
-                    message: 'Name may contain only letters, numbers, and spaces',
+                    value: /^(?=.*[A-Za-z0-9])[A-Za-z0-9 ]+$/,
+                    message:
+                      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces',
                   },
                 })}
                 slotProps={{
