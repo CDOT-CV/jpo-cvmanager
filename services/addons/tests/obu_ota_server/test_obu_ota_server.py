@@ -129,9 +129,21 @@ async def test_read_file():
 
 @pytest.mark.asyncio
 async def test_read_file_failure():
+    with patch(
+        "addons.images.obu_ota_server.obu_ota_server.aiofiles.open",
+        side_effect=OSError("I/O error"),
+    ):
+        with pytest.raises(HTTPException) as excinfo:
+            await read_file("firmware_path", 0, 9)
+    assert str(excinfo.value) == "500: Error reading file"
+
+
+@pytest.mark.asyncio
+async def test_read_file_removed_file():
+    # Removed from the cache because its firmware was unpublished
     with pytest.raises(HTTPException) as excinfo:
         await read_file("fake_path", 0, 9)
-    assert str(excinfo.value) == "500: Error reading file"
+    assert str(excinfo.value) == "404: Firmware not found"
 
 
 @pytest.mark.anyio
@@ -311,6 +323,36 @@ async def test_get_fw_unpublished_file_on_disk(mock_log_request, firmware_dir):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Firmware not found"}
+
+
+@patch("obu_ota_server_environment.OTA_USERNAME", "username")
+@patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
+@pytest.mark.parametrize("removed_before", ["its size is read", "it is opened"])
+@pytest.mark.anyio
+async def test_get_fw_file_removed_from_the_cache(mock_log_request, firmware_dir, removed_before):
+    # The firmware was unpublished, and its cached file removed, after it was located
+    path = os.path.join(firmware_dir, FIRMWARE_NAME)
+    getsize = os.path.getsize
+
+    def size_then_remove(file_path):
+        size = getsize(file_path)
+        os.remove(file_path)
+        return size
+
+    if removed_before == "its size is read":
+        os.remove(path)
+        response = await download(f"/firmwares/commsignia/{FIRMWARE_NAME}")
+    else:
+        with patch(
+            "addons.images.obu_ota_server.obu_ota_server.os.path.getsize",
+            side_effect=size_then_remove,
+        ):
+            response = await download(f"/firmwares/commsignia/{FIRMWARE_NAME}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Firmware not found"}
+    assert mock_log_request.call_args[0][3] is True
 
 
 @pytest.mark.parametrize(

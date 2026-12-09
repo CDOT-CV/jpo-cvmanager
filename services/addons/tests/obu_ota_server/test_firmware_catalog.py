@@ -123,6 +123,18 @@ def test_locate_cloud_file_rejects_an_incomplete_download(dirs, download):
     assert os.listdir(dirs[1] / "7-123") == []
 
 
+def test_locate_cloud_file_removes_a_failed_download(dirs, download):
+    def fail(bucket, object_name, generation, path):
+        with open(path, "wb") as file:
+            file.write(b"firm")
+        raise OSError("No space left on device")
+
+    download.side_effect = fail
+    with pytest.raises(OSError, match="No space"):
+        firmware_catalog.locate_file(CLOUD)
+    assert os.listdir(dirs[1] / "7-123") == []
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -166,6 +178,70 @@ def test_get_available_fails_without_the_catalog():
     with patch("firmware_catalog.get_published", side_effect=Exception("db down")):
         with pytest.raises(Exception, match="db down"):
             firmware_catalog.get_available("Commsignia")
+
+
+def published_until_downloaded(download, withdrawn, published):
+    """Serves the catalog, and withdraws a release while a file is downloaded."""
+    save = download.side_effect
+
+    def save_and_withdraw(*args):
+        published.remove(withdrawn)
+        return save(*args)
+
+    download.side_effect = save_and_withdraw
+    return patch("firmware_catalog.get_published", side_effect=lambda _: list(published))
+
+
+def test_get_available_leaves_out_firmware_withdrawn_during_a_download(dirs, download):
+    write(dirs[0] / LOCAL_NAME)
+    published = [CLOUD, LOCAL]
+
+    with published_until_downloaded(download, CLOUD, published):
+        available = firmware_catalog.get_available("Commsignia")
+
+    assert [firmware.file_name for firmware in available] == [LOCAL_NAME]
+
+
+def test_get_available_leaves_out_firmware_replaced_during_a_download(dirs, download):
+    write(dirs[0] / LOCAL_NAME)
+    # The same release, uploaded again: another catalog entry and object version
+    replacement = replace(CLOUD, obu_firmware_id=9, provider_object_version="124")
+    published = [CLOUD, LOCAL]
+    save = download.side_effect
+
+    def save_and_replace(*args):
+        published.append(replacement)
+        return save(*args)
+
+    download.side_effect = save_and_replace
+    with published_until_downloaded(download, CLOUD, published):
+        available = firmware_catalog.get_available("Commsignia")
+
+    # The replacement is offered once it is downloaded, by a later request
+    assert [firmware.file_name for firmware in available] == [LOCAL_NAME]
+    download.assert_called_once()
+
+
+def test_get_available_skips_the_recheck_without_available_firmware(dirs):
+    with patch("firmware_catalog.get_published", return_value=[LOCAL]) as get_published:
+        assert firmware_catalog.get_available("Commsignia") == []
+    get_published.assert_called_once()
+
+
+def test_get_available_frees_withdrawn_files_before_downloading(dirs, download):
+    withdrawn = dirs[1] / "7-122" / FIRMWARE_NAME
+    write(withdrawn)
+    save = download.side_effect
+
+    def save_after_cleanup(*args):
+        # The volume may have room for only one of the releases
+        assert not withdrawn.exists()
+        return save(*args)
+
+    download.side_effect = save_after_cleanup
+    with patch("firmware_catalog.get_published", return_value=[CLOUD]):
+        assert len(firmware_catalog.get_available("Commsignia")) == 1
+    download.assert_called_once()
 
 
 def test_get_available_removes_only_unpublished_cached_files(dirs, download):

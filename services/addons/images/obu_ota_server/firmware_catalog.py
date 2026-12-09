@@ -110,20 +110,24 @@ def _locate_cloud_file(entry: CatalogEntry) -> str | None:
         # The file gets its final name only once it is complete, so a partial
         # download is never served
         partial_path = path + ".part"
-        # The recorded version is the one CV Manager verified, even if the object
-        # was replaced since
-        if not gcs_utils.download_gcp_object(
-            entry.storage_container, entry.object_name, int(entry.provider_object_version), partial_path
-        ):
-            return None
-        size = os.path.getsize(partial_path)
-        if size != entry.content_length:
-            os.remove(partial_path)
-            raise OSError(
-                f"Downloaded {size} bytes of '{entry.file_name}' instead of {entry.content_length}"
-            )
-        os.replace(partial_path, path)
-        return path
+        try:
+            # The recorded version is the one CV Manager verified, even if the object
+            # was replaced since
+            if not gcs_utils.download_gcp_object(
+                entry.storage_container, entry.object_name, int(entry.provider_object_version), partial_path
+            ):
+                return None
+            size = os.path.getsize(partial_path)
+            if size != entry.content_length:
+                raise OSError(
+                    f"Downloaded {size} bytes of '{entry.file_name}' instead of {entry.content_length}"
+                )
+            os.replace(partial_path, path)
+            return path
+        finally:
+            # A failed download does not keep its space, such as when the volume is full
+            if os.path.exists(partial_path):
+                os.remove(partial_path)
 
 
 def _is_cached(entry: CatalogEntry, path: str) -> bool:
@@ -136,8 +140,15 @@ def get_available(manufacturer: str) -> list[AvailableFirmware]:
     Cloud files are cached first, so an OBU never waits for a download from storage.
     Firmware whose file cannot be read is left out rather than failing the others.
     """
-    available = []
     entries = get_published(manufacturer)
+    # Withdrawn releases free their cache space before their replacements are
+    # downloaded, so the volume needs room for only the published files
+    try:
+        remove_stale_cache(manufacturer, entries)
+    except Exception:
+        logging.exception("get_available: Error removing cached firmware")
+
+    available = []
     for entry in entries:
         try:
             path = locate_file(entry)
@@ -149,27 +160,37 @@ def get_available(manufacturer: str) -> list[AvailableFirmware]:
             # A local file has no verified upload, so its details are read from the file
             local = entry.storage_provider == LOCAL_PROVIDER
             available.append(
-                AvailableFirmware(
-                    entry.file_name,
-                    os.path.getsize(path),
-                    datetime.fromtimestamp(os.path.getmtime(path)).astimezone()
-                    if local
-                    else entry.registered_at,
+                (
+                    entry,
+                    AvailableFirmware(
+                        entry.file_name,
+                        os.path.getsize(path),
+                        datetime.fromtimestamp(os.path.getmtime(path)).astimezone()
+                        if local
+                        else entry.registered_at,
+                    ),
                 )
             )
         except Exception:
             logging.exception(
                 f"get_available: Error reading published firmware '{entry.file_name}'"
             )
-    try:
-        remove_stale_cache(manufacturer, entries)
-    except Exception:
-        logging.exception("get_available: Error removing cached firmware")
-    return available
+    if not available:
+        return []
+
+    # Downloads can take minutes. Firmware withdrawn or replaced meanwhile is left
+    # out, so the manifest does not link to a file that is no longer served.
+    still_published = set(get_published(manufacturer))
+    return [firmware for entry, firmware in available if entry in still_published]
 
 
 def remove_stale_cache(manufacturer: str, entries: list[CatalogEntry]):
-    """Removes cached files of firmware that is no longer published."""
+    """Removes cached files of firmware that is no longer published.
+
+    A download that already opened a removed file finishes reading it, since the
+    space is freed once the file is closed. A download that located the file but
+    had not opened it yet gets a 404, like any firmware that is not published.
+    """
     if not _stale_folders(entries):
         return
     with cache_lock:

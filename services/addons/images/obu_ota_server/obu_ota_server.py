@@ -115,6 +115,9 @@ async def read_file(file_path: str, start: int, length: int) -> bytes:
         async with aiofiles.open(file_path, mode="rb") as file:
             await file.seek(start)
             return await file.read(length)
+    except FileNotFoundError:
+        # Removed from the cache because its firmware was unpublished
+        raise HTTPException(status_code=404, detail="Firmware not found")
     except Exception as e:
         logging.error(f"read_file: Error reading file: {e}")
         raise HTTPException(status_code=500, detail="Error reading file")
@@ -252,7 +255,11 @@ async def get_fw(request: Request, firmware_id: str):
         if file_path is None:
             raise HTTPException(status_code=404, detail="Firmware not found")
 
-        file_size = await asyncio.to_thread(os.path.getsize, file_path)
+        try:
+            file_size = await asyncio.to_thread(os.path.getsize, file_path)
+        except FileNotFoundError:
+            # Removed from the cache because its firmware was unpublished
+            raise HTTPException(status_code=404, detail="Firmware not found")
         range_header = request.headers.get("Range")
         headers = {"Accept-Ranges": "bytes"}
 
