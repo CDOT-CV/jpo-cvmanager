@@ -590,26 +590,6 @@ exports[`DisplayRsuErrors snapshot > should match snapshot 1`] = `
                           </div>
                         </td>
                       </tr>
-                      <tr
-                        class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 49px;"
-                      />
-                      <tr
-                        class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 49px;"
-                      />
-                      <tr
-                        class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 49px;"
-                      />
-                      <tr
-                        class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 49px;"
-                      />
-                      <tr
-                        class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 1px;"
-                      />
                     </tbody>
                   </table>
                 </div>
