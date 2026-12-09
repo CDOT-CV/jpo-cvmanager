@@ -63,7 +63,6 @@ class EnvironmentVars {
   static rsuCountsEndpoint = `${this.getBaseApiUrl()}/rsucounts`
   static rsuUpgradeEndpoint = `${this.CVIZ_API_SERVER_URL}/devices/rsus/upgrade`
   static wzdxEndpoint = `${this.getBaseApiUrl()}/wzdx-feed`
-  static adminOrg = `${this.getBaseApiUrl()}/admin-org`
   static readonly timeSyncEndpoint = `${this.CVIZ_API_SERVER_URL}/timesync/utc-millis`
 }
 

@@ -1,5 +1,5 @@
 import reducer, {
-  addOrModifyOrgAssociationByOrgName,
+  addOrModifyOrgAssociationByOrgId,
   getFilteredOrganizationNameObjects,
   selectIsAdminOrAbove,
   selectIsOperatorOrAbove,
@@ -33,8 +33,6 @@ import {
   selectOrganizationId,
 } from './userSlice'
 import AuthApi from '../apis/auth-api'
-import apiHelper from '../apis/api-helper'
-import EnvironmentVars from '../EnvironmentVars'
 import { UserManager, LocalStorageManager, SecureStorageManager } from '../managers'
 import { setupJestCanvasMock } from 'jest-canvas-mock'
 
@@ -178,82 +176,6 @@ describe('async thunks', () => {
   })
 })
 
-describe('addOrModifyOrgAssociationByOrgName', () => {
-  it('returns null when there is no token or auth data', async () => {
-    const dispatch = jest.fn()
-    const getState = jest.fn(() => ({
-      user: {
-        value: {
-          authLoginData: null,
-        },
-      },
-    }))
-
-    const action = await addOrModifyOrgAssociationByOrgName({ name: 'Alpha', role: 'ADMIN' })(
-      dispatch,
-      getState,
-      undefined
-    )
-
-    expect(action.payload).toBeNull()
-  })
-
-  it('updates the role when the organization already exists', async () => {
-    const dispatch = jest.fn()
-    const getState = jest.fn(() => ({
-      user: {
-        value: {
-          authLoginData: {
-            token: 'token-123',
-            data: {
-              organizations: [{ name: 'Alpha', role: 'VIEWER', organization: 'org-1' }],
-            },
-          },
-        },
-      },
-    }))
-
-    const action = await addOrModifyOrgAssociationByOrgName({ name: 'Alpha', role: 'ADMIN' })(
-      dispatch,
-      getState,
-      undefined
-    )
-
-    expect(action.payload).toEqual({ name: 'Alpha', role: 'ADMIN', organization: 'org-1' })
-  })
-
-  it('fetches the organization id and adds a brand new association', async () => {
-    const dispatch = jest.fn()
-    const getState = jest.fn(() => ({
-      user: {
-        value: {
-          authLoginData: {
-            token: 'token-123',
-            data: {
-              organizations: [{ name: 'Alpha', role: 'VIEWER', organization: 'org-1' }],
-            },
-          },
-        },
-      },
-    }))
-    apiHelper._getDataWithCodes = jest.fn().mockResolvedValue({ status: 200, body: { organization_id: 'org-2' } })
-
-    const action = await addOrModifyOrgAssociationByOrgName({ name: 'Beta', role: 'ADMIN' })(
-      dispatch,
-      getState,
-      undefined
-    )
-
-    expect(action.payload).toEqual({ name: 'Beta', role: 'ADMIN', organization: 'org-2' })
-
-    expect(apiHelper._getDataWithCodes).toHaveBeenCalledWith({
-      url: EnvironmentVars.adminOrg,
-      token: 'token-123',
-      query_params: { org_name: 'Beta' },
-    })
-  })
-})
-
 describe('reducers', () => {
   const initialState: RootState['user'] = {
     loading: null,
@@ -265,6 +187,56 @@ describe('reducers', () => {
       routeNotFound: false,
     },
   }
+
+  it('updates an organization association by ID even when its name differs', () => {
+    const organization = { organization: 1, name: 'Old name', role: 'USER' as UserRole }
+    const state = {
+      ...initialState,
+      value: {
+        ...initialState.value,
+        authLoginData: { token: 'token', data: { organizations: [organization] } } as any,
+      },
+    }
+
+    const result = reducer(
+      state as any,
+      addOrModifyOrgAssociationByOrgId({ organization: 1, name: 'New name', role: 'ADMIN' })
+    )
+
+    expect(result.value.authLoginData?.data.organizations).toEqual([
+      { organization: 1, name: 'Old name', role: 'ADMIN' },
+    ])
+  })
+
+  it('adds an organization association when its ID is not present', () => {
+    const organizations = [{ organization: 1, name: 'Alpha', role: 'USER' as UserRole }]
+    const state = {
+      ...initialState,
+      value: {
+        ...initialState.value,
+        authLoginData: { token: 'token', data: { organizations } } as any,
+      },
+    }
+
+    const result = reducer(
+      state as any,
+      addOrModifyOrgAssociationByOrgId({ organization: 2, name: 'Beta', role: 'ADMIN' })
+    )
+
+    expect(result.value.authLoginData?.data.organizations).toEqual([
+      ...organizations,
+      { organization: 2, name: 'Beta', role: 'ADMIN' },
+    ])
+  })
+
+  it('does not add an organization association without an authenticated user', () => {
+    expect(
+      reducer(
+        initialState,
+        addOrModifyOrgAssociationByOrgId({ organization: 1, name: 'Alpha', role: 'ADMIN' })
+      )
+    ).toEqual(initialState)
+  })
 
   it('logout reducer updates state correctly', async () => {
     const authLoginData = null as any
