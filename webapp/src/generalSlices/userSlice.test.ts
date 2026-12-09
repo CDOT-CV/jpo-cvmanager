@@ -161,6 +161,32 @@ describe('async thunks', () => {
       expect(LocalStorageManager.setAuthData).toHaveBeenCalledWith(authLoginData)
     })
 
+    it('preserves the selected organization by ID when refreshed login data includes it', () => {
+      const selectedOrganization = { organization: 2, name: 'Selected organization', role: 'ADMIN' }
+      const organizations = [
+        { organization: 1, name: 'First organization', role: 'USER' },
+        selectedOrganization,
+      ]
+      const previousState = {
+        ...initialState,
+        value: { ...initialState.value, organization: selectedOrganization },
+      }
+      const authLoginData = {
+        token: 'refreshed-token',
+        data: { organizations },
+      }
+      LocalStorageManager.setAuthData = jest.fn()
+      SecureStorageManager.setUserRole = jest.fn()
+
+      const state = reducer(previousState as any, {
+        type: 'user/login/fulfilled',
+        payload: authLoginData,
+      })
+
+      expect(state.value.organization).toEqual(selectedOrganization)
+      expect(SecureStorageManager.setUserRole).toHaveBeenCalledWith(selectedOrganization)
+    })
+
     it('Updates the state correctly rejected', async () => {
       const loading = false
       const loginFailure = true

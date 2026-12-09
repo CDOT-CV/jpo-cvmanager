@@ -51,6 +51,7 @@ const AdminOrganizationTab = () => {
   const location = useLocation()
 
   const activeTab = location.pathname.split('/')[4]
+  const requestedOrgId = (location.state as { selectedOrgId?: number } | null)?.selectedOrgId
 
   const { data: orgList = [] } = useGetOrganizationsQuery()
   const [deleteOrganization] = useDeleteOrganizationMutation()
@@ -66,6 +67,17 @@ const AdminOrganizationTab = () => {
   }
 
   useEffect(() => {
+    if (requestedOrgId !== undefined) {
+      const requestedOrg = orgList.find((org) => org.id === requestedOrgId)
+      if (!requestedOrg) {
+        return
+      }
+
+      setSelectedOrg(requestedOrg)
+      navigate(location.pathname, { replace: true, state: null })
+      return
+    }
+
     if (orgList.length > 0 && !orgList.find((o) => o.id === selectedOrg?.id)) {
       // If selected org no longer exists, select the first org in the list
       setSelectedOrg(orgList.find((o) => o.id === globalSelectedOrgId) ?? orgList[0])
@@ -75,7 +87,7 @@ const AdminOrganizationTab = () => {
     }
     // Ignore dependency warning for selectedOrg
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgList])
+  }, [orgList, requestedOrgId, location.pathname, navigate])
 
   const refresh = () => {
     // Invalidate tags to automatically refresh all organization page data
@@ -139,7 +151,12 @@ const AdminOrganizationTab = () => {
                     textField="name"
                     data={orgList}
                     value={selectedOrg?.name}
-                    onChange={(value) => setSelectedOrg(value)}
+                    onChange={(value) => {
+                      setSelectedOrg(value)
+                      if (requestedOrgId !== undefined) {
+                        navigate(location.pathname, { replace: true, state: null })
+                      }
+                    }}
                   />
                 </Grid2>
                 {selectedOrg === undefined ? (

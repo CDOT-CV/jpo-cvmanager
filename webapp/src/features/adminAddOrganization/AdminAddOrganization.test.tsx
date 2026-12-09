@@ -104,7 +104,7 @@ describe('create organization', () => {
     }))
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Organization Creation is successful.')
     expect(mocks.toastError).not.toHaveBeenCalled()
-    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations')
+    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations', { state: { selectedOrgId: 123 } })
     expect(mocks.updateToken).toHaveBeenCalledWith(-1)
     expect(mocks.authLogin).toHaveBeenCalledWith('refreshed-token')
   })
