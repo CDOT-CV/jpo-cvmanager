@@ -157,7 +157,7 @@ The following environmental variables must be set:
 
 <b>MAX_COUNT:</b> Max number of succesfull firmware upgrades to keep in the database per device SN.
 
-<b>FIRMWARE_CACHE_DIR:</b> Folder for cloud firmware files this server downloaded. Defaults to `/firmwares/.cache`.
+<b>FIRMWARE_CACHE_DIR:</b> Folder for cloud firmware files this server downloaded. Defaults to `/firmwares/.cache`. Docker Compose sets it from `OBU_OTA_FIRMWARE_CACHE_DIR`. Use a folder on a mounted volume, so downloads are kept when the container is replaced. The folder needs room for the published cloud files only: files of unpublished firmware are removed before new files are downloaded.
 
 ### GCP required variables <a name = "gcp-requirements"></a>
 
