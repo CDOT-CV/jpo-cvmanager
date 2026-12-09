@@ -3,6 +3,7 @@ package us.dot.its.jpo.ode.api.controllers.admin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -35,6 +36,7 @@ import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareUploadStatus;
 import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareDeviceType;
 import us.dot.its.jpo.ode.api.models.storage.FirmwareUploadUrl;
+import us.dot.its.jpo.ode.api.models.storage.ObuFirmwareModels.FileNameCheck;
 import us.dot.its.jpo.ode.api.models.storage.ObuFirmwareModels.Item;
 import us.dot.its.jpo.ode.api.models.storage.ObuFirmwareModels.ManufacturerOption;
 import us.dot.its.jpo.ode.api.models.storage.ObuFirmwareModels.ObjectPage;
@@ -100,6 +102,8 @@ class AdminObuFirmwareControllerTest {
                 .content(REQUEST_BODY)).andExpect(status().isForbidden());
         mockMvc.perform(post("/admin/obu-firmware/uploads/" + UUID.randomUUID() + "/complete"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", FILE_NAME)).andExpect(status().isForbidden());
         verifyNoInteractions(uploadService, uploadOptionsService);
     }
 
@@ -117,6 +121,47 @@ class AdminObuFirmwareControllerTest {
                 .andExpect(jsonPath("$.manufacturers[0].file_name_pattern").value("^pattern$"))
                 .andExpect(jsonPath("$.manufacturers[0].max_file_name_length").value(128))
                 .andExpect(jsonPath("$.manufacturers[0].example_file_name").value(FILE_NAME));
+    }
+
+    @Test
+    @WithMockUser
+    void checksFileNamesBeforeUploading() throws Exception {
+        when(permissionService.hasRole(UserRole.ADMIN)).thenReturn(true);
+        when(uploadService.checkFileName("Commsignia", FILE_NAME)).thenReturn(new FileNameCheck("Commsignia",
+                FILE_NAME, ObuFirmwareDeviceType.OBU, "ob4-generic", "y20.48.2-b228647", false, true));
+
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", FILE_NAME))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.file_name").value(FILE_NAME))
+                .andExpect(jsonPath("$.device_type").value("OBU"))
+                .andExpect(jsonPath("$.release_version").value("y20.48.2-b228647"))
+                .andExpect(jsonPath("$.writable_system_partition").value(false))
+                .andExpect(jsonPath("$.secure_boot").value(true));
+
+        when(uploadService.checkFileName("Commsignia", "rs4.tar.sig"))
+                .thenThrow(new IllegalArgumentException("Only OBU firmware can be uploaded here."));
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", "rs4.tar.sig"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only OBU firmware can be uploaded here."));
+
+        when(uploadService.checkFileName("Commsignia", "taken.tar.sig"))
+                .thenThrow(new FirmwareVersionAlreadyExistsException("already exists"));
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", "taken.tar.sig")).andExpect(status().isConflict());
+
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", "x".repeat(129))).andExpect(status().isBadRequest());
+        // Names the upload request would reject are rejected here too, before the service
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "Commsignia")
+                .param("file_name", " " + FILE_NAME + " ")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/admin/obu-firmware/file-name-check").param("manufacturer_name", "ota/Commsignia")
+                .param("file_name", FILE_NAME)).andExpect(status().isBadRequest());
+        verify(uploadService, never()).checkFileName("Commsignia", " " + FILE_NAME + " ");
+        verify(uploadService, never()).checkFileName("ota/Commsignia", FILE_NAME);
     }
 
     @Test
@@ -222,7 +267,8 @@ class AdminObuFirmwareControllerTest {
         var item = new Item("b2JqZWN0", "ota/Commsignia/" + FILE_NAME, "gcp", "17", "Commsignia", FILE_NAME,
                 ObuFirmwareDeviceType.OBU, "ob4-generic", "y20.48.2-b228647", false, true, 1024L,
                 Instant.parse("2026-10-15T12:00:00Z"), Instant.parse("2026-10-15T12:01:00Z"), null, "VERIFIED", 42,
-                true, Instant.parse("2026-10-15T12:02:00Z"), "admin", "VERIFIED");
+                true, Instant.parse("2026-10-15T12:02:00Z"), "admin", "VERIFIED",
+                "Read-only OBU firmware must use secure boot.");
         when(objectService.list(1, 25, "Commsignia", "y20", true, "file_name,desc"))
                 .thenReturn(new ObjectPage("gcp", true, List.of(item), 26));
 
@@ -238,7 +284,9 @@ class AdminObuFirmwareControllerTest {
                 .andExpect(jsonPath("$.objects[0].secure_boot").value(true))
                 .andExpect(jsonPath("$.objects[0].obu_firmware_id").value(42))
                 .andExpect(jsonPath("$.objects[0].published_at").value("2026-10-15T12:02:00Z"))
-                .andExpect(jsonPath("$.objects[0].verification_status").value("VERIFIED"));
+                .andExpect(jsonPath("$.objects[0].verification_status").value("VERIFIED"))
+                .andExpect(jsonPath("$.objects[0].unsupported_reason")
+                        .value("Read-only OBU firmware must use secure boot."));
 
         when(objectService.list(0, 100, null, null, null, "manufacturer,asc"))
                 .thenReturn(new ObjectPage(null, false, List.of(), 0));
