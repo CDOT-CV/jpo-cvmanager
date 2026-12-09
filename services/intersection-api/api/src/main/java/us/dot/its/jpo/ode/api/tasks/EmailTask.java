@@ -26,6 +26,7 @@ import us.dot.its.jpo.ode.api.accessors.notifications.active_notification.Active
 import us.dot.its.jpo.ode.api.config.SchedulingConfig;
 import us.dot.its.jpo.ode.api.emails.generators.IntersectionNotificationSummaryEmailGenerator;
 import us.dot.its.jpo.ode.api.models.MessageCount;
+import us.dot.its.jpo.ode.api.models.postgres.tables.IntersectionOrganization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.emails.EmailCategory;
 import us.dot.its.jpo.ode.api.models.emails.EmailContent;
@@ -183,20 +184,29 @@ public class EmailTask {
             return;
         }
         Map<String, List<String>> orgsByIntersection = new HashMap<>();
-        for (Object[] row : intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(
+        for (IntersectionOrganization assignment : intersectionOrganizationRepository.findAllByIntersectionNumbers(
                 newNotifications.stream().map(n -> String.valueOf(n.getIntersectionID())).distinct().toList())) {
-            orgsByIntersection.computeIfAbsent((String) row[0], k -> new ArrayList<>()).add((String) row[1]);
+            orgsByIntersection
+                    .computeIfAbsent(assignment.getIntersection().getIntersectionNumber(), k -> new ArrayList<>())
+                    .add(assignment.getOrganization().getName());
         }
 
         Set<String> notifiedOrgs = new TreeSet<>();
+        int skippedCount = 0;
+        Set<String> unassignedIntersections = new TreeSet<>();
         for (Notification notification : newNotifications) {
-            List<String> orgNames = orgsByIntersection.get(String.valueOf(notification.getIntersectionID()));
+            String intersectionNumber = String.valueOf(notification.getIntersectionID());
+            List<String> orgNames = orgsByIntersection.get(intersectionNumber);
             if (orgNames == null) {
-                log.debug("Skipping notification for intersection {} with no organization",
-                        notification.getIntersectionID());
+                skippedCount++;
+                unassignedIntersections.add(intersectionNumber);
                 continue;
             }
             notifiedOrgs.addAll(orgNames);
+        }
+        if (skippedCount > 0) {
+            log.warn("Skipped {} {} notification(s) for {} intersection(s) not assigned to any organization: {}",
+                    skippedCount, frequency, unassignedIntersections.size(), unassignedIntersections);
         }
 
         // The organizations each recipient is subscribed to, keyed by email

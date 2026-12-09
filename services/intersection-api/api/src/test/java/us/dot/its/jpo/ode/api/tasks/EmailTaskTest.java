@@ -31,6 +31,8 @@ import org.springframework.data.domain.PageRequest;
 import us.dot.its.jpo.conflictmonitor.monitor.models.notifications.ConnectionOfTravelNotification;
 import us.dot.its.jpo.conflictmonitor.monitor.models.notifications.Notification;
 import us.dot.its.jpo.ode.api.accessors.counts.CountsRepository;
+import us.dot.its.jpo.ode.api.models.postgres.tables.Intersection;
+import us.dot.its.jpo.ode.api.models.postgres.tables.IntersectionOrganization;
 import us.dot.its.jpo.ode.api.accessors.notifications.active_notification.ActiveNotificationRepository;
 import us.dot.its.jpo.ode.api.emails.generators.IntersectionNotificationSummaryEmailGenerator;
 import us.dot.its.jpo.ode.api.models.MessageCount;
@@ -48,6 +50,17 @@ import us.dot.its.jpo.ode.api.services.EmailService;
 
 @ExtendWith(MockitoExtension.class)
 public class EmailTaskTest {
+
+    private static IntersectionOrganization assignment(String intersectionNumber, String orgName) {
+        Intersection intersection = new Intersection();
+        intersection.setIntersectionNumber(intersectionNumber);
+        Organization organization = new Organization();
+        organization.setName(orgName);
+        IntersectionOrganization assignment = new IntersectionOrganization();
+        assignment.setIntersection(intersection);
+        assignment.setOrganization(organization);
+        return assignment;
+    }
 
     @Mock
     private EmailService emailService;
@@ -260,8 +273,8 @@ public class EmailTaskTest {
         emailTask.sendHourlyNotifications();
 
         List<EmailRecipient> recipients = List.of(new EmailRecipient("email", "name"));
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("2")))
-                .thenReturn(List.<Object[]>of(new Object[] { "2", "Org A" }));
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("2")))
+                .thenReturn(List.of(assignment("2", "Org A")));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
                 "Org A", EmailFrequency.ONCE_PER_HOUR)).thenReturn(recipients);
 
@@ -290,8 +303,8 @@ public class EmailTaskTest {
         emailTask.sendHourlyNotifications();
 
         List<EmailRecipient> recipients = Collections.emptyList();
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("2")))
-                .thenReturn(List.<Object[]>of(new Object[] { "2", "Org A" }));
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("2")))
+                .thenReturn(List.of(assignment("2", "Org A")));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
                 "Org A", EmailFrequency.ONCE_PER_HOUR)).thenReturn(recipients);
 
@@ -330,8 +343,8 @@ public class EmailTaskTest {
         emailTask.sendDailyNotifications();
 
         List<EmailRecipient> recipients = List.of(new EmailRecipient("email", "name"));
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("2")))
-                .thenReturn(List.<Object[]>of(new Object[] { "2", "Org A" }));
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("2")))
+                .thenReturn(List.of(assignment("2", "Org A")));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
                 "Org A", EmailFrequency.ONCE_PER_DAY)).thenReturn(recipients);
 
@@ -373,8 +386,8 @@ public class EmailTaskTest {
         emailTask.sendWeeklyNotifications();
 
         List<EmailRecipient> recipients = List.of(new EmailRecipient("email", "name"));
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("2")))
-                .thenReturn(List.<Object[]>of(new Object[] { "2", "Org A" }));
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("2")))
+                .thenReturn(List.of(assignment("2", "Org A")));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
                 "Org A", EmailFrequency.ONCE_PER_WEEK)).thenReturn(recipients);
 
@@ -416,8 +429,8 @@ public class EmailTaskTest {
         emailTask.sendMonthlyNotifications();
 
         List<EmailRecipient> recipients = List.of(new EmailRecipient("email", "name"));
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("2")))
-                .thenReturn(List.<Object[]>of(new Object[] { "2", "Org A" }));
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("2")))
+                .thenReturn(List.of(assignment("2", "Org A")));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
                 "Org A", EmailFrequency.ONCE_PER_MONTH)).thenReturn(recipients);
 
@@ -435,11 +448,11 @@ public class EmailTaskTest {
         Notification orgAOnly = createNotification("k2", "h2", "t2", 2, 2000);
         Notification unassigned = createNotification("k3", "h3", "t3", 3, 3000);
 
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("1", "2", "3")))
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("1", "2", "3")))
                 .thenReturn(List.of(
-                        new Object[] { "1", "Org A" },
-                        new Object[] { "1", "Org B" },
-                        new Object[] { "2", "Org A" }));
+                        assignment("1", "Org A"),
+                        assignment("1", "Org B"),
+                        assignment("2", "Org A")));
         List<EmailRecipient> orgARecipients = List.of(new EmailRecipient("a@example.com", null));
         List<EmailRecipient> orgBRecipients = List.of(new EmailRecipient("b@example.com", null));
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
@@ -470,12 +483,12 @@ public class EmailTaskTest {
         Notification orgAOnly = createNotification("k2", "h2", "t2", 2, 2000);
         Notification orgBOnly = createNotification("k3", "h3", "t3", 3, 3000);
 
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("1", "2", "3")))
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("1", "2", "3")))
                 .thenReturn(List.of(
-                        new Object[] { "1", "Org A" },
-                        new Object[] { "1", "Org B" },
-                        new Object[] { "2", "Org A" },
-                        new Object[] { "3", "Org B" }));
+                        assignment("1", "Org A"),
+                        assignment("1", "Org B"),
+                        assignment("2", "Org A"),
+                        assignment("3", "Org B")));
         EmailRecipient bothOrgs = new EmailRecipient("both@example.com", null);
         EmailRecipient orgAOnlyRecipient = new EmailRecipient("a@example.com", null);
         when(emailService.getUsersForNotificationTypeByOrganization(EmailCategory.INTERSECTION_NOTIFICATION_SUMMARY,
@@ -505,7 +518,7 @@ public class EmailTaskTest {
     @Test
     void testSendIntersectionNotificationSummariesSkipsUnassignedIntersections() {
         Notification unassigned = createNotification("k1", "h1", "t1", 9, 1000);
-        when(intersectionOrganizationRepository.findOrganizationNamesByIntersectionNumbers(List.of("9")))
+        when(intersectionOrganizationRepository.findAllByIntersectionNumbers(List.of("9")))
                 .thenReturn(List.of());
 
         emailTask.sendIntersectionNotificationSummaries(List.of(unassigned), EmailFrequency.ONCE_PER_HOUR);
