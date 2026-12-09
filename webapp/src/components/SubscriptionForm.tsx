@@ -54,9 +54,9 @@ export const subscriptionKey = (sub: EmailSubscription): string => `${sub.organi
 export const isSubscribed = (sub: EmailSubscription): boolean =>
   sub.immediate || sub.hourly || sub.daily || sub.weekly || sub.monthly
 
-// First frequency the email type supports, e.g. Daily for Daily Message Counts
+// Daily when the email type supports it, else its first supported frequency
 export const defaultFrequency = (sub: EmailSubscription): Frequency | undefined =>
-  FREQUENCIES.find((freq) => sub[freq.supportsKey])?.key
+  sub.supports_daily ? 'daily' : FREQUENCIES.find((freq) => sub[freq.supportsKey])?.key
 
 export const setSubscribed = (sub: EmailSubscription, subscribed: boolean): EmailSubscription => {
   const cleared = {
@@ -348,7 +348,6 @@ const SubscriptionForm = ({
                             <Checkbox
                               checked={current[freq.key] || false}
                               onChange={() => handleFrequencyToggle(key, freq.key)}
-                              disabled={!subscribed}
                               color="secondary"
                               size="small"
                             />

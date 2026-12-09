@@ -97,8 +97,11 @@ describe('SubscriptionForm helpers', () => {
     expect(groupByOrganization(sameName).map(([org]) => org)).toEqual([1, 2])
   })
 
-  it('subscribing selects the first supported frequency', () => {
-    expect(defaultFrequency(subscription({ supports_hourly: true, supports_daily: true }))).toEqual('hourly')
+  it('subscribing prefers Daily, else the first supported frequency', () => {
+    expect(defaultFrequency(subscription({ supports_hourly: true, supports_daily: true }))).toEqual('daily')
+    expect(
+      defaultFrequency(subscription({ supports_daily: false, supports_immediate: true, supports_hourly: true }))
+    ).toEqual('immediate')
     expect(setSubscribed(subscription({}), true)).toMatchObject({
       daily: true,
       immediate: false,
@@ -169,6 +172,19 @@ describe('SubscriptionForm per-organization layout', () => {
     expect(saved.find((sub) => sub.organization_id === 2)).toMatchObject({
       daily: false,
     })
+  })
+
+  it('ticking a frequency on an unsubscribed type subscribes it', async () => {
+    const onSave = renderForm([subscription({ organization_id: 1, organization: 'Org A' })])
+    const orgA = screen.getByRole('region', { name: 'Org A email subscriptions' })
+
+    fireEvent.click(within(orgA).getByRole('checkbox', { name: 'Daily' }))
+    expect(within(orgA).getByRole('checkbox', { name: 'Subscribe to Daily Message Counts for Org A' })).toBeChecked()
+    expect(within(orgA).getByText('Subscribed to 1 of 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(onSave.mock.calls[0][0][0]).toMatchObject({ organization_id: 1, daily: true })
   })
 
   it('treats organizations with the same name but different IDs separately', async () => {
