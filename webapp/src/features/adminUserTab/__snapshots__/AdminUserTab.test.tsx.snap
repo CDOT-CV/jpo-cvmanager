@@ -51,7 +51,7 @@ exports[`should take a snapshot 1`] = `
                   <input
                     aria-label="Search"
                     class="MuiInputBase-input MuiInput-input MuiInputBase-inputAdornedStart MuiInputBase-inputAdornedEnd css-mocked-MuiInputBase-input-MuiInput-input"
-                    id="mui-25"
+                    id="mui-11"
                     placeholder="Search"
                     type="text"
                     value=""
@@ -391,7 +391,7 @@ exports[`should take a snapshot 1`] = `
                     >
                       <tr
                         class="MuiTableRow-root css-mocked-MuiTableRow-root"
-                        style="height: 1225px;"
+                        style="height: 49px;"
                       >
                         <td
                           class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"

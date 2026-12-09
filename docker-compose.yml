@@ -186,7 +186,7 @@ services:
     profiles:
       - basic
       - cvmanager_postgres
-    image: flyway/flyway:10-alpine
+    image: flyway/flyway:13.13.0-alpine
     command: migrate
     volumes:
       - ./resources/db/migration:/flyway/sql

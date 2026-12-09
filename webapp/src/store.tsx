@@ -32,6 +32,7 @@ import { userApiSlice } from './features/api/userApiSlice'
 import { adminIntersectionApiSlice } from './features/api/adminIntersectionApiSlice'
 import { wzdxFeedApi } from './features/api/wzdxFeedApi'
 import { firmwareApiSlice } from './features/api/firmwareApiSlice'
+import { obuFirmwareApiSlice } from './features/api/obuFirmwareApiSlice'
 import mapSliceReducer from './pages/mapSlice'
 import timeSyncReducer from './generalSlices/timeSyncSlice'
 import haasSliceReducer from './generalSlices/haasAlertSlice'
@@ -74,6 +75,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
       [adminIntersectionApiSlice.reducerPath]: adminIntersectionApiSlice.reducer,
       [firmwareApiSlice.reducerPath]: firmwareApiSlice.reducer,
       [wzdxFeedApi.reducerPath]: wzdxFeedApi.reducer,
+      [obuFirmwareApiSlice.reducerPath]: obuFirmwareApiSlice.reducer,
     },
     preloadedState,
     middleware: (getDefaultMiddleware) =>
@@ -97,6 +99,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
         .concat(userApiSlice.middleware)
         .concat(adminIntersectionApiSlice.middleware)
         .concat(firmwareApiSlice.middleware)
+        .concat(obuFirmwareApiSlice.middleware)
         .concat(wzdxFeedApi.middleware),
     devTools: true,
   })

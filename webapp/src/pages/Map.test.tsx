@@ -1,5 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import fetchMock from 'jest-fetch-mock'
+import { beforeEach, vi } from 'vitest'
+import RsuApi from '../apis/rsu-api'
 import Map from './Map'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -9,6 +11,10 @@ import { replaceChaoticIds } from '../utils/test-utils'
 import EnvironmentVars from '../EnvironmentVars'
 import { toggleLayerActive } from './mapSlice'
 import { WZDX_LINE_LAYER_ID } from '../components/map-layers/WzdxMapLayer'
+
+beforeEach(() => {
+    vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [] })
+})
 
 const WZDX_FEED_URL = `${EnvironmentVars.CVIZ_API_SERVER_URL}/wzdx-feed`
 

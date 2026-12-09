@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { PayloadAction, createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import { RootState } from '../../store'
 import { MessageType } from '../../models/RsuApi'
 import dayjs from 'dayjs'
+import { changeOrganization, changeOrganizationName, logout } from '../../generalSlices/userSlice'
+import { emptyFleetFilters, type FleetFilters } from '../rsu-health/fleet-filters'
 
 const initialState = {
   countsMsgType: 'BSM' as MessageType,
@@ -11,6 +13,7 @@ const initialState = {
   displayCounts: false,
   displayRsuErrors: false,
   menuSelection: [],
+  fleetFilters: emptyFleetFilters,
 }
 
 export const toggleMapMenuSelection = createAsyncThunk(
@@ -55,6 +58,9 @@ export const menuSlice = createSlice({
     value: initialState,
   },
   reducers: {
+    setFleetFilters: (state, action: PayloadAction<Partial<FleetFilters>>) => {
+      state.value.fleetFilters = { ...(state.value.fleetFilters ?? emptyFleetFilters), ...action.payload }
+    },
     setCountsMsgType: (state, action: PayloadAction<MessageType>) => {
       state.value.countsMsgType = action.payload
     },
@@ -73,13 +79,19 @@ export const menuSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(toggleMapMenuSelection.fulfilled, (state, action) => {
-      state.value.menuSelection = action.payload
-    })
+    builder
+      .addCase(toggleMapMenuSelection.fulfilled, (state, action) => {
+        state.value.menuSelection = action.payload
+      })
+      .addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
+        state.value.fleetFilters = emptyFleetFilters
+      })
   },
 })
 
-export const { setCountsMsgType, setCountsStartDate, setCountsEndDate, setDisplay } = menuSlice.actions
+export const { setFleetFilters, setCountsMsgType, setCountsStartDate, setCountsEndDate, setDisplay } = menuSlice.actions
+
+export const selectFleetFilters = (state: RootState) => state.menu.value.fleetFilters ?? emptyFleetFilters
 
 export const selectLoading = (state: RootState) => state.menu.loading
 export const selectCountsMsgType = (state: RootState) => state.menu.value.countsMsgType
