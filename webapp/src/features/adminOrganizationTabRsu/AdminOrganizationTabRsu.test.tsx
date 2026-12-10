@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
 import { vi } from 'vitest'
@@ -40,6 +40,9 @@ const mockOrgRsus = (rsus: ReturnType<typeof orgRsu>[] | undefined, success = tr
 }
 
 const lastConfirm = () => vi.mocked(confirmAlert).mock.calls.at(-1)![0] as any
+
+// Renders the confirmation's IP lists so tests can check which RSUs fall under each heading
+const renderConfirmDetails = () => render(lastConfirm().childrenElement())
 
 const renderTab = () =>
   render(
@@ -117,6 +120,9 @@ describe('AdminOrganizationTabRsu org-wide RSU option changes', () => {
 
     await waitFor(() => expect(confirmAlert).toHaveBeenCalled())
     expect(lastConfirm().message).toContain(`None of the RSUs in this organization are owned by ${ORG}`)
+    renderConfirmDetails()
+    expect(screen.queryByTestId('org-rsu-change-updated')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('org-rsu-change-skipped')).getByText('10.0.0.1 (Other Org)')).toBeInTheDocument()
     lastConfirm().buttons[0].onClick()
     expect(updateOrgSnmpMonitoring).not.toHaveBeenCalled()
   })
@@ -129,7 +135,13 @@ describe('AdminOrganizationTabRsu org-wide RSU option changes', () => {
     fireEvent.click(screen.getByText('Enable TIM Deposit'))
 
     await waitFor(() => expect(confirmAlert).toHaveBeenCalled())
-    expect(lastConfirm().message).toContain('all 2 RSU(s)')
+    expect(lastConfirm().message).toContain('every RSU in this organization')
+    renderConfirmDetails()
+    const updated = within(screen.getByTestId('org-rsu-change-updated'))
+    expect(updated.getByText('Will be updated (2)')).toBeInTheDocument()
+    expect(updated.getByText('10.0.0.1')).toBeInTheDocument()
+    expect(updated.getByText('10.0.0.2')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-rsu-change-skipped')).not.toBeInTheDocument()
     lastConfirm().buttons[0].onClick()
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('TIM ok'))
@@ -146,8 +158,13 @@ describe('AdminOrganizationTabRsu org-wide RSU option changes', () => {
 
     await waitFor(() => expect(confirmAlert).toHaveBeenCalled())
     expect(lastConfirm().title).toBe('Disable SNMP Monitoring')
-    expect(lastConfirm().message).toContain(`Only the 1 RSU(s) owned by ${ORG} will be updated`)
-    expect(lastConfirm().message).toContain('1 RSU(s) owned by other organizations will not be changed')
+    expect(lastConfirm().message).toContain(`Only the RSUs owned by ${ORG} will be updated`)
+    expect(lastConfirm().message).toContain('RSUs owned by other organizations will not be changed')
+    renderConfirmDetails()
+    expect(within(screen.getByTestId('org-rsu-change-updated')).getByText('10.0.0.1')).toBeInTheDocument()
+    const skipped = within(screen.getByTestId('org-rsu-change-skipped'))
+    expect(skipped.getByText('Owned by other organizations, will not change (1)')).toBeInTheDocument()
+    expect(skipped.getByText('10.0.0.2 (Other Org)')).toBeInTheDocument()
     lastConfirm().buttons[0].onClick()
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Failed to update RSUs'))

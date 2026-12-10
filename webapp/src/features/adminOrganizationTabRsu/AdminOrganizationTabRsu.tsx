@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import AdminTable from '../../components/AdminTable'
-import { Button, Typography, useTheme } from '@mui/material'
+import { Box, Button, Typography, useTheme } from '@mui/material'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -46,6 +46,42 @@ interface AdminOrganizationTabRsuProps {
   tableData: AdminOrgRsu[]
   updateTableData: (orgname: string) => void
 }
+
+// Lists which RSUs an org-wide option change will and will not touch, shown under the confirmation message
+export const OrgRsuChangeDetails = ({
+  ownedRsus,
+  nonOwnedRsus,
+}: {
+  ownedRsus: AdminOrgRsu[]
+  nonOwnedRsus: AdminOrgRsu[]
+}) => (
+  <Box sx={{ mt: 2, maxHeight: 240, overflowY: 'auto', textAlign: 'left' }}>
+    {ownedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-updated">
+        <Typography variant="subtitle2">Will be updated ({ownedRsus.length})</Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {ownedRsus.map((rsu) => (
+            <li key={rsu.ip}>{rsu.ip}</li>
+          ))}
+        </Box>
+      </Box>
+    )}
+    {nonOwnedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-skipped">
+        <Typography variant="subtitle2">
+          Owned by other organizations, will not change ({nonOwnedRsus.length})
+        </Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {nonOwnedRsus.map((rsu) => (
+            <li key={rsu.ip}>
+              {rsu.ip} ({rsu.owner_organization})
+            </li>
+          ))}
+        </Box>
+      </Box>
+    )}
+  </Box>
+)
 
 const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   const { selectedOrg, selectedOrgEmail, updateTableData } = props
@@ -224,43 +260,49 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     }
 
     const ownedRsus = orgRsus.filter((rsu) => rsu.owner_organization === selectedOrg)
-    const nonOwnedRsuCount = orgRsus.length - ownedRsus.length
+    const nonOwnedRsus = orgRsus.filter((rsu) => rsu.owner_organization !== selectedOrg)
+    const details = () => <OrgRsuChangeDetails ownedRsus={ownedRsus} nonOwnedRsus={nonOwnedRsus} />
 
     if (ownedRsus.length === 0) {
       confirmAlert(
         Options(
           title,
-          nonOwnedRsuCount === 0
+          nonOwnedRsus.length === 0
             ? 'This organization has no RSUs to update.'
             : `None of the RSUs in this organization are owned by ${selectedOrg}, so no RSUs will be updated. Only the owner organization can change these settings.`,
-          [{ label: 'OK', onClick: () => {} }]
+          [{ label: 'OK', onClick: () => {} }],
+          details
         )
       )
       return
     }
 
     const message =
-      nonOwnedRsuCount === 0
-        ? `Are you sure? This will change the value on all ${ownedRsus.length} RSU(s) in this organization and overwrite any previous settings.`
-        : `Only the ${ownedRsus.length} RSU(s) owned by ${selectedOrg} will be updated. ` +
-          `${nonOwnedRsuCount} RSU(s) owned by other organizations will not be changed. ` +
+      nonOwnedRsus.length === 0
+        ? 'Are you sure? This will change the value on every RSU in this organization and overwrite any previous settings.'
+        : `Only the RSUs owned by ${selectedOrg} will be updated; RSUs owned by other organizations will not be changed. ` +
           'Are you sure you want to overwrite the previous settings on the owned RSUs?'
 
     confirmAlert(
-      Options(title, message, [
-        {
-          label: 'Yes',
-          onClick: () =>
-            updateOwnedRsus().then((data: any) => {
-              if (data.payload?.success) {
-                toast.success(data.payload.message)
-              } else {
-                toast.error(data.payload?.message ?? 'Failed to update RSUs')
-              }
-            }),
-        },
-        { label: 'No', onClick: () => {} },
-      ])
+      Options(
+        title,
+        message,
+        [
+          {
+            label: 'Yes',
+            onClick: () =>
+              updateOwnedRsus().then((data: any) => {
+                if (data.payload?.success) {
+                  toast.success(data.payload.message)
+                } else {
+                  toast.error(data.payload?.message ?? 'Failed to update RSUs')
+                }
+              }),
+          },
+          { label: 'No', onClick: () => {} },
+        ],
+        details
+      )
     )
   }
 
