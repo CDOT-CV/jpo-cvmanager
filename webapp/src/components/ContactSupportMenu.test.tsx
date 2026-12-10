@@ -11,10 +11,10 @@ import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../styles'
 import { BrowserRouter } from 'react-router-dom'
 
-function renderMenu(getAccessToken?: () => Promise<string | undefined>) {
+function renderMenu(getAccessToken?: () => Promise<string | undefined>, storedToken?: string) {
   return render(
     <ThemeProvider theme={testTheme}>
-      <Provider store={setupStore({})}>
+      <Provider store={setupStore(storedToken ? { user: { value: { authLoginData: { token: storedToken } } } } : {})}>
         <BrowserRouter>
           <ContactSupportMenu getAccessToken={getAccessToken} />
         </BrowserRouter>
@@ -40,13 +40,16 @@ it('should take a snapshot', () => {
 })
 
 it.each([
-  { enabled: false, successCount: 1 },
-  { enabled: true, successCount: 1 },
-  { enabled: false, successCount: 0 },
-])('submits with reCAPTCHA enabled=$enabled and $successCount emails sent', async ({ enabled, successCount }) => {
+  { flow: 'access request', enabled: false, successCount: 1 },
+  { flow: 'access request', enabled: true, successCount: 1 },
+  { flow: 'access request', enabled: false, successCount: 0 },
+  { flow: 'Help page', enabled: true, successCount: 1 },
+  { flow: 'Help page', enabled: true, successCount: 0 },
+])('$flow with reCAPTCHA enabled=$enabled and emails sent=$successCount', async ({ flow, enabled, successCount }) => {
   const apiUrl = EnvironmentVars.CVIZ_API_SERVER_URL
   const execute = vi.fn().mockResolvedValue('assessment-token')
-  const getAccessToken = vi.fn().mockResolvedValue('active-keycloak-token')
+  const getAccessToken = flow === 'access request' ? vi.fn().mockResolvedValue('active-keycloak-token') : undefined
+  const verificationRequired = Boolean(getAccessToken) && enabled
   vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', String(enabled))
   vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', enabled ? 'test-site-key' : '')
   EnvironmentVars.CVIZ_API_SERVER_URL = 'http://localhost:8089'
@@ -62,10 +65,10 @@ it.each([
 
   const findScript = () => document.querySelector('script[src*="google.com/recaptcha/enterprise.js"]')
   try {
-    renderMenu(getAccessToken)
+    renderMenu(getAccessToken, 'stored-keycloak-token')
     fireEvent.click(screen.getByRole('button', { name: 'Contact Support' }))
     const disclosure = screen.queryByText('This site is protected by reCAPTCHA')
-    if (enabled) {
+    if (verificationRequired) {
       expect(disclosure).toBeVisible()
     } else {
       expect(disclosure).not.toBeInTheDocument()
@@ -78,7 +81,7 @@ it.each([
     expect(await screen.findByRole('button', { name: 'Sending...' })).toBeDisabled()
     expect(screen.getByRole('progressbar')).toBeVisible()
 
-    if (enabled) {
+    if (verificationRequired) {
       const script = await waitFor(() => {
         const script = findScript()
         if (!script) throw new Error('reCAPTCHA script was not loaded')
@@ -91,9 +94,11 @@ it.each([
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     const request = fetchMock.mock.calls[0][0] as Request
-    expect(request.headers.get('Authorization')).toBe('Bearer active-keycloak-token')
-    expect(request.headers.get('Recaptcha-Token')).toBe(enabled ? 'assessment-token' : null)
-    if (!enabled) {
+    expect(request.headers.get('Authorization')).toBe(
+      getAccessToken ? 'Bearer active-keycloak-token' : 'Bearer stored-keycloak-token'
+    )
+    expect(request.headers.get('Recaptcha-Token')).toBe(verificationRequired ? 'assessment-token' : null)
+    if (!verificationRequired) {
       expect(execute).not.toHaveBeenCalled()
       expect(findScript()).toBeNull()
     }

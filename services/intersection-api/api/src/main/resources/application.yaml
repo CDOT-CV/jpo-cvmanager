@@ -134,6 +134,7 @@ enable:
   report: ${INTERSECTION_API_ENABLE_REPORTS:true}
   haas: ${INTERSECTION_API_ENABLE_HAAS:true}
   asn1-decoder: ${INTERSECTION_API_ENABLE_ASN1_DECODER:true}
+  wzdx-feed: ${ENABLE_WZDX_FEATURES:false}
 
 # Processed RSU message query settings. Standalone defaults match the historical Python API.
 geo-query:
@@ -233,6 +234,10 @@ bucket4j:
             - capacity: ${TIMESYNC_RATE_LIMIT_PER_INSTANCE:18000}
               time: 1
               unit: hours
+
+wzdx-feed:
+  base-url: https://${WZDX_ENDPOINT}
+  api-key: ${WZDX_API_KEY}
 
 snmp:
   request-timeout: ${SNMP_REQUEST_TIMEOUT:5s}

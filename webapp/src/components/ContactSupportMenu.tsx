@@ -49,7 +49,8 @@ const ContactSupportMenu = ({ getAccessToken }: Props) => {
         recaptchaToken,
       }).unwrap()
 
-      if (!(response.successCount > 0 && response.failureCount === 0)) {
+      // Nothing sent and nothing failed means no one received the request.
+      if (!(response.failureCount === 0 && response.successCount > 0)) {
         toast.error('Failed to send support request')
         return
       }
