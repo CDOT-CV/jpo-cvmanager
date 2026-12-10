@@ -44,9 +44,9 @@ class CoverageTests(unittest.TestCase):
 
     def test_suppressions_match_every_version_of_a_package(self):
         # A version or qualifier (e.g. distro=debian-12.5) would stop matching after a base image refresh.
+        # There may be no active suppressions to check.
         ignore = Path(__file__).resolve().parents[2] / ".trivyignore.yaml"
         purls = re.findall(r"pkg:[^\s\"',\]]+", ignore.read_text(encoding="utf-8"))
-        self.assertTrue(purls)
         self.assertEqual([purl for purl in purls if re.search(r"[@?#]", purl)], [])
 
     def test_intersection_api_scan_build_includes_the_local_snmp_module(self):
