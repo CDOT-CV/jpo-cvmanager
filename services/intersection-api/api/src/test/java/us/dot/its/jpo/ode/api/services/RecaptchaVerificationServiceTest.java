@@ -21,6 +21,7 @@ import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
@@ -97,11 +98,33 @@ class RecaptchaVerificationServiceTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+            "'', test-site-key, localhost, 0.5",
+            "test-project, '', localhost, 0.5",
+            "test-project, test-site-key, '', 0.5",
+            "test-project, test-site-key, localhost, 0",
+            "test-project, test-site-key, localhost, 1.1"
+    })
+    void rejectsInvalidConfigurationWithoutCallingGoogle(String projectId, String siteKey, String hostname,
+            double minimumScore) {
+        verifier = new RecaptchaVerificationService(
+                new RecaptchaVerificationService.Settings(true, projectId, siteKey, hostname, minimumScore),
+                client, clientProvider);
+
+        assertRejected("test-token", HttpStatus.SERVICE_UNAVAILABLE);
+        verifyNoInteractions(clientProvider);
+        server.verify();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {
+            "{\"riskAnalysis\":{\"score\":0.9}}",
             "{\"tokenProperties\":{\"valid\":false,\"invalidReason\":\"DUPE\"}}",
             "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"other.example\",\"action\":\"access_request\"},\"riskAnalysis\":{\"score\":0.9}}",
             "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"localhost\",\"action\":\"other_form\"},\"riskAnalysis\":{\"score\":0.9}}",
-            "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"localhost\",\"action\":\"access_request\"},\"riskAnalysis\":{\"score\":0.3}}"
+            "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"localhost\",\"action\":\"access_request\"}}",
+            "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"localhost\",\"action\":\"access_request\"},\"riskAnalysis\":{\"score\":0.3}}",
+            "{\"tokenProperties\":{\"valid\":true,\"hostname\":\"localhost\",\"action\":\"access_request\"},\"riskAnalysis\":{\"score\":1.1}}"
     })
     void rejectsInvalidAssessmentOrLowScore(String response) {
         server.expect(requestTo(ASSESSMENTS)).andRespond(withSuccess(response, MediaType.APPLICATION_JSON));

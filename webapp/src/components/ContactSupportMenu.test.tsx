@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import fetchMock from 'jest-fetch-mock'
-import { vi } from 'vitest'
+import toast from 'react-hot-toast'
+import { afterEach, vi } from 'vitest'
 import EnvironmentVars from '../EnvironmentVars'
 import ContactSupportMenu from './ContactSupportMenu'
 import { replaceChaoticIds } from '../utils/test-utils'
@@ -22,6 +23,17 @@ function renderMenu(getAccessToken?: () => Promise<string | undefined>) {
   )
 }
 
+function fillSupportForm() {
+  fireEvent.change(screen.getByLabelText('Your Email'), { target: { value: 'user@example.com' } })
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Access request' } })
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Please grant access.' } })
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
 it('should take a snapshot', () => {
   const { container } = renderMenu()
   expect(replaceChaoticIds(container)).toMatchSnapshot()
@@ -32,13 +44,11 @@ it.each([
   { enabled: true, successCount: 1 },
   { enabled: false, successCount: 0 },
 ])('submits with reCAPTCHA enabled=$enabled and $successCount emails sent', async ({ enabled, successCount }) => {
-  const originalEnabled = EnvironmentVars.ENABLE_SUPPORT_REQUEST_RECAPTCHA
-  const siteKey = EnvironmentVars.RECAPTCHA_SITE_KEY
   const apiUrl = EnvironmentVars.CVIZ_API_SERVER_URL
   const execute = vi.fn().mockResolvedValue('assessment-token')
   const getAccessToken = vi.fn().mockResolvedValue('active-keycloak-token')
-  EnvironmentVars.ENABLE_SUPPORT_REQUEST_RECAPTCHA = enabled
-  EnvironmentVars.RECAPTCHA_SITE_KEY = enabled ? 'test-site-key' : ''
+  vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', String(enabled))
+  vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', enabled ? 'test-site-key' : '')
   EnvironmentVars.CVIZ_API_SERVER_URL = 'http://localhost:8089'
   vi.stubGlobal('grecaptcha', { enterprise: { ready: (run: () => void) => run(), execute } })
   fetchMock.resetMocks()
@@ -60,9 +70,7 @@ it.each([
     } else {
       expect(disclosure).not.toBeInTheDocument()
     }
-    fireEvent.change(screen.getByLabelText('Your Email'), { target: { value: 'user@example.com' } })
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Access request' } })
-    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Please grant access.' } })
+    fillSupportForm()
     expect(findScript()).toBeNull()
 
     const submit = screen.getByRole('button', { name: 'Send Email' })
@@ -102,11 +110,36 @@ it.each([
     }
   } finally {
     findScript()?.remove()
-    EnvironmentVars.ENABLE_SUPPORT_REQUEST_RECAPTCHA = originalEnabled
-    EnvironmentVars.RECAPTCHA_SITE_KEY = siteKey
     EnvironmentVars.CVIZ_API_SERVER_URL = apiUrl
     fetchMock.resetMocks()
     fetchMock.dontMock()
     vi.unstubAllGlobals()
   }
+})
+
+it('disables sending when reCAPTCHA is enabled without a site key', () => {
+  vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', 'true')
+  vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', undefined)
+
+  renderMenu(vi.fn())
+  fireEvent.click(screen.getByRole('button', { name: 'Contact Support' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Human verification is currently unavailable.')
+  expect(screen.getByRole('button', { name: 'Send Email' })).toBeDisabled()
+})
+
+it('asks the user to sign in again when there is no access token', async () => {
+  vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', 'true')
+  vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', 'test-site-key')
+  const showError = vi.spyOn(toast, 'error').mockReturnValue('expired-session')
+
+  renderMenu(vi.fn().mockResolvedValue(undefined))
+  fireEvent.click(screen.getByRole('button', { name: 'Contact Support' }))
+  fillSupportForm()
+  fireEvent.click(screen.getByRole('button', { name: 'Send Email' }))
+
+  await waitFor(() =>
+    expect(showError).toHaveBeenCalledWith('Your sign-in session has expired. Sign in again to contact support.')
+  )
+  expect(screen.getByLabelText('Message')).toHaveValue('Please grant access.')
 })
