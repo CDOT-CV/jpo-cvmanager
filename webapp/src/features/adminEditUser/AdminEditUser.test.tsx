@@ -48,10 +48,12 @@ const renderComponent = () =>
     </ThemeProvider>
   )
 
-const loadUser = (organizations = [
-  { organization: 'Alpha', role: 'USER' },
-  { organization: 'Beta', role: 'ADMIN' },
-]) => {
+const loadUser = (
+  organizations = [
+    { organization: 'Alpha', role: 'USER' },
+    { organization: 'Beta', role: 'ADMIN' },
+  ]
+) => {
   mocks.isLoading = false
   mocks.userInfo = {
     email: 'user@example.com',
@@ -71,10 +73,12 @@ const openSelect = (index: number) => {
   return screen.getByRole('listbox')
 }
 
-const loadNumericUser = (organizations = [
-  { organization: 101, role: 'USER' },
-  { organization: 202, role: 'ADMIN' },
-]) => {
+const loadNumericUser = (
+  organizations = [
+    { organization: 101, role: 'USER' },
+    { organization: 202, role: 'ADMIN' },
+  ]
+) => {
   mocks.isLoading = false
   mocks.userInfo = {
     email: 'user@example.com',
@@ -236,9 +240,7 @@ describe('AdminEditUser', () => {
     await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(4))
     submitForm()
 
-    await waitFor(() =>
-      expect(mocks.patchUser).toHaveBeenCalledWith({ email: 'user@example.com', patch: {} })
-    )
+    await waitFor(() => expect(mocks.patchUser).toHaveBeenCalledWith({ email: 'user@example.com', patch: {} }))
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/users'))
   })
 

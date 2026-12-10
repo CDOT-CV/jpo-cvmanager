@@ -434,7 +434,7 @@ jobs:
             --network host \
             -v "$GITHUB_WORKSPACE/resources/db/migration:/flyway/sql" \
             -v "$GITHUB_WORKSPACE/resources/db/flyway.toml:/flyway/conf/flyway.toml" \
-            flyway/flyway:10-alpine \
+            flyway/flyway:13.13.0-alpine \
             -url=jdbc:postgresql://localhost:5432/postgres \
             -user=postgres \
             -password=postgres \
@@ -446,7 +446,7 @@ jobs:
             --network host \
             -v "$GITHUB_WORKSPACE/resources/db/migration:/flyway/sql" \
             -v "$GITHUB_WORKSPACE/resources/db/flyway.toml:/flyway/conf/flyway.toml" \
-            flyway/flyway:10-alpine \
+            flyway/flyway:13.13.0-alpine \
             -url=jdbc:postgresql://localhost:5432/postgres \
             -user=postgres \
             -password=postgres \
