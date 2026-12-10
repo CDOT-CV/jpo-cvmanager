@@ -11,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityNotFoundException;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailCategory;
 import us.dot.its.jpo.ode.api.models.emails.EmailContent;
@@ -195,11 +196,9 @@ public class EmailService {
      * @throws AccessDeniedException when no user has the given email
      */
     public boolean isSuperUser(String userEmail) {
-        User user = userRepository.findByEmail(userEmail);
-        if (user == null) {
-            throw new AccessDeniedException("User not found");
-        }
-        return Boolean.TRUE.equals(user.getSuperUser());
+        return userRepository.findByEmail(userEmail)
+                .map(user -> Boolean.TRUE.equals(user.getSuperUser()))
+                .orElseThrow(() -> new AccessDeniedException("User not found"));
     }
 
     /**
@@ -331,7 +330,6 @@ public class EmailService {
         List<UserEmailNotification> currentSubscriptions = userEmailNotificationRepository
                 .findNotificationsByUser(userEmail);
         List<EmailType> allEmailTypes = emailTypeRepository.findAll();
-        User user = userRepository.findByEmail(userEmail);
         List<UserEmailNotificationDto> validRequestedSubscriptions = filterValidSubscriptionsForUser(
                 requestedSubscriptions, orgRoles, isSuperUser, allEmailTypes);
 
@@ -349,6 +347,11 @@ public class EmailService {
                 : organizationRepository.findAllById(organizationIdsToAdd)
                 .stream()
                 .collect(Collectors.toMap(Organization::getId, org -> org));
+        // Only needed to create new rows, and looked up after validation so an
+        // invalid request fails before any database work
+        User user = subscriptionsToAdd.isEmpty() ? null
+                : userRepository.findByEmail(userEmail)
+                        .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
         List<UserEmailNotification> addedSubscriptions = subscriptionsToAdd.stream()
                 .map(subDto -> {

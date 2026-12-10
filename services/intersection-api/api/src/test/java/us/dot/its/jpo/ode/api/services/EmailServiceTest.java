@@ -17,7 +17,6 @@ import us.dot.its.jpo.ode.api.models.emails.EmailSendResponse;
 import us.dot.its.jpo.ode.api.models.emails.UserEmailNotificationDto;
 import us.dot.its.jpo.ode.api.models.emails.contents.ApiErrorEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.FirmwareUpgradeFailureEmailContents;
-import us.dot.its.jpo.ode.api.models.emails.contents.IntersectionNotificationSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.postgres.tables.EmailType;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
@@ -35,6 +34,7 @@ import us.dot.its.jpo.ode.api.repositories.UserEmailNotificationRepository;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,7 +45,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import us.dot.its.jpo.ode.api.repositories.EmailTypeRepository;
 import us.dot.its.jpo.ode.api.repositories.UserOrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.UserRepository;
-
 
 import static org.mockito.ArgumentMatchers.eq;
 
@@ -59,8 +58,6 @@ class EmailServiceTest {
     private EmailTypeRepository emailTypeRepository;
     @Mock
     private UserEmailNotificationRepository userEmailNotificationRepository;
-    @Mock
-    private IntersectionNotificationSummaryEmailGenerator intersectionNotificationSummaryEmailGenerator;
     @Mock
     private UserRepository userRepository;
     @Mock
@@ -455,6 +452,7 @@ class EmailServiceTest {
         List<UserEmailNotification> emailSubscriptions = SUBSCRIPTION_LIST;
 
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(emailSubscriptions);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false, List.of(SUPPORT_REQUEST_DTO,
@@ -502,7 +500,7 @@ class EmailServiceTest {
                 VALID_EMAIL_TYPES.get(2), TEST_ORG)).thenReturn(dailyMessageCounts);
         when(userEmailNotificationMapper.toEntity(accessRequestDto, TEST_USER,
                 VALID_EMAIL_TYPES.get(3), TEST_ORG)).thenReturn(accessRequests);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
@@ -568,7 +566,7 @@ class EmailServiceTest {
         when(userEmailNotificationMapper.toEntity(intersectionNotificationSummaryDto, TEST_USER,
                 VALID_EMAIL_TYPES.get(1), TEST_ORG))
                 .thenReturn(intersectionNotificationSummaries);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
@@ -634,7 +632,7 @@ class EmailServiceTest {
         when(userEmailNotificationMapper.toEntity(intersectionNotificationSummaryDto, TEST_USER,
                 SUBSCRIPTION_LIST.get(1).getEmailType(), TEST_ORG))
                 .thenReturn(intersectionNotificationSummaries);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findByEmailType("Support Requests"))
                 .thenReturn(SUBSCRIPTION_LIST.get(0).getEmailType());
         when(emailTypeRepository.findByEmailType("Intersection Notification Summary"))
@@ -712,7 +710,7 @@ class EmailServiceTest {
                 VALID_EMAIL_TYPES.get(2), TEST_ORG)).thenReturn(dailyMessageCounts);
         when(userEmailNotificationMapper.toEntity(accessRequestDto, TEST_USER,
                 VALID_EMAIL_TYPES.get(3), TEST_ORG)).thenReturn(accessRequests);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
@@ -806,7 +804,7 @@ class EmailServiceTest {
                 SUBSCRIPTION_LIST.get(2).getEmailType(), TEST_ORG)).thenReturn(dailyMessageCounts);
         when(userEmailNotificationMapper.toEntity(accessRequestDto, TEST_USER, SUBSCRIPTION_LIST.get(3).getEmailType(), TEST_ORG))
                 .thenReturn(accessRequests);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(emailTypeRepository.findByEmailType("Support Requests"))
                 .thenReturn(SUBSCRIPTION_LIST.get(0).getEmailType());
         when(emailTypeRepository.findByEmailType("Intersection Notification Summary"))
@@ -851,6 +849,7 @@ class EmailServiceTest {
         EmailType userType = createEmailType("User Notifications", "desc", "user",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(userType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         // subscribed=false (all frequency flags false) → nothing is added, no exception
@@ -874,6 +873,7 @@ class EmailServiceTest {
         operatorType.setOrganizationScoped(true);
         operatorType.setSupportsImmediate(true);
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
@@ -889,6 +889,7 @@ class EmailServiceTest {
         EmailType adminType = createEmailType("Admin Notifications", "desc", "admin",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
@@ -909,6 +910,7 @@ class EmailServiceTest {
         operatorType.setOrganizationScoped(true);
         operatorType.setSupportsImmediate(true);
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
@@ -925,6 +927,7 @@ class EmailServiceTest {
         EmailType adminType = createEmailType("Admin Notifications", "desc", "admin",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
@@ -940,6 +943,7 @@ class EmailServiceTest {
         EmailType adminType = createEmailType("Admin Notifications", "desc", "admin",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(adminType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Admin Notifications", "Test Org", 1, "desc", "admin",
@@ -961,6 +965,7 @@ class EmailServiceTest {
         operatorType.setOrganizationScoped(true);
         operatorType.setSupportsImmediate(true);
         when(emailTypeRepository.findAll()).thenReturn(List.of(operatorType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Operator Notifications", "Test Org", 1, "desc", "operator",
@@ -978,6 +983,7 @@ class EmailServiceTest {
         EmailType emailType = createEmailType("Daily Only", "desc", "user",
                 false, false, true, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Daily Only", "Test Org", 1, "desc", "user",
@@ -994,6 +1000,7 @@ class EmailServiceTest {
         EmailType emailType = createEmailType("Immediate Only", "desc", "user",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
@@ -1010,6 +1017,7 @@ class EmailServiceTest {
         EmailType emailType = createEmailType("Immediate Only", "desc", "user",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
@@ -1026,6 +1034,7 @@ class EmailServiceTest {
         EmailType emailType = createEmailType("Immediate Only", "desc", "user",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
@@ -1042,6 +1051,7 @@ class EmailServiceTest {
         EmailType emailType = createEmailType("Immediate Only", "desc", "user",
                 true, false, false, false, false);
         when(emailTypeRepository.findAll()).thenReturn(List.of(emailType));
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
 
         UserEmailNotificationDto dto = new UserEmailNotificationDto("Immediate Only", "Test Org", 1, "desc", "user",
@@ -1057,6 +1067,7 @@ class EmailServiceTest {
     void testFilterValidSubscriptions_EmptySubscriptionList_ReturnsZero() {
         when(emailTypeRepository.findAll()).thenReturn(List.of());
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, USER_ORG_ROLES, false, List.of());
         verify(userEmailNotificationRepository, never()).saveAll(anyList());
@@ -1120,7 +1131,7 @@ class EmailServiceTest {
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL))
                 .thenReturn(List.of(existingTestOrgCounts));
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(organizationRepository.findAllById(List.of(OTHER_ORG_ID))).thenReturn(List.of(otherOrg));
         when(userEmailNotificationMapper.toEntity(otherOrgCountsDto, TEST_USER, VALID_EMAIL_TYPES.get(2), otherOrg))
                 .thenReturn(newOtherOrgCounts);
@@ -1287,7 +1298,7 @@ class EmailServiceTest {
         UserEmailNotification entity = new UserEmailNotification();
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationMapper.toEntity(dto, TEST_USER, supportRequests, null)).thenReturn(entity);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false, List.of(dto));
@@ -1321,7 +1332,7 @@ class EmailServiceTest {
         UserEmailNotification entity = new UserEmailNotification();
         when(emailTypeRepository.findAll()).thenReturn(List.of(supportRequests));
         when(userEmailNotificationRepository.findNotificationsByUser(TEST_EMAIL)).thenReturn(List.of());
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(TEST_USER);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
         when(userEmailNotificationMapper.toEntity(dto, TEST_USER, supportRequests, null)).thenReturn(entity);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, Map.of(), true, List.of(dto));
@@ -1373,14 +1384,21 @@ class EmailServiceTest {
     void testIsSuperUser_ReadsFlagFromDatabase() {
         User superUser = new User();
         superUser.setSuperUser(true);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(superUser);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(superUser));
 
         assertTrue(emailService.isSuperUser(TEST_EMAIL));
     }
 
     @Test
+    void testIsSuperUser_NullFlag_ReturnsFalse() {
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(new User()));
+
+        assertFalse(emailService.isSuperUser(TEST_EMAIL));
+    }
+
+    @Test
     void testIsSuperUser_DeletedUser_ThrowsAccessDenied() {
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(null);
+        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.empty());
 
         assertThrows(AccessDeniedException.class, () -> emailService.isSuperUser(TEST_EMAIL));
     }
