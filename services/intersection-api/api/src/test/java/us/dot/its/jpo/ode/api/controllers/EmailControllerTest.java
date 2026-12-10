@@ -45,6 +45,7 @@ import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCount
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountRsuItem;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
+import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 import us.dot.its.jpo.ode.api.services.EmailService;
 import us.dot.its.jpo.ode.api.services.RecaptchaVerificationService;
 import us.dot.its.jpo.ode.api.services.PermissionService;
@@ -61,6 +62,9 @@ class EmailControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
 
     @MockitoBean
     private EmailService emailService;
@@ -365,7 +369,7 @@ class EmailControllerTest {
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // POST /emails/support-requests (no @PreAuthorize — open to any caller)
+    // POST /emails/support-requests (requires Keycloak sign-in)
     // ──────────────────────────────────────────────────────────────────────────
 
     @Nested
@@ -382,6 +386,8 @@ class EmailControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.successCount").value(1))
                     .andExpect(jsonPath("$.failureCount").value(0));
+
+            verifyNoInteractions(recaptchaVerificationService);
         }
 
         @Test
@@ -429,7 +435,7 @@ class EmailControllerTest {
                     .subject("support-user")
                     .claim("cvmanager_data", Map.of("organizations", organizations))
                     .build();
-            return new CvManagerAuthToken(jwt, List.of(), "support-user");
+            return new CvManagerAuthToken(jwt, List.of(), "support-user", organizationRepository);
         }
 
         @Test
