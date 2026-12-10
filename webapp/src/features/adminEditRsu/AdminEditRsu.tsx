@@ -28,7 +28,6 @@ import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
 import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
-import { NotFound } from '../../pages/404'
 
 export type AdminEditRsuFormType = {
   orig_ip: string
@@ -192,22 +191,12 @@ const AdminEditRsu = () => {
     }
   }
 
-  const isLoading = isLoadingRsu || isLoadingAllowedSelections
-
-  if (rsuInfo && !isSuperUser && rsuInfo.owner_organization !== organization) {
-    return (
-      <NotFound
-        redirectRoute="/dashboard/admin/rsus"
-        redirectRouteName="Admin RSU Page"
-        offsetHeight={319}
-        description="You do not have permission to edit this RSU. Please return to the admin RSU page."
-      />
-    )
-  }
+  const canEdit = isSuperUser || rsuInfo?.owner_organization === organization
+  const isLoading = isLoadingRsu || (canEdit && isLoadingAllowedSelections)
 
   return (
     <Dialog open={open}>
-      {!isLoading && rsuInfo && rsuAllowedSelections ? (
+      {!isLoading && rsuInfo && rsuAllowedSelections && canEdit ? (
         <>
           <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
             <SideBarHeader

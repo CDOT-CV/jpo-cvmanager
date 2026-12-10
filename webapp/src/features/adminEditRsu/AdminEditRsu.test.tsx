@@ -64,19 +64,19 @@ describe('AdminEditRsu ownership guard', () => {
 
   it('blocks the edit form for an RSU owned by another organization', () => {
     renderEditPage('Owner Org')
-    expect(screen.getByText(/You do not have permission to edit this RSU/)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText(/Unknown RSU IP address/)).toBeInTheDocument()
+    expect(screen.queryByText('Edit RSU')).not.toBeInTheDocument()
   })
 
   it('shows the edit dialog for an RSU owned by the current organization', () => {
     renderEditPage('Test Org')
-    expect(screen.queryByText(/You do not have permission to edit this RSU/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Unknown RSU IP address/)).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('shows the edit dialog to a super user for an RSU owned by another organization', () => {
     renderEditPage('Owner Org', true)
-    expect(screen.queryByText(/You do not have permission to edit this RSU/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Unknown RSU IP address/)).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
