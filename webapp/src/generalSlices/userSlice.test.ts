@@ -163,10 +163,7 @@ describe('async thunks', () => {
 
     it('preserves the selected organization by ID when refreshed login data includes it', () => {
       const selectedOrganization = { organization: 2, name: 'Selected organization', role: 'ADMIN' }
-      const organizations = [
-        { organization: 1, name: 'First organization', role: 'USER' },
-        selectedOrganization,
-      ]
+      const organizations = [{ organization: 1, name: 'First organization', role: 'USER' }, selectedOrganization]
       const previousState = {
         ...initialState,
         value: { ...initialState.value, organization: selectedOrganization },
@@ -257,10 +254,7 @@ describe('reducers', () => {
 
   it('does not add an organization association without an authenticated user', () => {
     expect(
-      reducer(
-        initialState,
-        addOrModifyOrgAssociationByOrgId({ organization: 1, name: 'Alpha', role: 'ADMIN' })
-      )
+      reducer(initialState, addOrModifyOrgAssociationByOrgId({ organization: 1, name: 'Alpha', role: 'ADMIN' }))
     ).toEqual(initialState)
   })
 
