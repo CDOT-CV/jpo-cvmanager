@@ -8,7 +8,6 @@ import reducer, {
   checkFirmwareUpgrade,
   startFirmwareUpgrade,
   geoRsuQuery,
-  notifyGeoRsuQueryResult,
 
   // reducers
   setDestIp,
@@ -444,13 +443,21 @@ describe('async thunks', () => {
         expect(api.mock.calls.flatMap((call) => call[2].rsu_ips)).toEqual(selected)
       })
 
-      it.each([[401, 0], [403, 0], [401, 1], [403, 1]])(
+      it.each([
+        [401, 0],
+        [403, 0],
+        [401, 1],
+        [403, 1],
+      ])(
         'stops after HTTP %i with %i earlier successful batches and marks remaining devices as not attempted',
         async (status, earlierBatches) => {
           const api = jest.spyOn(RsuMessageForwardingApi, operation)
-          if (earlierBatches) api.mockImplementationOnce(async (_token, _org, body) => ({
-            status: 200, message: '', body: Object.fromEntries(body.rsu_ips.map((ip) => [ip, result()])),
-          }))
+          if (earlierBatches)
+            api.mockImplementationOnce(async (_token, _org, body) => ({
+              status: 200,
+              message: '',
+              body: Object.fromEntries(body.rsu_ips.map((ip) => [ip, result()])),
+            }))
           api.mockResolvedValue({ status, body: null, message: 'Authorization failed' })
           const selected = Array.from({ length: 201 }, (_, index) => `192.0.2.${index + 1}`)
           const outcome = await run(operation, [...selected, selected[0]])
@@ -479,7 +486,8 @@ describe('async thunks', () => {
           },
         })
         expect((await run(operation)).payload).toMatchObject({
-          changeSuccess: true, errorState: '',
+          changeSuccess: true,
+          errorState: '',
           results: [
             { ip: ips[0], success: true, result: { changed: true } },
             { ip: ips[1], success: true, result: { changed: false } },
@@ -503,14 +511,23 @@ describe('async thunks', () => {
 
       it('does not send an empty selection', async () => {
         const api = jest.spyOn(RsuMessageForwardingApi, operation)
-        expect((await run(operation, [])).payload).toMatchObject({ changeSuccess: false, errorState: 'No RSUs selected' })
+        expect((await run(operation, [])).payload).toMatchObject({
+          changeSuccess: false,
+          errorState: 'No RSUs selected',
+        })
         expect(api).not.toHaveBeenCalled()
       })
 
       it('waits for each batch to finish and continues without replaying a failed batch', async () => {
         let finishFirst: (value: Awaited<ReturnType<typeof RsuMessageForwardingApi.create>>) => void
-        const api = jest.spyOn(RsuMessageForwardingApi, operation)
-          .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve }))
+        const api = jest
+          .spyOn(RsuMessageForwardingApi, operation)
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finishFirst = resolve
+              })
+          )
           .mockImplementation(async (_token, _org, body) => ({
             status: 200,
             message: '',
@@ -547,35 +564,64 @@ describe('async thunks', () => {
       expect((await run(operation, [ips[0]])).payload).toMatchObject({ changeSuccess: true, errorState: '' })
     })
 
-    it.each(['UPDATED', 'NOT_UPDATED', 'FAILED'] as const)('preserves selected-row write evidence when database sync is %s', async (sync) => {
-      const outcome = result({ databaseSync: sync,
-        execution: { ...result().execution, status: sync === 'UPDATED' ? 'SUCCEEDED' : 'FAILED' } })
-      const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow').mockResolvedValue({
-        status: 200, message: '', body: { [ips[0]]: outcome },
-      })
-      const action = await deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 3,
-        destIp: '198.51.100.3', port: 80 })(jest.fn(), getState(), undefined)
-      expect(deleteSnmpRow.fulfilled.match(action)).toBe(true)
-      expect(action.payload).toEqual({
-        changeSuccess: sync === 'UPDATED', result: outcome,
-        errorState: sync === 'UPDATED' ? '' : expect.stringContaining('Forwarding change verified'),
-      })
-      expect(api).toHaveBeenCalledWith('token', 'Org 1', ips[0], 'TRANSMIT', 3,
-        { destination_ip: '198.51.100.3', destination_port: 80 })
-    })
+    it.each(['UPDATED', 'NOT_UPDATED', 'FAILED'] as const)(
+      'preserves selected-row write evidence when database sync is %s',
+      async (sync) => {
+        const outcome = result({
+          databaseSync: sync,
+          execution: { ...result().execution, status: sync === 'UPDATED' ? 'SUCCEEDED' : 'FAILED' },
+        })
+        const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow').mockResolvedValue({
+          status: 200,
+          message: '',
+          body: { [ips[0]]: outcome },
+        })
+        const action = await deleteSnmpRow({
+          rsuIp: ips[0],
+          table: 'TRANSMIT',
+          index: 3,
+          destIp: '198.51.100.3',
+          port: 80,
+        })(jest.fn(), getState(), undefined)
+        expect(deleteSnmpRow.fulfilled.match(action)).toBe(true)
+        expect(action.payload).toEqual({
+          changeSuccess: sync === 'UPDATED',
+          result: outcome,
+          errorState: sync === 'UPDATED' ? '' : expect.stringContaining('Forwarding change verified'),
+        })
+        expect(api).toHaveBeenCalledWith('token', 'Org 1', ips[0], 'TRANSMIT', 3, {
+          destination_ip: '198.51.100.3',
+          destination_port: 80,
+        })
+      }
+    )
 
     it('keeps missing replies and uncertain selected-row writes distinguishable', async () => {
       const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow')
-      const runRow = () => deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 1,
-        destIp: '198.51.100.3', port: 44920 })(jest.fn(), getState(), undefined)
+      const runRow = () =>
+        deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 1, destIp: '198.51.100.3', port: 44920 })(
+          jest.fn(),
+          getState(),
+          undefined
+        )
       api.mockResolvedValueOnce(null)
-      expect((await runRow()).payload).toEqual({ changeSuccess: false, result: undefined,
-        errorState: expect.stringContaining('check RSU state before retrying') })
-      api.mockResolvedValueOnce({ status: 200, message: '', body: { [ips[0]]:
-        result({ writeState: 'UNKNOWN', changed: null, databaseSync: 'NOT_UPDATED' }) } })
-      expect((await runRow()).payload).toEqual(expect.objectContaining({ changeSuccess: false,
-        errorState: expect.stringContaining('Write not confirmed'),
-        result: expect.objectContaining({ writeState: 'UNKNOWN', changed: null }) }))
+      expect((await runRow()).payload).toEqual({
+        changeSuccess: false,
+        result: undefined,
+        errorState: expect.stringContaining('check RSU state before retrying'),
+      })
+      api.mockResolvedValueOnce({
+        status: 200,
+        message: '',
+        body: { [ips[0]]: result({ writeState: 'UNKNOWN', changed: null, databaseSync: 'NOT_UPDATED' }) },
+      })
+      expect((await runRow()).payload).toEqual(
+        expect.objectContaining({
+          changeSuccess: false,
+          errorState: expect.stringContaining('Write not confirmed'),
+          result: expect.objectContaining({ writeState: 'UNKNOWN', changed: null }),
+        })
+      )
       api.mockRejectedValueOnce(new Error('Connection lost'))
       const rejected = await runRow()
       expect(deleteSnmpRow.rejected.match(rejected)).toBe(true)
@@ -622,47 +668,92 @@ describe('async thunks', () => {
       [1, 1],
       [0, 0],
     ]
-    const getState = () =>
-      ({
-        user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
-        config: { value: { configCoordinates: ring } },
-      }) as unknown as RootState
-    const ownershipDispatch = (unwrap: () => Promise<unknown>) => {
+    // Tracks the request ID from the pending action, as the reducer would, so the thunk treats the query as the latest one
+    const setup = (unwrap: () => Promise<unknown>, superUser = false) => {
+      let geometryRequestId: string | undefined
       const unsubscribe = jest.fn()
-      const dispatch = jest.fn((action) => (typeof action === 'function' ? { unwrap, unsubscribe } : action))
-      return { dispatch, unsubscribe }
+      const dispatch = jest.fn((action) => {
+        if (typeof action === 'function') return { unwrap, unsubscribe }
+        if (action.type === geoRsuQuery.pending.type) geometryRequestId = action.meta.requestId
+        return action
+      })
+      const getState = () =>
+        ({
+          user: {
+            value: {
+              authLoginData: { token: 'token', data: { super_user: superUser } },
+              organization: { name: 'Org 1' },
+            },
+          },
+          config: { value: { configCoordinates: ring, geometryRequestId } },
+        }) as unknown as RootState
+      return { dispatch, getState, unsubscribe }
     }
+    const ownership =
+      (...owners: [string, string][]) =>
+      () =>
+        Promise.resolve({ content: owners.map(([ip, owner_organization]) => ({ ip, owner_organization })) })
+    let toastError: jest.SpyInstance
+
+    beforeEach(() => {
+      toastError = jest.spyOn(toast, 'error').mockReturnValue('id')
+    })
+
+    afterEach(() => {
+      toastError.mockRestore()
+    })
 
     it('keeps only RSUs owned by the organization', async () => {
       const api = jest
         .spyOn(RsuApi, 'postRsuGeo')
         .mockResolvedValue({ status: 200, body: ['10.0.0.1', '10.0.0.2'] } as any)
-      const { dispatch, unsubscribe } = ownershipDispatch(() =>
-        Promise.resolve({
-          content: [
-            { ip: '10.0.0.1', owner_organization: 'Org 1' },
-            { ip: '10.0.0.2', owner_organization: 'Org 2' },
-          ],
-        })
-      )
+      const { dispatch, getState, unsubscribe } = setup(ownership(['10.0.0.1', 'Org 1'], ['10.0.0.2', 'Org 2']))
       try {
-        const result = await geoRsuQuery('Select Vendor')(dispatch, getState, undefined)
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
         expect(result.type).toBe('config/geoRsuQuery/fulfilled')
         expect((result.payload as any).body).toEqual(['10.0.0.1'])
         expect(unsubscribe).toHaveBeenCalled()
+        expect(toastError).not.toHaveBeenCalled()
       } finally {
         api.mockRestore()
       }
     })
 
-    it('rejects when RSU ownership cannot be verified', async () => {
+    it('rejects and tells the user when RSU ownership cannot be verified', async () => {
       const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: ['10.0.0.1'] } as any)
-      const { dispatch, unsubscribe } = ownershipDispatch(() => Promise.reject(new Error('boom')))
+      const { dispatch, getState, unsubscribe } = setup(() => Promise.reject(new Error('boom')))
       try {
-        const result = await geoRsuQuery('Select Vendor')(dispatch, getState, undefined)
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
         expect(result.type).toBe('config/geoRsuQuery/rejected')
         expect(result.payload).toBe('Failed to verify RSU ownership')
         expect(unsubscribe).toHaveBeenCalled()
+        expect(toastError).toHaveBeenCalledWith('Failed to verify RSU ownership', { id: 'rsu-geometry-error' })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('tells the user when no RSUs in the area are owned by the organization', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: ['10.0.0.2'] } as any)
+      const { dispatch, getState } = setup(ownership(['10.0.0.2', 'Org 2']))
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect((result.payload as any).body).toEqual([])
+        expect(toastError).toHaveBeenCalledWith('No RSUs owned by your organization were found in the selected area.', {
+          id: 'rsu-geometry-empty',
+        })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('reports a failed area query', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 500, message: 'boom' } as any)
+      const { dispatch, getState } = setup(ownership())
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(result.type).toBe('config/geoRsuQuery/rejected')
+        expect(toastError).toHaveBeenCalledWith('boom', { id: 'rsu-geometry-error' })
       } finally {
         api.mockRestore()
       }
@@ -672,19 +763,23 @@ describe('async thunks', () => {
       const api = jest
         .spyOn(RsuApi, 'postRsuGeo')
         .mockResolvedValue({ status: 200, body: ['10.0.0.1', '10.0.0.2'] } as any)
-      const superUserState = () =>
-        ({
-          user: {
-            value: { authLoginData: { token: 'token', data: { super_user: true } }, organization: { name: 'Org 1' } },
-          },
-          config: { value: { configCoordinates: ring } },
-        }) as unknown as RootState
-      const { dispatch } = ownershipDispatch(() => Promise.reject(new Error('should not be called')))
+      const { dispatch, getState } = setup(() => Promise.reject(new Error('should not be called')), true)
       try {
-        const result = await geoRsuQuery('Select Vendor')(dispatch, superUserState, undefined)
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
         expect(result.type).toBe('config/geoRsuQuery/fulfilled')
         expect((result.payload as any).body).toEqual(['10.0.0.1', '10.0.0.2'])
         expect(dispatch.mock.calls.some(([action]) => typeof action === 'function')).toBe(false)
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('does not mention ownership to a super user when the area is empty', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [] } as any)
+      const { dispatch, getState } = setup(ownership(), true)
+      try {
+        await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(toastError).toHaveBeenCalledWith('No RSUs found in the selected area.', { id: 'rsu-geometry-empty' })
       } finally {
         api.mockRestore()
       }
@@ -980,8 +1075,11 @@ describe('async thunks', () => {
         },
         ''
       )
-      expect(resp.payload).toEqual({ message: 'Firmware upgrade started successfully.', statusCode: 200,
-        results: [{ ip: '1.2.3.4', success: true, detail: 'Upgrade start accepted' }] })
+      expect(resp.payload).toEqual({
+        message: 'Firmware upgrade started successfully.',
+        statusCode: 200,
+        results: [{ ip: '1.2.3.4', success: true, detail: 'Upgrade start accepted' }],
+      })
     })
 
     it('returns a concise single-rsu failure message', async () => {
@@ -1008,8 +1106,11 @@ describe('async thunks', () => {
       const action = startFirmwareUpgrade(arg)
       const resp = await action(dispatch, getState, undefined)
 
-      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 500,
-        results: [{ ip: '1.2.3.4', success: false, detail: 'device is unreachable' }] })
+      expect(resp.payload).toEqual({
+        message: 'Firmware upgrade failed to start.',
+        statusCode: 500,
+        results: [{ ip: '1.2.3.4', success: false, detail: 'device is unreachable' }],
+      })
     })
 
     it('returns an informational message when a single RSU is already up to date', async () => {
@@ -1036,8 +1137,11 @@ describe('async thunks', () => {
       const action = startFirmwareUpgrade(arg)
       const resp = await action(dispatch, getState, undefined)
 
-      expect(resp.payload).toEqual({ message: 'Selected RSU is already up to date.', statusCode: 200,
-        results: [{ ip: '1.2.3.4', success: true, detail: 'Already up to date' }] })
+      expect(resp.payload).toEqual({
+        message: 'Selected RSU is already up to date.',
+        statusCode: 200,
+        results: [{ ip: '1.2.3.4', success: true, detail: 'Already up to date' }],
+      })
     })
 
     it('excludes up-to-date RSUs from multi-rsu failed list', async () => {
@@ -1165,8 +1269,13 @@ describe('async thunks', () => {
       const resp = await action(dispatch, getState, undefined)
 
       expect(resp.type).toBe('config/startFirmwareUpgrade/fulfilled')
-      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 404,
-        results: [{ ip: '1.2.3.4', success: false, detail: 'Provided RSU IP does not have complete RSU data: 1.2.3.4' }] })
+      expect(resp.payload).toEqual({
+        message: 'Firmware upgrade failed to start.',
+        statusCode: 404,
+        results: [
+          { ip: '1.2.3.4', success: false, detail: 'Provided RSU IP does not have complete RSU data: 1.2.3.4' },
+        ],
+      })
     })
 
     it('handles 501 per-RSU result when firmware manager is not supported', async () => {
@@ -1194,8 +1303,17 @@ describe('async thunks', () => {
       const resp = await action(dispatch, getState, undefined)
 
       expect(resp.type).toBe('config/startFirmwareUpgrade/fulfilled')
-      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 501,
-        results: [{ ip: '1.2.3.4', success: false, detail: 'The firmware manager is not supported for this CV Manager deployment' }] })
+      expect(resp.payload).toEqual({
+        message: 'Firmware upgrade failed to start.',
+        statusCode: 501,
+        results: [
+          {
+            ip: '1.2.3.4',
+            success: false,
+            detail: 'The firmware manager is not supported for this CV Manager deployment',
+          },
+        ],
+      })
     })
 
     it('handles multi-rsu response with mixed success and error codes', async () => {
@@ -1343,55 +1461,4 @@ it('ignores late cached and live replies after another forwarding read starts', 
   )
   expect(done.loading).toBe(false)
   expect(done.value.msgFwdConfigType).toBe('database')
-})
-
-describe('notifyGeoRsuQueryResult', () => {
-  const fulfilled = (body?: string[]) => geoRsuQuery.fulfilled({ status: 200, body } as any, 'req', 'vendor')
-  let toastError: jest.SpyInstance
-
-  beforeEach(() => {
-    toastError = jest.spyOn(toast, 'error').mockReturnValue('id')
-  })
-
-  afterEach(() => {
-    toastError.mockRestore()
-  })
-
-  it('shows the rejection message when the query fails', () => {
-    notifyGeoRsuQueryResult(geoRsuQuery.rejected(null, 'req', 'vendor', 'Failed to verify RSU ownership'))
-    expect(toastError).toHaveBeenCalledWith('Failed to verify RSU ownership')
-  })
-
-  it('stays quiet when the thunk was skipped by its condition guard', async () => {
-    const tooFewPoints = () =>
-      ({
-        user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
-        config: { value: { configCoordinates: [[0, 0]] } },
-      }) as unknown as RootState
-    const result = await geoRsuQuery('Select Vendor')(jest.fn(), tooFewPoints, undefined)
-    notifyGeoRsuQueryResult(result as any)
-    expect(toastError).not.toHaveBeenCalled()
-  })
-
-  it('falls back to a generic message when the rejection has no payload', () => {
-    notifyGeoRsuQueryResult(geoRsuQuery.rejected(null, 'req', 'vendor'))
-    expect(toastError).toHaveBeenCalledWith('Failed to query RSUs in the selected area')
-  })
-
-  it('warns when no owned RSUs were found in the area', () => {
-    notifyGeoRsuQueryResult(fulfilled([]))
-    notifyGeoRsuQueryResult(fulfilled(undefined))
-    expect(toastError).toHaveBeenCalledTimes(2)
-    expect(toastError).toHaveBeenCalledWith('No RSUs owned by your organization were found in the selected area')
-  })
-
-  it('does not mention ownership to super users when the area is empty', () => {
-    notifyGeoRsuQueryResult(fulfilled([]), true)
-    expect(toastError).toHaveBeenCalledWith('No RSUs were found in the selected area')
-  })
-
-  it('stays quiet when owned RSUs were selected', () => {
-    notifyGeoRsuQueryResult(fulfilled(['10.0.0.1']))
-    expect(toastError).not.toHaveBeenCalled()
-  })
 })

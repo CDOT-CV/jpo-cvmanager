@@ -80,9 +80,9 @@ const rsu: RsuInfo = {
   },
 }
 
-const renderMap = async (withMenu = false, count = 1) => {
+const renderMap = async (withMenu = false, count = 1, superUser = false) => {
   const store = setupStore({ user: { value: {
-    authLoginData: { token: 'test-token' },
+    authLoginData: { token: 'test-token', data: { super_user: superUser } },
     organization: { name: 'test-org', organization: 'test-org', role: 'admin' },
   } } })
   await act(async () => {
@@ -325,7 +325,7 @@ describe('main map device health', () => {
       const postRsuGeo = vi.spyOn(RsuApi, 'postRsuGeo')
         .mockResolvedValueOnce({ status: 200, body: [ip] } as any)
         .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as any)
-      const store = await renderMap(false, 2)
+      const store = await renderMap(false, 2, true)
       act(() => {
         store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
         store.dispatch(setFleetFilters({ search: 'no matching device' }))
@@ -347,7 +347,7 @@ describe('main map device health', () => {
       vi.spyOn(RsuApi, 'postRsuGeo')
         .mockReturnValueOnce(new Promise<GeoResponse>((resolve) => { resolveOlder = resolve }))
         .mockResolvedValueOnce({ status: 200, body: [ip, otherIp] } as GeoResponse)
-      const store = await renderMap(false, 2)
+      const store = await renderMap(false, 2, true)
       act(() => {
         store.dispatch(updateConfigPoints([[-105, 39], [-104, 39], [-104, 40], [-105, 39]]))
         store.dispatch(setFleetFilters({ search: ip }))

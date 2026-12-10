@@ -4,13 +4,14 @@ export const Options = (
   buttons: {
     label: string
     onClick: () => void
-  }[]
+  }[],
+  childrenElement: () => JSX.Element = () => <div />
 ) => {
   return {
     title: deleteTitle,
     message: deleteMessage,
     buttons: buttons,
-    childrenElement: () => <div />,
+    childrenElement,
     closeOnEscape: true,
     closeOnClickOutside: true,
     keyCodeForClose: [8, 32],
