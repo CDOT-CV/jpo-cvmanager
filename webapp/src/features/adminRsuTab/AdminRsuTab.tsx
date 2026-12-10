@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
 import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
 import AdminTable, { AdminTableAction, buildAdminTableQueryParams, rowAction } from '../../components/AdminTable'
@@ -14,7 +14,7 @@ import { Action } from '@material-table/core'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import { NotFound } from '../../pages/404'
 import toast from 'react-hot-toast'
-import { useTheme, Typography } from '@mui/material'
+import { useTheme, Typography, Chip, Tooltip, Box } from '@mui/material'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
@@ -63,46 +63,74 @@ const AdminRsuTab = () => {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
   const [selectedRsuIp, setSelectedRsuIp] = useState<string | null>(null)
 
-  // const tableData = useSelector(selectTableData)
-  const [columns] = useState([
-    { title: 'Milepost', field: 'milepost', id: 0 },
-    { title: 'IP Address', field: 'ip', id: 1 },
-    { title: 'Primary Route', field: 'primary_route', id: 2 },
-    { title: 'RSU Model', field: 'model', id: 3 },
-    { title: 'Serial Number', field: 'serial_number', id: 4 },
-    {
-      title: 'TIM Deposit',
-      field: 'tim_deposit',
-      id: 5,
-      render: (rowData: any) => (
-        <Typography
-          variant="body2"
-          sx={{
-            color: rowData.tim_deposit ? theme.palette.success.light : theme.palette.error.light,
-            fontWeight: 'bold',
-          }}
-        >
-          {rowData.tim_deposit ? 'Enabled' : 'Disabled'}
-        </Typography>
-      ),
-    },
-    {
-      title: 'SNMP Monitoring',
-      field: 'snmp_monitoring',
-      id: 6,
-      render: (rowData: any) => (
-        <Typography
-          variant="body2"
-          sx={{
-            color: rowData.snmp_monitoring ? theme.palette.success.light : theme.palette.error.light,
-            fontWeight: 'bold',
-          }}
-        >
-          {rowData.snmp_monitoring ? 'Enabled' : 'Disabled'}
-        </Typography>
-      ),
-    },
-  ])
+  const isViewerRsu = useCallback(
+    (row: AdminEditRsuFormType) => !isSuperUser && row.owner_organization !== organization,
+    [isSuperUser, organization]
+  )
+
+  const columns = useMemo(
+    () => [
+      { title: 'Milepost', field: 'milepost', id: 0 },
+      { title: 'IP Address', field: 'ip', id: 1 },
+      { title: 'Primary Route', field: 'primary_route', id: 2 },
+      { title: 'RSU Model', field: 'model', id: 3 },
+      { title: 'Serial Number', field: 'serial_number', id: 4 },
+      {
+        title: 'TIM Deposit',
+        field: 'tim_deposit',
+        id: 5,
+        render: (rowData: any) => (
+          <Typography
+            variant="body2"
+            sx={{
+              color: rowData.tim_deposit ? theme.palette.success.light : theme.palette.error.light,
+              fontWeight: 'bold',
+            }}
+          >
+            {rowData.tim_deposit ? 'Enabled' : 'Disabled'}
+          </Typography>
+        ),
+      },
+      {
+        title: 'SNMP Monitoring',
+        field: 'snmp_monitoring',
+        id: 6,
+        render: (rowData: any) => (
+          <Typography
+            variant="body2"
+            sx={{
+              color: rowData.snmp_monitoring ? theme.palette.success.light : theme.palette.error.light,
+              fontWeight: 'bold',
+            }}
+          >
+            {rowData.snmp_monitoring ? 'Enabled' : 'Disabled'}
+          </Typography>
+        ),
+      },
+      {
+        title: 'Owner Organization',
+        field: 'owner_organization',
+        id: 7,
+        sorting: false,
+        render: (rowData: AdminEditRsuFormType) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="body2">{rowData.owner_organization}</Typography>
+            {!isSuperUser &&
+              (isViewerRsu(rowData) ? (
+                <Tooltip
+                  title={`Owned by ${rowData.owner_organization}. Only the owner organization can edit or delete this RSU.`}
+                >
+                  <Chip size="small" variant="outlined" label="Viewer" />
+                </Tooltip>
+              ) : (
+                <Chip size="small" variant="outlined" color="success" label="Owned" />
+              ))}
+          </Box>
+        ),
+      },
+    ],
+    [theme, isSuperUser, isViewerRsu]
+  )
 
   const handleStatusClick = (rowData: AdminEditRsuFormType) => {
     setSelectedRsuIp(rowData.ip)
@@ -113,8 +141,6 @@ const AdminRsuTab = () => {
     setStatusDialogOpen(false)
     setSelectedRsuIp(null)
   }
-
-  const isViewerRsu = (row: AdminEditRsuFormType) => !isSuperUser && row.owner_organization !== organization
 
   const tableActions: AdminTableAction<AdminEditRsuFormType>[] = [
     ...applyFlagsToList<Action<AdminEditRsuFormType> & FlaggedElem>([

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
@@ -39,7 +39,12 @@ const renderTab = (superUser = false) =>
     <ThemeProvider theme={testTheme}>
       <Provider
         store={setupStore({
-          user: { value: {authLoginData: { token: 'testToken', data: { super_user: superUser } }, organization: { name: ORG },},},
+          user: {
+            value: {
+              authLoginData: { token: 'testToken', data: { super_user: superUser } },
+              organization: { name: ORG },
+            },
+          },
         })}
       >
         <MemoryRouter>
@@ -116,5 +121,36 @@ describe('AdminRsuTab super user row actions', () => {
     expect(resolveRowAction('Edit RSU', viewerRow).hidden).toBe(false)
     expect(resolveRowAction('Delete RSU', viewerRow).hidden).toBe(false)
     expect(tableProps.selectionProps(viewerRow)).toEqual({ disabled: false })
+  })
+})
+
+describe('AdminRsuTab owner organization column', () => {
+  const renderOwnerCell = (row: any) => {
+    const column = tableProps.columns.find((c: any) => c.field === 'owner_organization')
+    render(<ThemeProvider theme={testTheme}>{column.render(row)}</ThemeProvider>)
+  }
+
+  it('marks RSUs owned by the current organization as owned', () => {
+    renderTab()
+    renderOwnerCell(ownedRow)
+    expect(screen.getAllByText(ORG).length).toBeGreaterThan(0)
+    expect(screen.getByText('Owned')).toBeInTheDocument()
+    expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
+  })
+
+  it('marks RSUs owned by another organization as viewer RSUs', () => {
+    renderTab()
+    renderOwnerCell(viewerRow)
+    expect(screen.getByText('Other Org')).toBeInTheDocument()
+    expect(screen.getByText('Viewer')).toBeInTheDocument()
+    expect(screen.queryByText('Owned')).not.toBeInTheDocument()
+  })
+
+  it('shows only the owner name to a super user', () => {
+    renderTab(true)
+    renderOwnerCell(viewerRow)
+    expect(screen.getByText('Other Org')).toBeInTheDocument()
+    expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
+    expect(screen.queryByText('Owned')).not.toBeInTheDocument()
   })
 })
