@@ -85,7 +85,7 @@ Configure the OBU's OTA client with:
 2. Turn on **Published**. This replaces the published release of the same build, if there is one.
 3. Check **Firmware > OBU Update Requests** to see which OBUs downloaded it.
 
-OBUs check for updates when they are triggered, such as after a restart or on receiving a WSA, so a release reaches each OBU at its next check. Publishing an older release offers it again, but whether an OBU installs a release older than its own depends on the manufacturer; test it before relying on it as a rollback.
+An OBU checks for updates when it receives a WSA that advertises the OTA service, so a release reaches each OBU at its next check, not immediately. Whether an OBU checks again after it has already checked or updated, or after it restarts, depends on how its OTA client is configured; see the manufacturer notes below, and confirm on a test OBU. Publishing an older release offers it again, but whether an OBU installs a release older than its own depends on the manufacturer; test it before relying on it as a rollback.
 
 ### Local firmware files
 
@@ -102,13 +102,14 @@ Deployments without cloud storage can serve files from the folder mounted at `/f
 
 ### Upgrading a server that served a firmware folder
 
-Earlier versions offered every file in `BLOB_STORAGE_PATH` or `/firmwares`. This version offers nothing until firmware is published, so **publish firmware before deploying it**, or OBUs get an empty manifest:
+Earlier versions offered every file in `BLOB_STORAGE_PATH` or `/firmwares`. This version offers only published firmware, so OBUs get an empty manifest until releases are published. Publish uploaded firmware before deploying this server, and local firmware right after:
 
 1. Deploy the database migrations, Intersection API and webapp.
-2. Upload and publish each release OBUs should get. A file that stays on the local firmware folder is registered after step 4 instead.
+2. Upload and publish each release OBUs should get. Firmware that stays in the local firmware folder is registered and published in step 5 instead.
 3. If firmware was uploaded to cloud storage, give this server's service account read access to the Intersection API's firmware bucket (`OBJECT_STORAGE_GCP_BUCKET_NAME`).
 4. Deploy this server. `BLOB_STORAGE_PROVIDER`, `BLOB_STORAGE_BUCKET` and `BLOB_STORAGE_PATH` are no longer used and can be removed.
-5. Check that the manifest lists the published firmware:
+5. If firmware stays in the local firmware folder, register it with `register_local_firmware.py` (see [Local firmware files](#local-firmware-files)), then publish each release in CV Manager. Registered files are unpublished, so they aren't offered until this is done.
+6. Check that the manifest lists the published firmware:
 
    ```sh
    curl -u <user>:<password> "http://<host>/firmwares/commsignia?type=OBU&page=0&size=32"
@@ -126,6 +127,8 @@ To roll back, redeploy the previous version with its `BLOB_STORAGE_*` settings.
 | Wi-Fi service PSID | `0x4020` |
 | OTA service PSID | `0x4022` |
 | Builds | Read-only with secure boot (`-ro-secureboot-`), read-write with secure boot (`-rw-secureboot-`), read-write (`-rw-`) |
+
+With WSA-based operation enabled in the OTA client configuration (`wsaBasedOperation.enable`), the check starts when a WSA advertises the OTA service. The client keeps state between checks: once it has run, it may not check again until the `ota-firmware-upgrader` service restarts, and what it does next can depend on manifests it has already seen.
 
 ## Requirements <a name = "requirements"></a>
 
