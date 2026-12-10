@@ -62,7 +62,7 @@ class EnvironmentVars {
   static readonly rsuGeoQueryPath = '/devices/rsus/geo-query'
   static rsuCountsEndpoint = `${this.getBaseApiUrl()}/rsucounts`
   static rsuUpgradeEndpoint = `${this.CVIZ_API_SERVER_URL}/devices/rsus/upgrade`
-  static wzdxEndpoint = `${this.getBaseApiUrl()}/wzdx-feed`
+  static wzdxEndpoint = `${this.CVIZ_API_SERVER_URL}/wzdx-feed`
   static adminAddOrg = `${this.getBaseApiUrl()}/admin-new-org`
   static adminOrg = `${this.getBaseApiUrl()}/admin-org`
   static adminOrgTimDeposit = `${this.getBaseApiUrl()}/admin-org-tim-deposit`
