@@ -31,7 +31,7 @@ describe('config reducer', () => {
         errorState: '',
         changeSuccess: false,
         rebootChangeSuccess: false,
-        rebootRequestedIp: undefined,
+      rebootRequestedIp: undefined,
         firmwareUpgradeAvailable: false,
         firmwareUpgradeName: '',
         firmwareUpgradeMsg: '',
@@ -443,21 +443,13 @@ describe('async thunks', () => {
         expect(api.mock.calls.flatMap((call) => call[2].rsu_ips)).toEqual(selected)
       })
 
-      it.each([
-        [401, 0],
-        [403, 0],
-        [401, 1],
-        [403, 1],
-      ])(
+      it.each([[401, 0], [403, 0], [401, 1], [403, 1]])(
         'stops after HTTP %i with %i earlier successful batches and marks remaining devices as not attempted',
         async (status, earlierBatches) => {
           const api = jest.spyOn(RsuMessageForwardingApi, operation)
-          if (earlierBatches)
-            api.mockImplementationOnce(async (_token, _org, body) => ({
-              status: 200,
-              message: '',
-              body: Object.fromEntries(body.rsu_ips.map((ip) => [ip, result()])),
-            }))
+          if (earlierBatches) api.mockImplementationOnce(async (_token, _org, body) => ({
+            status: 200, message: '', body: Object.fromEntries(body.rsu_ips.map((ip) => [ip, result()])),
+          }))
           api.mockResolvedValue({ status, body: null, message: 'Authorization failed' })
           const selected = Array.from({ length: 201 }, (_, index) => `192.0.2.${index + 1}`)
           const outcome = await run(operation, [...selected, selected[0]])
@@ -486,8 +478,7 @@ describe('async thunks', () => {
           },
         })
         expect((await run(operation)).payload).toMatchObject({
-          changeSuccess: true,
-          errorState: '',
+          changeSuccess: true, errorState: '',
           results: [
             { ip: ips[0], success: true, result: { changed: true } },
             { ip: ips[1], success: true, result: { changed: false } },
@@ -511,23 +502,14 @@ describe('async thunks', () => {
 
       it('does not send an empty selection', async () => {
         const api = jest.spyOn(RsuMessageForwardingApi, operation)
-        expect((await run(operation, [])).payload).toMatchObject({
-          changeSuccess: false,
-          errorState: 'No RSUs selected',
-        })
+        expect((await run(operation, [])).payload).toMatchObject({ changeSuccess: false, errorState: 'No RSUs selected' })
         expect(api).not.toHaveBeenCalled()
       })
 
       it('waits for each batch to finish and continues without replaying a failed batch', async () => {
         let finishFirst: (value: Awaited<ReturnType<typeof RsuMessageForwardingApi.create>>) => void
-        const api = jest
-          .spyOn(RsuMessageForwardingApi, operation)
-          .mockImplementationOnce(
-            () =>
-              new Promise((resolve) => {
-                finishFirst = resolve
-              })
-          )
+        const api = jest.spyOn(RsuMessageForwardingApi, operation)
+          .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve }))
           .mockImplementation(async (_token, _org, body) => ({
             status: 200,
             message: '',
@@ -564,64 +546,35 @@ describe('async thunks', () => {
       expect((await run(operation, [ips[0]])).payload).toMatchObject({ changeSuccess: true, errorState: '' })
     })
 
-    it.each(['UPDATED', 'NOT_UPDATED', 'FAILED'] as const)(
-      'preserves selected-row write evidence when database sync is %s',
-      async (sync) => {
-        const outcome = result({
-          databaseSync: sync,
-          execution: { ...result().execution, status: sync === 'UPDATED' ? 'SUCCEEDED' : 'FAILED' },
-        })
-        const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow').mockResolvedValue({
-          status: 200,
-          message: '',
-          body: { [ips[0]]: outcome },
-        })
-        const action = await deleteSnmpRow({
-          rsuIp: ips[0],
-          table: 'TRANSMIT',
-          index: 3,
-          destIp: '198.51.100.3',
-          port: 80,
-        })(jest.fn(), getState(), undefined)
-        expect(deleteSnmpRow.fulfilled.match(action)).toBe(true)
-        expect(action.payload).toEqual({
-          changeSuccess: sync === 'UPDATED',
-          result: outcome,
-          errorState: sync === 'UPDATED' ? '' : expect.stringContaining('Forwarding change verified'),
-        })
-        expect(api).toHaveBeenCalledWith('token', 'Org 1', ips[0], 'TRANSMIT', 3, {
-          destination_ip: '198.51.100.3',
-          destination_port: 80,
-        })
-      }
-    )
+    it.each(['UPDATED', 'NOT_UPDATED', 'FAILED'] as const)('preserves selected-row write evidence when database sync is %s', async (sync) => {
+      const outcome = result({ databaseSync: sync,
+        execution: { ...result().execution, status: sync === 'UPDATED' ? 'SUCCEEDED' : 'FAILED' } })
+      const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow').mockResolvedValue({
+        status: 200, message: '', body: { [ips[0]]: outcome },
+      })
+      const action = await deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 3,
+        destIp: '198.51.100.3', port: 80 })(jest.fn(), getState(), undefined)
+      expect(deleteSnmpRow.fulfilled.match(action)).toBe(true)
+      expect(action.payload).toEqual({
+        changeSuccess: sync === 'UPDATED', result: outcome,
+        errorState: sync === 'UPDATED' ? '' : expect.stringContaining('Forwarding change verified'),
+      })
+      expect(api).toHaveBeenCalledWith('token', 'Org 1', ips[0], 'TRANSMIT', 3,
+        { destination_ip: '198.51.100.3', destination_port: 80 })
+    })
 
     it('keeps missing replies and uncertain selected-row writes distinguishable', async () => {
       const api = jest.spyOn(RsuMessageForwardingApi, 'deleteRow')
-      const runRow = () =>
-        deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 1, destIp: '198.51.100.3', port: 44920 })(
-          jest.fn(),
-          getState(),
-          undefined
-        )
+      const runRow = () => deleteSnmpRow({ rsuIp: ips[0], table: 'TRANSMIT', index: 1,
+        destIp: '198.51.100.3', port: 44920 })(jest.fn(), getState(), undefined)
       api.mockResolvedValueOnce(null)
-      expect((await runRow()).payload).toEqual({
-        changeSuccess: false,
-        result: undefined,
-        errorState: expect.stringContaining('check RSU state before retrying'),
-      })
-      api.mockResolvedValueOnce({
-        status: 200,
-        message: '',
-        body: { [ips[0]]: result({ writeState: 'UNKNOWN', changed: null, databaseSync: 'NOT_UPDATED' }) },
-      })
-      expect((await runRow()).payload).toEqual(
-        expect.objectContaining({
-          changeSuccess: false,
-          errorState: expect.stringContaining('Write not confirmed'),
-          result: expect.objectContaining({ writeState: 'UNKNOWN', changed: null }),
-        })
-      )
+      expect((await runRow()).payload).toEqual({ changeSuccess: false, result: undefined,
+        errorState: expect.stringContaining('check RSU state before retrying') })
+      api.mockResolvedValueOnce({ status: 200, message: '', body: { [ips[0]]:
+        result({ writeState: 'UNKNOWN', changed: null, databaseSync: 'NOT_UPDATED' }) } })
+      expect((await runRow()).payload).toEqual(expect.objectContaining({ changeSuccess: false,
+        errorState: expect.stringContaining('Write not confirmed'),
+        result: expect.objectContaining({ writeState: 'UNKNOWN', changed: null }) }))
       api.mockRejectedValueOnce(new Error('Connection lost'))
       const rejected = await runRow()
       expect(deleteSnmpRow.rejected.match(rejected)).toBe(true)
@@ -794,10 +747,9 @@ describe('async thunks', () => {
       })
       let finish: (value: { requestId: string; status: 'ACCEPTED' }) => void
       const api = jest.spyOn(RsuRebootApi, 'reboot').mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve
-          })
+        () => new Promise((resolve) => {
+          finish = resolve
+        })
       )
       try {
         const promise = rebootRsu('192.0.2.10')(dispatch, getState, undefined)
@@ -815,14 +767,9 @@ describe('async thunks', () => {
     it('rejects failed admission rather than showing success', async () => {
       const api = jest.spyOn(RsuRebootApi, 'reboot').mockRejectedValue(new Error('Reboot capacity is busy'))
       try {
-        const result = await rebootRsu('192.0.2.10')(
-          jest.fn(),
-          () =>
-            ({
-              user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
-            }) as RootState,
-          undefined
-        )
+        const result = await rebootRsu('192.0.2.10')(jest.fn(), () => ({
+          user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
+        }) as RootState, undefined)
         expect(result.type).toBe('config/rebootRsu/rejected')
       } finally {
         api.mockRestore()
@@ -832,14 +779,9 @@ describe('async thunks', () => {
     it('rejects a missing target without sending a reboot request', async () => {
       const api = jest.spyOn(RsuRebootApi, 'reboot')
       try {
-        const result = await rebootRsu('')(
-          jest.fn(),
-          () =>
-            ({
-              user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
-            }) as RootState,
-          undefined
-        )
+        const result = await rebootRsu('')(jest.fn(), () => ({
+          user: { value: { authLoginData: { token: 'token' }, organization: { name: 'Org 1' } } },
+        }) as RootState, undefined)
         expect(result.type).toBe('config/rebootRsu/rejected')
         expect(api).not.toHaveBeenCalled()
       } finally {
@@ -1075,11 +1017,8 @@ describe('async thunks', () => {
         },
         ''
       )
-      expect(resp.payload).toEqual({
-        message: 'Firmware upgrade started successfully.',
-        statusCode: 200,
-        results: [{ ip: '1.2.3.4', success: true, detail: 'Upgrade start accepted' }],
-      })
+      expect(resp.payload).toEqual({ message: 'Firmware upgrade started successfully.', statusCode: 200,
+        results: [{ ip: '1.2.3.4', success: true, detail: 'Upgrade start accepted' }] })
     })
 
     it('returns a concise single-rsu failure message', async () => {
@@ -1106,11 +1045,8 @@ describe('async thunks', () => {
       const action = startFirmwareUpgrade(arg)
       const resp = await action(dispatch, getState, undefined)
 
-      expect(resp.payload).toEqual({
-        message: 'Firmware upgrade failed to start.',
-        statusCode: 500,
-        results: [{ ip: '1.2.3.4', success: false, detail: 'device is unreachable' }],
-      })
+      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 500,
+        results: [{ ip: '1.2.3.4', success: false, detail: 'device is unreachable' }] })
     })
 
     it('returns an informational message when a single RSU is already up to date', async () => {
@@ -1137,11 +1073,8 @@ describe('async thunks', () => {
       const action = startFirmwareUpgrade(arg)
       const resp = await action(dispatch, getState, undefined)
 
-      expect(resp.payload).toEqual({
-        message: 'Selected RSU is already up to date.',
-        statusCode: 200,
-        results: [{ ip: '1.2.3.4', success: true, detail: 'Already up to date' }],
-      })
+      expect(resp.payload).toEqual({ message: 'Selected RSU is already up to date.', statusCode: 200,
+        results: [{ ip: '1.2.3.4', success: true, detail: 'Already up to date' }] })
     })
 
     it('excludes up-to-date RSUs from multi-rsu failed list', async () => {
@@ -1269,13 +1202,8 @@ describe('async thunks', () => {
       const resp = await action(dispatch, getState, undefined)
 
       expect(resp.type).toBe('config/startFirmwareUpgrade/fulfilled')
-      expect(resp.payload).toEqual({
-        message: 'Firmware upgrade failed to start.',
-        statusCode: 404,
-        results: [
-          { ip: '1.2.3.4', success: false, detail: 'Provided RSU IP does not have complete RSU data: 1.2.3.4' },
-        ],
-      })
+      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 404,
+        results: [{ ip: '1.2.3.4', success: false, detail: 'Provided RSU IP does not have complete RSU data: 1.2.3.4' }] })
     })
 
     it('handles 501 per-RSU result when firmware manager is not supported', async () => {
@@ -1303,17 +1231,8 @@ describe('async thunks', () => {
       const resp = await action(dispatch, getState, undefined)
 
       expect(resp.type).toBe('config/startFirmwareUpgrade/fulfilled')
-      expect(resp.payload).toEqual({
-        message: 'Firmware upgrade failed to start.',
-        statusCode: 501,
-        results: [
-          {
-            ip: '1.2.3.4',
-            success: false,
-            detail: 'The firmware manager is not supported for this CV Manager deployment',
-          },
-        ],
-      })
+      expect(resp.payload).toEqual({ message: 'Firmware upgrade failed to start.', statusCode: 501,
+        results: [{ ip: '1.2.3.4', success: false, detail: 'The firmware manager is not supported for this CV Manager deployment' }] })
     })
 
     it('handles multi-rsu response with mixed success and error codes', async () => {
