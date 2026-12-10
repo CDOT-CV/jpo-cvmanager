@@ -194,6 +194,7 @@ const DisplayCounts = () => {
   return (
     <Paper sx={{ pb: 1, pl: 1, pr: 1 }}>
       <SideBarHeader
+        closeButtonLabel="Close Message Counts"
         mapHeading
         onClick={() => dispatch(setFleetPanel(null))}
         title="Message Counts"

@@ -1668,7 +1668,7 @@ function MapPage() {
       </Container>
 
       <Box className="map-query-panels">
-        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)}>
+        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)} sx={{ overflow: 'visible' }}>
           {filter && geoMsgData.length > 0 ? (
             <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
               <div id="timeContainer" style={{ textAlign: 'center' }}>

@@ -28,6 +28,7 @@ type MapPanelTransitionProps = {
 
 export const MapPanelTransition = ({ open, id, sx, children }: MapPanelTransitionProps) => {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // React 17 needs the spread and empty string for inert. Use inert={!open} when upgrading to React 19.
   const panel = (
     <Box
       id={open ? id : undefined}

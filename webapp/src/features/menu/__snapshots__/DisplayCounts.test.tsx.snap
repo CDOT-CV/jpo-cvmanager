@@ -15,6 +15,7 @@ exports[`should take a snapshot 1`] = `
         Message Counts
       </h6>
       <button
+        aria-label="Close Message Counts"
         class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-mocked-MuiButtonBase-root-MuiIconButton-root"
         tabindex="0"
         type="button"

@@ -182,7 +182,7 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
           <RsuMenuAccordion id="selected-rsu-current-config" title="View Forwarding" help={forwardingHelp}
             expanded={expanded === 'selected-rsu-current-config'} onChange={handleChange('selected-rsu-current-config')}>
             <ConfigMenu>
-              <SnmpwalkMenu />
+              <SnmpwalkMenu rsuIp={rsuIp} />
             </ConfigMenu>
           </RsuMenuAccordion>
           {!forwardingReason && <Divider sx={{ borderColor: 'divider' }} />}
