@@ -14,7 +14,7 @@ import Typography from '@mui/material/Typography'
 import { selectSelectedRsu, selectRsu, forwardingUnavailableReason, legacyForwardingIps } from '../../generalSlices/rsuSlice'
 import { clearConfig, selectConfigList } from '../../generalSlices/configSlice'
 import { selectCountsEndDate, selectCountsStartDate } from './menuSlice'
-import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId, selectOrganizationName } from '../../generalSlices/userSlice'
 import { useGetRsuQuery, useGetAllRsusQuery } from '../api/rsuApiSlice'
 import '../../components/css/SnmpwalkMenu.css'
 import { RootState } from '../../store'
@@ -111,6 +111,7 @@ const ConfigureRSU = () => {
     [messageTypes, rsuMessageCounts]
   )
   const organization = useSelector(selectOrganizationName)
+  const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = !!useSelector(selectIsSuperUser)
 
   const {
@@ -123,8 +124,8 @@ const ConfigureRSU = () => {
     isFetching: multiOwnershipFetching,
     isError: multiOwnershipError,
   } = useGetAllRsusQuery(
-    { organization: organization ?? '', size: 1000 },
-    { skip: selectedConfigList.length === 0 || !organization || isSuperUser }
+    { organization: organizationId ?? -1, size: 1000 },
+    { skip: selectedConfigList.length === 0 || organizationId == null || isSuperUser }
   )
   const singleOwnershipLoading = !isSuperUser && singleOwnershipFetching
   const multiOwnershipLoading = !isSuperUser && multiOwnershipFetching

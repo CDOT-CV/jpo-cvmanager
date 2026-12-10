@@ -10,7 +10,7 @@ import {
   MessageForwardingResult,
 } from '../models/RsuMessageForwarding'
 import RsuRebootApi from '../apis/intersections/rsu-reboot-api'
-import { selectToken, selectOrganizationName, selectIsSuperUser } from './userSlice'
+import { selectToken, selectOrganizationName, selectOrganizationId, selectIsSuperUser } from './userSlice'
 import { RootState } from '../store'
 import { rsuApiSlice } from '../features/api/rsuApiSlice'
 import {
@@ -410,9 +410,8 @@ export const geoRsuQuery = createAsyncThunk(
     // Superusers can see every RSU, so only other users need the ownership check
     let ownedIps: Set<string> | undefined
     if (!selectIsSuperUser(currentState)) {
-      const ownershipQuery = dispatch(
-        rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organization ?? '', size: 1000 })
-      )
+      const organizationId = selectOrganizationId(currentState) ?? -1
+      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organizationId, size: 1000 }))
       try {
         const rsuPage = await ownershipQuery.unwrap()
         ownedIps = new Set(rsuPage.content.filter((rsu) => rsu.owner_organization === organization).map((rsu) => rsu.ip))

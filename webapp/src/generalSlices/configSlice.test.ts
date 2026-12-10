@@ -635,7 +635,7 @@ describe('async thunks', () => {
           user: {
             value: {
               authLoginData: { token: 'token', data: { super_user: superUser } },
-              organization: { name: 'Org 1' },
+              organization: { name: 'Org 1', organization: 1 },
             },
           },
           config: { value: { configCoordinates: ring, geometryRequestId } },

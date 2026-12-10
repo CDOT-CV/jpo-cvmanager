@@ -1,37 +1,42 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
-import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
-import AdminTable, { AdminTableAction, buildAdminTableQueryParams, rowAction } from '../../components/AdminTable'
 import { confirmAlert } from 'react-confirm-alert'
 import { Options } from '../../components/AdminDeletionOptions'
+import AdminTable, { AdminTableAction, buildAdminTableQueryParams, rowAction } from '../../components/AdminTable'
+import {
+  selectIsSuperUser,
+  selectOrganizationId,
+  selectOrganizationName,
+  selectToken,
+} from '../../generalSlices/userSlice'
+import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
+import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
 import RsuStatusDialog from './RsuStatusDialog'
-import { selectToken } from '../../generalSlices/userSlice'
 
-import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
-import { useSelector } from 'react-redux'
-import './Admin.css'
 import { Action } from '@material-table/core'
-import { Route, Routes, useNavigate } from 'react-router-dom'
-import { NotFound } from '../../pages/404'
-import toast from 'react-hot-toast'
-import { useTheme, Typography, Chip, Tooltip, Box } from '@mui/material'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
-import {
-  useLazyGetAllRsusQuery,
-  useDeleteRsuMutation,
-  useDeleteMultipleRsusMutation,
-  useGetAllRsusQuery,
-} from '../api/rsuApiSlice'
-import { useAdminTableQuerySync } from '../../hooks/useAdminTableQuerySync'
+import { Box, Chip, Tooltip, Typography, useTheme } from '@mui/material'
+import toast from 'react-hot-toast'
+import { useSelector } from 'react-redux'
+import { Route, Routes, useNavigate } from 'react-router-dom'
 import { applyFlagsToList } from '../../feature-flags'
+import { useAdminTableQuerySync } from '../../hooks/useAdminTableQuerySync'
+import { NotFound } from '../../pages/404'
+import {
+  useDeleteMultipleRsusMutation,
+  useDeleteRsuMutation,
+  useGetAllRsusQuery,
+  useLazyGetAllRsusQuery,
+} from '../api/rsuApiSlice'
+import './Admin.css'
 
 const AdminRsuTab = () => {
   const navigate = useNavigate()
   const theme = useTheme()
 
   const token = useSelector(selectToken)
+  const organizationId = useSelector(selectOrganizationId)
   const organization = useSelector(selectOrganizationName)
   const isSuperUser = useSelector(selectIsSuperUser)
 
@@ -42,15 +47,15 @@ const AdminRsuTab = () => {
     size: 20,
     sort: 'ip,asc',
     search: '',
-    organization: organization || '',
+    organization: organizationId || -1,
   })
 
   const [trigger] = useLazyGetAllRsusQuery()
   const { data: subscribedData } = useGetAllRsusQuery(currentParams, {
-    skip: !organization,
+    skip: !organizationId,
   })
   const { currentQueryRef, markTableRenderedData, handleRefresh } = useAdminTableQuerySync({
-    organization,
+    organization: organizationId,
     tableRef,
     isRefreshing,
     currentPage: currentParams.page,
@@ -188,7 +193,7 @@ const AdminRsuTab = () => {
     })),
     {
       tooltip: 'Remove All Selected From Organization',
-      icon: 'delete',
+      icon: () => <DeleteOutline sx={{ color: theme.palette.custom.rowActionIcon }} />,
       iconProps: {
         itemType: 'rowAction',
       },
@@ -237,7 +242,7 @@ const AdminRsuTab = () => {
       setIsRefreshing(true)
 
       try {
-        const params = buildAdminTableQueryParams(query, columns, organization, 'ip', 'asc')
+        const params = buildAdminTableQueryParams(query, columns, organizationId, 'ip', 'asc')
 
         // Check if organization changed - if so, reset to page 0
         if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
@@ -270,7 +275,7 @@ const AdminRsuTab = () => {
         setIsRefreshing(false)
       }
     },
-    [columns, trigger, organization, currentQueryRef, markTableRenderedData]
+    [columns, trigger, organizationId, currentQueryRef, markTableRenderedData]
   )
 
   const onEdit = (row: AdminEditRsuFormType) => {
