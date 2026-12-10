@@ -34,6 +34,7 @@ const AdminAddOrganization = () => {
   const previousSelectedOrgId = (location.state as { selectedOrgId?: number } | null)?.selectedOrgId
   const dispatch = useDispatch<AppDispatch>()
   const [createOrganization, { isLoading: isCreating }] = useCreateOrganizationMutation()
+  const isPending = isCreating || isRefreshingSession
   const {
     register,
     handleSubmit,
@@ -97,6 +98,7 @@ const AdminAddOrganization = () => {
         <SideBarHeader
           onClick={() => handleClose()}
           closeButtonLabel="Close Add Organization"
+          closeDisabled={isPending}
           title="Add Organization"
         />
         <Form
@@ -165,7 +167,7 @@ const AdminAddOrganization = () => {
       <DialogActions sx={{ padding: '20px' }}>
         <Button
           onClick={() => handleClose()}
-          disabled={isCreating || isRefreshingSession}
+          disabled={isPending}
           variant="outlined"
           color="info"
           style={{ position: 'absolute', bottom: 10, left: 10 }}
@@ -176,7 +178,7 @@ const AdminAddOrganization = () => {
         <Button
           form="add-organization-form"
           type="submit"
-          disabled={isCreating || isRefreshingSession}
+          disabled={isPending}
           variant="contained"
           style={{ position: 'absolute', bottom: 10, right: 10 }}
           className="museo-slab capital-case"
