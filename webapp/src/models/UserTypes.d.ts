@@ -8,7 +8,12 @@ type UserRole = 'ADMIN' | 'OPERATOR' | 'USER'
 
 type UserOrganization = {
   role: UserRole
-  organization: string
+  organization: number
+}
+
+type UserOrganizationOptionalOrg = {
+  role: UserRole
+  organization?: number
 }
 
 type UserAuthOrganization = {
@@ -34,6 +39,10 @@ type AdminUser = {
   organizations: UserOrganization[]
 }
 
+type AdminUserForOrg = AdminUser & {
+  role: UserRole
+}
+
 type AdminUserCreationBody = {
   email: string
   first_name: string
@@ -52,5 +61,5 @@ type AdminUserWithRole = AdminUser & {
 
 type AdminUserAllowedSelections = {
   roles: UserRole[]
-  organizations: string[]
+  organizations: number[]
 }

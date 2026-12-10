@@ -1,41 +1,35 @@
 import { configureStore } from '@reduxjs/toolkit'
-import rsuReducer from './generalSlices/rsuSlice'
-import userReducer from './generalSlices/userSlice'
-import wzdxReducer from './generalSlices/wzdxSlice'
-import configReducer from './generalSlices/configSlice'
-import intersectionReducer from './generalSlices/intersectionSlice'
 import adminAddOrganizationReducer from './features/adminAddOrganization/adminAddOrganizationSlice'
-import adminAddIntersectionReducer from './features/adminAddIntersection/adminAddIntersectionSlice'
-import adminEditOrganizationReducer from './features/adminEditOrganization/adminEditOrganizationSlice'
-import adminEditIntersectionReducer from './features/adminEditIntersection/adminEditIntersectionSlice'
-import adminOrganizationTabReducer from './features/adminOrganizationTab/adminOrganizationTabSlice'
-import adminOrganizationTabUserReducer from './features/adminOrganizationTabUser/adminOrganizationTabUserSlice'
-import adminOrganizationTabRsuReducer from './features/adminOrganizationTabRsu/adminOrganizationTabRsuSlice'
-import adminIntersectionTabReducer from './features/adminIntersectionTab/adminIntersectionTabSlice'
-import menuReducer from './features/menu/menuSlice'
-import asn1DecoderSlice from './features/intersections/decoder/asn1-decoder-slice'
-import intersectionMapReducer from './features/intersections/map/map-slice'
-import intersectionMapLayerStyleReducer from './features/intersections/map/map-layer-style-slice'
-import dataSelectorReducer from './features/intersections/data-selector/dataSelectorSlice'
+import { adminIntersectionApiSlice } from './features/api/adminIntersectionApiSlice'
+import { emailApiSlice } from './features/api/emailApiSlice'
+import { firmwareApiSlice } from './features/api/firmwareApiSlice'
+import { geoMsgApiSlice } from './features/api/geoMsgApiSlice'
+import { intersectionMapApiMiddleware } from './features/api/intersection-map-api-middleware'
 import { intersectionConfigSlice } from './features/api/intersectionConfigSlice'
 import { intersectionMapApiSlice } from './features/api/intersectionMapApiSlice'
-import { intersectionMapApiMiddleware } from './features/api/intersection-map-api-middleware'
-import { emailApiSlice } from './features/api/emailApiSlice'
 import { organizationApiSlice } from './features/api/organizationApiSlice'
-import { rsuCountsApiSlice } from './features/api/rsuCountsApiSlice'
-import { unsubscribeApiSlice } from './features/api/unsubscribeApiSlice'
-import { subscriptionManagementApiSlice } from './features/api/subscriptionManagementApiSlice'
+import { organizationPatchInvalidationMiddleware } from './features/api/organizationPatchInvalidation'
 import { rsuApiSlice } from './features/api/rsuApiSlice'
+import { rsuCountsApiSlice } from './features/api/rsuCountsApiSlice'
 import { rsuOnlineStatusApiSlice } from './features/api/rsuOnlineStatusApiSlice'
-import { geoMsgApiSlice } from './features/api/geoMsgApiSlice'
 import { scmsApiSlice } from './features/api/scmsApiSlice'
+import { subscriptionManagementApiSlice } from './features/api/subscriptionManagementApiSlice'
+import { unsubscribeApiSlice } from './features/api/unsubscribeApiSlice'
 import { userApiSlice } from './features/api/userApiSlice'
-import { adminIntersectionApiSlice } from './features/api/adminIntersectionApiSlice'
-import { firmwareApiSlice } from './features/api/firmwareApiSlice'
 import { obuFirmwareApiSlice } from './features/api/obuFirmwareApiSlice'
-import mapSliceReducer from './pages/mapSlice'
-import timeSyncReducer from './generalSlices/timeSyncSlice'
+import dataSelectorReducer from './features/intersections/data-selector/dataSelectorSlice'
+import asn1DecoderSlice from './features/intersections/decoder/asn1-decoder-slice'
+import intersectionMapLayerStyleReducer from './features/intersections/map/map-layer-style-slice'
+import intersectionMapReducer from './features/intersections/map/map-slice'
+import menuReducer from './features/menu/menuSlice'
+import configReducer from './generalSlices/configSlice'
 import haasSliceReducer from './generalSlices/haasAlertSlice'
+import intersectionReducer from './generalSlices/intersectionSlice'
+import rsuReducer from './generalSlices/rsuSlice'
+import timeSyncReducer from './generalSlices/timeSyncSlice'
+import userReducer from './generalSlices/userSlice'
+import wzdxReducer from './generalSlices/wzdxSlice'
+import mapSliceReducer from './pages/mapSlice'
 
 export const setupStore = (preloadedState?: Partial<any>) => {
   return configureStore({
@@ -46,13 +40,6 @@ export const setupStore = (preloadedState?: Partial<any>) => {
       config: configReducer,
       intersection: intersectionReducer,
       adminAddOrganization: adminAddOrganizationReducer,
-      adminAddIntersection: adminAddIntersectionReducer,
-      adminEditOrganization: adminEditOrganizationReducer,
-      adminEditIntersection: adminEditIntersectionReducer,
-      adminOrganizationTab: adminOrganizationTabReducer,
-      adminOrganizationTabUser: adminOrganizationTabUserReducer,
-      adminOrganizationTabRsu: adminOrganizationTabRsuReducer,
-      adminIntersectionTab: adminIntersectionTabReducer,
       menu: menuReducer,
       intersectionMap: intersectionMapReducer,
       intersectionMapLayerStyle: intersectionMapLayerStyleReducer,
@@ -99,7 +86,8 @@ export const setupStore = (preloadedState?: Partial<any>) => {
         .concat(userApiSlice.middleware)
         .concat(adminIntersectionApiSlice.middleware)
         .concat(firmwareApiSlice.middleware)
-        .concat(obuFirmwareApiSlice.middleware),
+        .concat(obuFirmwareApiSlice.middleware)
+        .concat(organizationPatchInvalidationMiddleware),
     devTools: true,
   })
 }
