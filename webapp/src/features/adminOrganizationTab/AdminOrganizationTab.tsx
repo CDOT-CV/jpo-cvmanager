@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ConditionalRenderIntersection, ConditionalRenderRsu } from '../../feature-flags'
-import { deleteOrgAssociationByOrgId, selectOrganizationId } from '../../generalSlices/userSlice'
+import { deleteOrgAssociationByOrgId, selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
 import { NotFound } from '../../pages/404'
 import { RootState } from '../../store'
 import { ContainedIconButton } from '../../styles/components/ContainedIconButton'
@@ -56,6 +56,7 @@ const AdminOrganizationTab = () => {
   const { data: orgList = [] } = useGetOrganizationsQuery()
   const [deleteOrganization] = useDeleteOrganizationMutation()
   const globalSelectedOrgId = useSelector(selectOrganizationId)
+  const isSuperUser = useSelector(selectIsSuperUser)
 
   const [selectedOrg, setSelectedOrg] = useState(orgList.find((o) => o.id === globalSelectedOrgId) ?? orgList[0])
 
@@ -212,24 +213,25 @@ const AdminOrganizationTab = () => {
                       Refresh
                     </Button>
                   </Grid2>,
-                  <Grid2 size={{ xs: 0 }} sx={{ marginRight: '10px' }}>
-                    <Button
-                      key="plus_button"
-                      title="Add Organization"
-                      onClick={() =>
-                        navigate(
-                          'addOrganization',
-                          selectedOrg ? { state: { selectedOrgId: selectedOrg.id } } : undefined
-                        )
-                      }
-                      startIcon={<AddCircleOutline />}
-                      variant="contained"
-                      size="small"
-                      className="museo-slab capital-case"
-                    >
-                      New
-                    </Button>
-                  </Grid2>,
+                  isSuperUser && (
+                    <Grid2 size={{ xs: 0 }} sx={{ marginRight: '10px' }} key="plus_button">
+                      <Button
+                        title="Add Organization"
+                        onClick={() =>
+                          navigate(
+                            'addOrganization',
+                            selectedOrg ? { state: { selectedOrgId: selectedOrg.id } } : undefined
+                          )
+                        }
+                        startIcon={<AddCircleOutline />}
+                        variant="contained"
+                        size="small"
+                        className="museo-slab capital-case"
+                      >
+                        New
+                      </Button>
+                    </Grid2>
+                  ),
                 ]}
               </Grid2>
             </div>
@@ -275,7 +277,7 @@ const AdminOrganizationTab = () => {
           </div>
         }
       />
-      <Route path="addOrganization" element={<AdminAddOrganization />} />
+      {isSuperUser && <Route path="addOrganization" element={<AdminAddOrganization />} />}
       <Route path="editOrganization/:orgName" element={<AdminEditOrganization />} />
       <Route
         path="*"
