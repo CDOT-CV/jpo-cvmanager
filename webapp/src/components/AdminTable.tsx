@@ -1,4 +1,3 @@
-import React from 'react'
 import MaterialTable, {
   Action,
   Column,
@@ -9,9 +8,10 @@ import MaterialTable, {
   QueryResult,
 } from '@material-table/core'
 import { makeStyles } from '@mui/styles'
+import React from 'react'
 
+import { alpha, Box, Button, Tooltip, Typography, useTheme } from '@mui/material'
 import '../features/adminRsuTab/Admin.css'
-import { alpha, Tooltip, useTheme, Button, Typography, Box } from '@mui/material'
 import AddCircleOutline from '@mui/icons-material/AddCircleOutline'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
@@ -91,7 +91,7 @@ const getActionIcon = (title: string) => {
 export const buildAdminTableQueryParams = (
   query,
   columns,
-  organization: string | undefined,
+  organization: number | undefined,
   orderByDefault: string,
   orderDirectionDefault: string = 'asc'
 ) => {
@@ -116,7 +116,7 @@ export const buildAdminTableQueryParams = (
     size: query.pageSize,
     sort: `${orderBy},${orderDirection}`,
     search: query.search || '',
-    organization: organization || '', // Add organization parameter
+    organization: organization || -1, // Add organization parameter
   }
   return params
 }
@@ -256,6 +256,9 @@ const AdminTable = (props: AdminTableProps) => {
           pageSize: props.defaultPageSize ?? 25,
           pageSizeOptions: props.pageSizeOptions === undefined ? [5, 25, 50, 100] : props.pageSizeOptions,
           paging: true,
+          // An empty or short page keeps only the rows it has. Otherwise an empty table
+          // reserves a full page of blank space, pushing the pager off screen.
+          emptyRowsWhenPaging: false,
           search: props.search ?? true,
           toolbar: props.toolbar ?? true,
           thirdSortClick: props.thirdSortClick ?? true,

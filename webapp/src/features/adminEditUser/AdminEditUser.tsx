@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Form } from 'react-bootstrap'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useSelector } from 'react-redux'
-import { selectSuperUser } from '../../generalSlices/userSlice'
+import { selectFilteredOrganizationNameObjects, selectSuperUser } from '../../generalSlices/userSlice'
 
+import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import {
   Box,
   Button,
+  Card,
   DialogActions,
   DialogContent,
   FormControl,
@@ -22,6 +24,7 @@ import Dialog from '@mui/material/Dialog'
 import toast from 'react-hot-toast'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import 'react-widgets/styles.css'
+import { RootState } from '../../store'
 import { ErrorMessageText } from '../../styles/components/Messages'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import '../adminRsuTab/Admin.css'
@@ -33,7 +36,7 @@ interface UserFormData {
   first_name: string
   last_name: string
   super_user: boolean
-  organizations: UserOrganization[]
+  organizations: UserOrganizationOptionalOrg[]
 }
 
 const AdminEditUser = () => {
@@ -44,6 +47,9 @@ const AdminEditUser = () => {
   const { data: userAllowedSelections, isLoading: isLoadingAllowedSelections } = useGetUserAllowedSelectionsQuery()
   const [patchUser, { isLoading: isPatchingUser }] = usePatchUserMutation()
   const isSuperUser = useSelector(selectSuperUser)
+  const allowedOrganizations = useSelector((state: RootState) =>
+    selectFilteredOrganizationNameObjects(state, userAllowedSelections?.organizations ?? [])
+  )
 
   const [open, setOpen] = useState(true)
 
@@ -71,7 +77,7 @@ const AdminEditUser = () => {
   })
 
   const onSubmit = async (data: UserFormData) => {
-    if (data.organizations.length === 0) {
+    if (data.organizations.length === 0 || data.organizations.some((org) => org.organization === undefined)) {
       toast.error('Must select at least one organization')
       return
     }
@@ -83,12 +89,14 @@ const AdminEditUser = () => {
         last_name: data.last_name !== userInfo?.last_name ? data.last_name : undefined,
         super_user: data.super_user !== userInfo?.super_user ? data.super_user : undefined,
         organizations_to_add: data.organizations
+          .filter((org) => org.organization !== undefined)
           .filter((org) => !userInfo?.organizations.some((o) => o.organization === org.organization))
           .map((org) => ({ organization: org.organization, role: org.role })),
         organizations_to_remove: userInfo?.organizations
           .filter((org) => !data.organizations.some((o) => o.organization === org.organization))
           .map((org) => org.organization),
         organizations_to_modify: data.organizations
+          .filter((org) => org.organization !== undefined)
           .filter((org) => {
             const originalOrg = userInfo?.organizations.find((o) => o.organization === org.organization)
             return originalOrg && originalOrg.role !== org.role
@@ -115,32 +123,45 @@ const AdminEditUser = () => {
     }
   }
 
-  const handleAddOrganization = (organizationName: string) => {
-    // Check if organization already exists
-    const existingIndex = fields.findIndex((field) => field.organization === organizationName)
-
-    if (existingIndex === -1) {
-      // Add new organization with default role
-      const defaultRole: UserRole = userAllowedSelections?.roles?.[0] || 'USER'
-      append({ organization: organizationName, role: defaultRole })
-    }
+  const handleAddOrganization = () => {
+    append({ organization: undefined, role: 'USER' })
   }
 
+  console.log(fields)
+
   const handleRemoveOrganization = (index: number) => {
+    if (fields.length === 1) {
+      toast.error('At least one organization is required')
+      return
+    }
     remove(index)
   }
 
-  const handleRoleChange = (index: number, newRole: UserRole) => {
-    const organization = fields[index]
-    update(index, { ...organization, role: newRole })
+  const handleOrganizationChange = (index: number, fieldKey: keyof UserOrganization, value: number | UserRole) => {
+    const current = fields[index]
+    if (fieldKey === 'organization') {
+      const isDuplicate = fields.some((f, i) => i !== index && f.organization === value)
+      if (isDuplicate) {
+        toast.error('This organization has already been added')
+        return
+      }
+      update(index, { ...current, organization: value as number })
+    } else {
+      update(index, { ...current, role: value as UserRole })
+    }
   }
 
-  // Get available organizations that aren't already selected
-  const availableOrganizations =
-    userAllowedSelections?.organizations?.filter((org) => !fields.some((field) => field.organization === org)) || []
+  const getAvailableOrganizations = (currentIndex: number) => {
+    const selectedOrgIds = new Set(
+      fields
+        .map((field, index) => (index !== currentIndex ? field.organization : null))
+        .filter((org) => org !== null && org !== undefined)
+    )
+    return allowedOrganizations?.filter((org) => !selectedOrgIds.has(org.id)) || []
+  }
 
   const isLoading = isLoadingUser || isLoadingAllowedSelections
-  const hasOrganizations = fields.length > 0
+  const hasOrganizations = fields.length > 0 && fields.some((field) => field.organization !== undefined)
 
   const handleClose = () => {
     setOpen(false)
@@ -227,79 +248,98 @@ const AdminEditUser = () => {
                 </Form.Group>
               )}
 
-              <Form.Group controlId="add_organization">
-                <FormControl fullWidth margin="normal">
-                  <InputLabel>Add Organization</InputLabel>
-                  <Select
-                    id="add_organization"
-                    label="Add Organization"
-                    value=""
-                    onChange={(event) => {
-                      handleAddOrganization(event.target.value as string)
-                    }}
-                    disabled={availableOrganizations.length === 0}
+              <Box sx={{ mt: 3, mb: 2 }}>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="subtitle1" fontWeight="bold">
+                    Organizations & Roles
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={handleAddOrganization}
+                    className="museo-slab capital-case"
+                    disabled={
+                      !!userAllowedSelections?.organizations &&
+                      fields.length >= userAllowedSelections.organizations.length
+                    }
                   >
-                    {availableOrganizations.map((org) => (
-                      <MenuItem key={org} value={org}>
-                        {org}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Form.Group>
+                    Add Organization
+                  </Button>
+                </Box>
 
-              {hasOrganizations && (
-                <Form.Group controlId="organizations_roles">
-                  <Form.Label className="trebuchet">Organizations & Roles</Form.Label>
-                  <Box sx={{ mt: 2 }}>
-                    {fields.map((field, index) => (
-                      <Box
-                        key={field.id}
+                {fields.map((field, index) => (
+                  <Card key={field.id} sx={{ mb: 2, p: 2, position: 'relative' }}>
+                    <Box display="flex" gap={2} flexDirection={{ xs: 'column', sm: 'row' }} sx={{ pr: 5 }}>
+                      <FormControl fullWidth>
+                        <InputLabel id={`organization-label-${field.id}`}>Organization</InputLabel>
+                        <Select
+                          labelId={`organization-label-${field.id}`}
+                          value={field.organization}
+                          label="Organization"
+                          onChange={(e) => handleOrganizationChange(index, 'organization', e.target.value as number)}
+                          required
+                        >
+                          {getAvailableOrganizations(index).map((org) => (
+                            <MenuItem key={org.id} value={org.id}>
+                              {org.name}
+                            </MenuItem>
+                          ))}
+                          {field.organization &&
+                            !getAvailableOrganizations(index).some((org) => org.id === field.organization) && (
+                              <MenuItem key={field.organization} value={field.organization}>
+                                {allowedOrganizations?.find((org) => org.id === field.organization)?.name ||
+                                  field.organization}
+                              </MenuItem>
+                            )}
+                        </Select>
+                      </FormControl>
+
+                      <FormControl fullWidth>
+                        <InputLabel>Role</InputLabel>
+                        <Select
+                          value={field.role?.toUpperCase()}
+                          label="Role"
+                          onChange={(e) =>
+                            handleOrganizationChange(index, 'role', e.target.value?.toUpperCase() as UserRole)
+                          }
+                          required
+                          disabled={!field.organization}
+                        >
+                          {userAllowedSelections.roles?.map((role) => (
+                            <MenuItem key={role} value={role?.toUpperCase()}>
+                              {role}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                    </Box>
+
+                    {fields.length > 1 && (
+                      <IconButton
+                        aria-label="delete"
+                        size="small"
+                        onClick={() => handleRemoveOrganization(index)}
                         sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 2,
-                          mb: 2,
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          color: 'error.main',
+                          '&:hover': {
+                            backgroundColor: 'error.lighter',
+                          },
                         }}
                       >
-                        <TextField
-                          label="Organization"
-                          value={field.organization}
-                          disabled
-                          fullWidth
-                          variant="outlined"
-                          size="small"
-                        />
-                        <FormControl fullWidth size="small">
-                          <InputLabel>Role</InputLabel>
-                          <Select<UserRole>
-                            value={field.role}
-                            label="Role"
-                            onChange={(event) => handleRoleChange(index, event.target.value as UserRole)}
-                          >
-                            {userAllowedSelections.roles?.map((role) => (
-                              <MenuItem key={role} value={role}>
-                                {role}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                        <IconButton
-                          color="error"
-                          onClick={() => handleRemoveOrganization(index)}
-                          aria-label="Remove organization"
-                        >
-                          <DeleteIcon />
-                        </IconButton>
-                      </Box>
-                    ))}
-                  </Box>
-                </Form.Group>
-              )}
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    )}
+                  </Card>
+                ))}
 
-              {!hasOrganizations && (
-                <ErrorMessageText role="alert">Must select at least one organization</ErrorMessageText>
-              )}
+                {!hasOrganizations && (
+                  <ErrorMessageText role="alert">Must select at least one organization</ErrorMessageText>
+                )}
+              </Box>
             </Form>
           </DialogContent>
           <DialogActions sx={{ padding: '20px' }}>
