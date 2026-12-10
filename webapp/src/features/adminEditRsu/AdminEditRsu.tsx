@@ -2,6 +2,7 @@ import { ErrorMessage } from '@hookform/error-message'
 import { useState } from 'react'
 import { Form } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
+import { useSelector } from 'react-redux'
 
 import {
   Button,
@@ -26,6 +27,7 @@ import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
+import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
 
 export type AdminEditRsuFormType = {
   orig_ip: string
@@ -46,6 +48,7 @@ export type AdminEditRsuFormType = {
   organizations: string[]
   tim_deposit: boolean
   snmp_monitoring: boolean
+  owner_organization: string
 }
 
 const AdminEditRsu = () => {
@@ -55,6 +58,9 @@ const AdminEditRsu = () => {
   const { data: rsuInfo, isLoading: isLoadingRsu } = useGetRsuQuery(rsuIp!)
   const { data: rsuAllowedSelections, isLoading: isLoadingAllowedSelections } = useGetRsuAllowedSelectionsQuery()
   const [patchRsu, { isLoading: isPatchingRsu }] = usePatchRsuMutation()
+
+  const organization = useSelector(selectOrganizationName)
+  const isSuperUser = useSelector(selectIsSuperUser)
 
   const [open, setOpen] = useState(true)
   const [submitAttempt, setSubmitAttempt] = useState(false)
@@ -86,6 +92,7 @@ const AdminEditRsu = () => {
           organizations: rsuInfo.organizations,
           tim_deposit: rsuInfo.tim_deposit ?? false,
           snmp_monitoring: rsuInfo.snmp_monitoring ?? false,
+          owner_organization: rsuInfo.owner_organization,
         }
       : undefined,
   })
@@ -184,11 +191,12 @@ const AdminEditRsu = () => {
     }
   }
 
-  const isLoading = isLoadingRsu || isLoadingAllowedSelections
+  const canEdit = isSuperUser || rsuInfo?.owner_organization === organization
+  const isLoading = isLoadingRsu || (canEdit && isLoadingAllowedSelections)
 
   return (
     <Dialog open={open}>
-      {!isLoading && rsuInfo && rsuAllowedSelections ? (
+      {!isLoading && rsuInfo && rsuAllowedSelections && canEdit ? (
         <>
           <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
             <SideBarHeader

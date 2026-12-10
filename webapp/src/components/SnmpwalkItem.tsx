@@ -1,6 +1,8 @@
 import { Box, Button, Typography, useTheme } from '@mui/material'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { RsuMsgFwdConfigSingle } from '../models/RsuApi'
+import { useSelector } from 'react-redux'
+import { selectIsSuperUser } from '../generalSlices/userSlice'
 
 export type SnmpwalkRowProps = {
   title: string
@@ -24,9 +26,13 @@ export type SnmpwalkItemProps = {
   index: string
   content: RsuMsgFwdConfigSingle
   handleDelete?: (row: RsuMsgFwdConfigSingle) => void
+  isOwnerOrg?: boolean
 }
 
 const SnmpwalkItem = (props: SnmpwalkItemProps) => {
+  const isSuperUser = useSelector(selectIsSuperUser)
+  const { isOwnerOrg = true } = props
+  const canDelete = isOwnerOrg || isSuperUser
   const theme = useTheme()
 
   return (
@@ -46,7 +52,7 @@ const SnmpwalkItem = (props: SnmpwalkItemProps) => {
         <Typography component="h4" sx={{ fontWeight: 'bold' }}>
           {props.index}
         </Typography>
-        {props.handleDelete && (
+        {props.handleDelete && canDelete && (
           <Button
             size="small"
             disabled={props.content.deletable === false}

@@ -10,8 +10,9 @@ import {
   MessageForwardingResult,
 } from '../models/RsuMessageForwarding'
 import RsuRebootApi from '../apis/intersections/rsu-reboot-api'
-import { selectToken, selectOrganizationName } from './userSlice'
+import { selectToken, selectOrganizationName, selectIsSuperUser } from './userSlice'
 import { RootState } from '../store'
+import { rsuApiSlice } from '../features/api/rsuApiSlice'
 import {
   ApiMsgRespWithCodes,
   RsuDsrcFwdConfigs,
@@ -385,7 +386,7 @@ export const startFirmwareUpgrade = createAsyncThunk(
 
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
-  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, rejectWithValue, requestId }) => {
+  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, dispatch, rejectWithValue, requestId }) => {
     const currentState = getState() as RootState
     const token = selectToken(currentState)
     const organization = selectOrganizationName(currentState)
@@ -395,15 +396,43 @@ export const geoRsuQuery = createAsyncThunk(
       geometry: configCoordinates,
       vendor,
     })
-    if (response?.status !== 200) {
-      return rejectWithValue(response?.message || 'Failed to query RSUs by geometry')
+
+    const isLatestRequest = () => (getState() as RootState).config.value.geometryRequestId === requestId
+    const reject = (message: string) => {
+      if (isLatestRequest()) toast.error(message, { id: 'rsu-geometry-error' })
+      return rejectWithValue(message)
     }
+
+    if (response?.status !== 200) {
+      return reject(response?.message || 'Failed to query RSUs by geometry')
+    }
+
+    // Superusers can see every RSU, so only other users need the ownership check
+    let ownedIps: Set<string> | undefined
+    if (!selectIsSuperUser(currentState)) {
+      const ownershipQuery = dispatch(
+        rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organization ?? '', size: 1000 })
+      )
+      try {
+        const rsuPage = await ownershipQuery.unwrap()
+        ownedIps = new Set(rsuPage.content.filter((rsu) => rsu.owner_organization === organization).map((rsu) => rsu.ip))
+      } catch {
+        return reject('Failed to verify RSU ownership')
+      } finally {
+        ownershipQuery.unsubscribe()
+      }
+    }
+
     const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
-    const matches = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
-    if (matches.length === 0 && (getState() as RootState).config.value.geometryRequestId === requestId) {
+    const matches = (response.body ?? []).filter(
+      (ip) => (!ownedIps || ownedIps.has(ip)) && (!visibleIpSet || visibleIpSet.has(ip))
+    )
+    if (matches.length === 0 && isLatestRequest()) {
       const message = visibleIps
         ? 'No RSUs in the selected area match the current filters.'
-        : 'No RSUs found in the selected area.'
+        : ownedIps
+          ? 'No RSUs owned by your organization were found in the selected area.'
+          : 'No RSUs found in the selected area.'
       toast.error(message, { id: 'rsu-geometry-empty' })
     }
     return { ...response, body: matches }

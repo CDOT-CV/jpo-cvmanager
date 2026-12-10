@@ -6,14 +6,32 @@ import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
 import { setupStore } from '../../store'
 import { replaceChaoticIds } from '../../utils/test-utils'
-import { vi } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { RsuInfo } from '../../models/RsuApi'
 import { useGetRsuCountsByIpQuery } from '../api/rsuCountsApiSlice'
+import { useGetAllRsusQuery } from '../api/rsuApiSlice'
 
 vi.mock('../../components/SnmpwalkMenu', () => ({ default: () => null }))
-vi.mock('../../components/SnmpsetMenu', () => ({ default: vi.fn(() => null) }))
-vi.mock('../../components/RsuRebootMenu', () => ({ default: () => null }))
-vi.mock('../../components/RsuFirmwareMenu', () => ({ default: () => null }))
+vi.mock('../../components/RsuRebootMenu', () => ({
+  default: ({ isOwnerOrg }: any) => <div data-testid="reboot">{`owner=${isOwnerOrg}`}</div>,
+}))
+// Surface the ownership props each multi-RSU menu receives
+vi.mock('../../components/SnmpsetMenu', () => ({
+  default: vi.fn(({ isOwnerOrg, ownerOrganization }: any) => (
+    <div data-testid="snmpset">{`owner=${isOwnerOrg} others=${ownerOrganization ?? 'none'}`}</div>
+  )),
+}))
+vi.mock('../../components/RsuFirmwareMenu', () => ({
+  default: ({ isOwnerOrg, ownerOrganization }: any) => (
+    <div data-testid="firmware">{`owner=${isOwnerOrg} others=${ownerOrganization ?? 'none'}`}</div>
+  ),
+}))
+
+// Passes through to the real hook unless a test overrides it
+vi.mock('../api/rsuApiSlice', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/rsuApiSlice')>()
+  return { ...actual, useGetAllRsusQuery: vi.fn(actual.useGetAllRsusQuery) }
+})
 
 vi.mock('../api/rsuCountsApiSlice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/rsuCountsApiSlice')>()
@@ -117,6 +135,33 @@ it.each(['Commsignia', 'COMMSIGNIA', 'Kapsch', 'Yunex', undefined])(
   }
 )
 
+it('lets a super user reboot a Commsignia RSU owned by another organization without an ownership lookup', async () => {
+  mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
+  render(
+    <ThemeProvider theme={testTheme}>
+      <Provider
+        store={setupStore({
+          user: { value: { authLoginData: { data: { super_user: true } }, organization: { name: 'Some Other Org' } } },
+          rsu: {
+            value: {
+              selectedRsu: {
+                ...selectedRsu,
+                properties: { ...selectedRsu.properties, manufacturer_name: 'Commsignia' },
+              },
+            },
+          },
+        })}
+      >
+        <ConfigureRSU />
+      </Provider>
+    </ThemeProvider>
+  )
+
+  expect(screen.getByTestId('reboot')).toHaveTextContent('owner=true')
+  expect(screen.queryByLabelText('Checking RSU ownership')).not.toBeInTheDocument()
+  expect(screen.queryByText('Failed to verify RSU ownership. Please try again.')).not.toBeInTheDocument()
+})
+
 it('shows counts for all configured message types, not just the selected type', async () => {
   mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
   render(
@@ -215,6 +260,88 @@ it('shows the Intersection API ProblemDetail when message counts fail', () => {
   )
 })
 
+const ORG = 'Owner Org'
+
+const renderMultiRsu = (
+  owners: Record<string, string>,
+  isFetching = false,
+  { superUser = false, isError = false }: { superUser?: boolean; isError?: boolean } = {}
+) => {
+  vi.mocked(useGetAllRsusQuery).mockReturnValue({
+    currentData:
+      isFetching || isError
+        ? undefined
+        : { content: Object.entries(owners).map(([ip, owner_organization]) => ({ ip, owner_organization })) },
+    isFetching,
+    isError,
+  } as any)
+  render(
+    <ThemeProvider theme={testTheme}>
+      <Provider
+        store={setupStore({
+          user: {
+            value: {
+              authLoginData: { data: { super_user: superUser } },
+              organization: { name: ORG, organization: 1, role: 'OPERATOR' },
+            },
+          },
+          config: { value: { configList: Object.keys(owners) } },
+          // NTCIP 1218 inventory in the user's org passes develop's forwarding gate, so these tests isolate the
+          // owner_organization lookup this branch adds
+          rsu: {
+            value: {
+              selectedRsu: null,
+              rsuData: Object.keys(owners).map((ip) => ({
+                ...selectedRsu,
+                properties: { ...selectedRsu.properties, ipv4_address: ip, snmp_protocol_code: '1218', owner_organization_id: 1 },
+              })),
+            },
+          },
+        })}
+      >
+        <ConfigureRSU />
+      </Provider>
+    </ThemeProvider>
+  )
+}
+
+describe('ConfigureRSU multi-RSU ownership', () => {
+  afterEach(() => {
+    vi.mocked(useGetAllRsusQuery).mockReset()
+  })
+
+  it('allows configuration when every selected RSU is owned by the organization', () => {
+    renderMultiRsu({ '10.0.0.1': ORG, '10.0.0.2': ORG })
+    expect(screen.getByTestId('snmpset')).toHaveTextContent('owner=true others=none')
+    expect(screen.getByTestId('firmware')).toHaveTextContent('owner=true others=none')
+  })
+
+  it('blocks configuration and names the other owners when any RSU is owned elsewhere', () => {
+    renderMultiRsu({ '10.0.0.1': ORG, '10.0.0.2': 'Other Org', '10.0.0.3': 'Other Org' })
+    expect(screen.getByTestId('snmpset')).toHaveTextContent('owner=false others=Other Org')
+    expect(screen.getByTestId('firmware')).toHaveTextContent('owner=false others=Other Org')
+  })
+
+  it('shows a loading indicator while ownership is being checked', () => {
+    renderMultiRsu({ '10.0.0.1': ORG }, true)
+    expect(screen.getAllByLabelText('Checking RSU ownership').length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('snmpset')).not.toBeInTheDocument()
+  })
+
+  it('reports a failed ownership lookup as an error instead of an ownership restriction', () => {
+    renderMultiRsu({ '10.0.0.1': ORG }, false, { isError: true })
+    expect(screen.getAllByText('Failed to verify RSU ownership. Please try again.').length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('snmpset')).not.toBeInTheDocument()
+  })
+
+  it('lets a super user configure RSUs owned by other organizations', () => {
+    renderMultiRsu({ '10.0.0.1': 'Other Org' }, false, { superUser: true })
+    expect(screen.getByTestId('snmpset')).toHaveTextContent('owner=true')
+    expect(screen.getByTestId('firmware')).toHaveTextContent('owner=true')
+    expect(screen.queryByText('Only RSUs owned by your organization will be selected.')).not.toBeInTheDocument()
+  })
+})
+
 // Legacy omissions must not weaken authorization or hide missing inventory metadata.
 it.each([
   ['OPERATOR', 1, '41', true],
@@ -224,6 +351,15 @@ it.each([
 ])('handles mixed selection for role %s, owner %s and protocol %s', async (role, owner, protocol, allowed) => {
   mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
   vi.mocked(SnmpsetMenu).mockClear()
+  // Both RSUs belong to the user's organization, so only develop's role/protocol gate decides
+  vi.mocked(useGetAllRsusQuery).mockReturnValue({
+    currentData: { content: ['192.0.2.10', '192.0.2.11'].map((ip) => ({ ip, owner_organization: 'Test Org' })) },
+    isFetching: false,
+    isError: false,
+  } as any)
+  onTestFinished(() => {
+    vi.mocked(useGetAllRsusQuery).mockReset()
+  })
   const rsus = [
     { ...selectedRsu, properties: { ...selectedRsu.properties, ipv4_address: '192.0.2.10',
       snmp_protocol_code: '1218', owner_organization_id: owner } },

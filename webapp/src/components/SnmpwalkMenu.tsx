@@ -26,7 +26,11 @@ import { RootState } from '../store'
 import toast from 'react-hot-toast'
 import { RsuDsrcFwdConfigs, RsuMsgFwdConfigSingle } from '../models/RsuApi'
 
-const SnmpwalkMenu = () => {
+type SnmpwalkMenuProps = {
+  isOwnerOrg?: boolean
+}
+
+const SnmpwalkMenu = ({ isOwnerOrg = true }: SnmpwalkMenuProps) => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const store = useStore<RootState>()
 
@@ -157,6 +161,7 @@ const SnmpwalkMenu = () => {
                   key={index}
                   content={content}
                   index={index}
+                  isOwnerOrg={isOwnerOrg}
                   handleDelete={
                     editable && (content.table === 'RECEIVE' || content.table === 'TRANSMIT') && content.index
                       ? handleDelete

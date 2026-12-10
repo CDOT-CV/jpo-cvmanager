@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -225,7 +226,14 @@ public class OrganizationManagementService {
             return;
         }
 
-        List<Rsu> rsus = rsuRepository.findByIpv4AddressIn(rsuIps);
+        // Only RSUs whose credential group is owned by this organization are updated;
+        // RSUs the organization merely views are left untouched
+        List<Rsu> rsus = rsuRepository.findByIpv4AddressIn(rsuIps).stream()
+                .filter(rsu -> isOwnedBy(rsu, organization))
+                .toList();
+        if (rsus.isEmpty()) {
+            return;
+        }
         List<Integer> rsuIds = rsus.stream().map(Rsu::getId).toList();
 
         // Batch-load all existing RsuOption records and key them by RSU id
@@ -255,7 +263,14 @@ public class OrganizationManagementService {
             }
         }
         rsuOptionRepository.saveAll(optionsToSave);
-        log.debug("Bulk-applied RSU options to {} RSU(s) in org '{}'", optionsToSave.size(), organization.getName());
+        log.debug("Bulk-applied RSU options to {} RSU(s) owned by org '{}'", optionsToSave.size(),
+                organization.getName());
+    }
+
+    private static boolean isOwnedBy(Rsu rsu, Organization organization) {
+        return rsu.getCredential() != null
+                && rsu.getCredential().getOwnerOrganization() != null
+                && Objects.equals(rsu.getCredential().getOwnerOrganization().getId(), organization.getId());
     }
 
     private void handleUsersToAdd(List<UserRoleAssignment> assignments, Organization organization) {

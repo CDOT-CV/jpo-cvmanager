@@ -7,12 +7,15 @@ import reducer, {
   rebootRsu,
   checkFirmwareUpgrade,
   startFirmwareUpgrade,
+  geoRsuQuery,
 
   // reducers
   setDestIp,
   setMsgType,
   toggleConfigPointSelect,
 } from './configSlice'
+import RsuApi from '../apis/rsu-api'
+import toast from 'react-hot-toast'
 import RsuFirmwareApi from '../apis/intersections/rsu-firmware-api'
 import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import { MessageForwardingResult } from '../models/RsuMessageForwarding'
@@ -608,6 +611,131 @@ describe('async thunks', () => {
         expect(state.value.changeSuccess).toBe(false)
         expect(state.value.errorState).toBe('Request rejected')
       })
+    })
+  })
+
+  describe('geoRsuQuery', () => {
+    const ring = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ]
+    // Tracks the request ID from the pending action, as the reducer would, so the thunk treats the query as the latest one
+    const setup = (unwrap: () => Promise<unknown>, superUser = false) => {
+      let geometryRequestId: string | undefined
+      const unsubscribe = jest.fn()
+      const dispatch = jest.fn((action) => {
+        if (typeof action === 'function') return { unwrap, unsubscribe }
+        if (action.type === geoRsuQuery.pending.type) geometryRequestId = action.meta.requestId
+        return action
+      })
+      const getState = () =>
+        ({
+          user: {
+            value: {
+              authLoginData: { token: 'token', data: { super_user: superUser } },
+              organization: { name: 'Org 1' },
+            },
+          },
+          config: { value: { configCoordinates: ring, geometryRequestId } },
+        }) as unknown as RootState
+      return { dispatch, getState, unsubscribe }
+    }
+    const ownership =
+      (...owners: [string, string][]) =>
+      () =>
+        Promise.resolve({ content: owners.map(([ip, owner_organization]) => ({ ip, owner_organization })) })
+    let toastError: jest.SpyInstance
+
+    beforeEach(() => {
+      toastError = jest.spyOn(toast, 'error').mockReturnValue('id')
+    })
+
+    afterEach(() => {
+      toastError.mockRestore()
+    })
+
+    it('keeps only RSUs owned by the organization', async () => {
+      const api = jest
+        .spyOn(RsuApi, 'postRsuGeo')
+        .mockResolvedValue({ status: 200, body: ['10.0.0.1', '10.0.0.2'] } as any)
+      const { dispatch, getState, unsubscribe } = setup(ownership(['10.0.0.1', 'Org 1'], ['10.0.0.2', 'Org 2']))
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(result.type).toBe('config/geoRsuQuery/fulfilled')
+        expect((result.payload as any).body).toEqual(['10.0.0.1'])
+        expect(unsubscribe).toHaveBeenCalled()
+        expect(toastError).not.toHaveBeenCalled()
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('rejects and tells the user when RSU ownership cannot be verified', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: ['10.0.0.1'] } as any)
+      const { dispatch, getState, unsubscribe } = setup(() => Promise.reject(new Error('boom')))
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(result.type).toBe('config/geoRsuQuery/rejected')
+        expect(result.payload).toBe('Failed to verify RSU ownership')
+        expect(unsubscribe).toHaveBeenCalled()
+        expect(toastError).toHaveBeenCalledWith('Failed to verify RSU ownership', { id: 'rsu-geometry-error' })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('tells the user when no RSUs in the area are owned by the organization', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: ['10.0.0.2'] } as any)
+      const { dispatch, getState } = setup(ownership(['10.0.0.2', 'Org 2']))
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect((result.payload as any).body).toEqual([])
+        expect(toastError).toHaveBeenCalledWith('No RSUs owned by your organization were found in the selected area.', {
+          id: 'rsu-geometry-empty',
+        })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('reports a failed area query', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 500, message: 'boom' } as any)
+      const { dispatch, getState } = setup(ownership())
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(result.type).toBe('config/geoRsuQuery/rejected')
+        expect(toastError).toHaveBeenCalledWith('boom', { id: 'rsu-geometry-error' })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('returns every RSU in the area for a super user without checking ownership', async () => {
+      const api = jest
+        .spyOn(RsuApi, 'postRsuGeo')
+        .mockResolvedValue({ status: 200, body: ['10.0.0.1', '10.0.0.2'] } as any)
+      const { dispatch, getState } = setup(() => Promise.reject(new Error('should not be called')), true)
+      try {
+        const result = await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(result.type).toBe('config/geoRsuQuery/fulfilled')
+        expect((result.payload as any).body).toEqual(['10.0.0.1', '10.0.0.2'])
+        expect(dispatch.mock.calls.some(([action]) => typeof action === 'function')).toBe(false)
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('does not mention ownership to a super user when the area is empty', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: [] } as any)
+      const { dispatch, getState } = setup(ownership(), true)
+      try {
+        await geoRsuQuery({})(dispatch, getState, undefined)
+        expect(toastError).toHaveBeenCalledWith('No RSUs found in the selected area.', { id: 'rsu-geometry-empty' })
+      } finally {
+        api.mockRestore()
+      }
     })
   })
 

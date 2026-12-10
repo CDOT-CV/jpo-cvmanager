@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import AdminTable from '../../components/AdminTable'
-import { Button, Typography, useTheme } from '@mui/material'
+import { Box, Button, Typography, useTheme } from '@mui/material'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -17,8 +17,10 @@ import {
   rsuAddMultiple,
 } from './adminOrganizationTabRsuSlice'
 import {
+  getOrgData,
   updateOrgTimDeposit,
   updateOrgSnmpMonitoring,
+  AdminOrgSingle,
   selectTimDeposit,
   selectSnmpMonitoring,
   selectSelectedOrgName,
@@ -44,6 +46,42 @@ interface AdminOrganizationTabRsuProps {
   tableData: AdminOrgRsu[]
   updateTableData: (orgname: string) => void
 }
+
+// Lists which RSUs an org-wide option change will and will not touch, shown under the confirmation message
+export const OrgRsuChangeDetails = ({
+  ownedRsus,
+  nonOwnedRsus,
+}: {
+  ownedRsus: AdminOrgRsu[]
+  nonOwnedRsus: AdminOrgRsu[]
+}) => (
+  <Box sx={{ mt: 2, maxHeight: 240, overflowY: 'auto', textAlign: 'left' }}>
+    {ownedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-updated">
+        <Typography variant="subtitle2">Will be updated ({ownedRsus.length})</Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {ownedRsus.map((rsu) => (
+            <li key={rsu.ip}>{rsu.ip}</li>
+          ))}
+        </Box>
+      </Box>
+    )}
+    {nonOwnedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-skipped">
+        <Typography variant="subtitle2">
+          Owned by other organizations, will not change ({nonOwnedRsus.length})
+        </Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {nonOwnedRsus.map((rsu) => (
+            <li key={rsu.ip}>
+              {rsu.ip} ({rsu.owner_organization})
+            </li>
+          ))}
+        </Box>
+      </Box>
+    )}
+  </Box>
+)
 
 const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   const { selectedOrg, selectedOrgEmail, updateTableData } = props
@@ -211,59 +249,72 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     })
   }
 
-  const handleOrgTimDepositChange = (newValue: boolean) => {
-    const actionLabel = newValue ? 'Enable' : 'Disable'
-    const buttons = [
-      {
-        label: 'Yes',
-        onClick: () => {
-          dispatch(updateOrgTimDeposit({ orgName: selectedOrg, email: selectedOrgEmail, timDeposit: newValue })).then(
-            (data: any) => {
-              if (data.payload.success) {
-                toast.success(data.payload.message)
-              } else {
-                toast.error(data.payload.message)
-              }
-            }
-          )
-        },
-      },
-      { label: 'No', onClick: () => {} },
-    ]
-    const alertOptions = Options(
-      `${actionLabel} TIM Deposit`,
-      'Are you sure this will change all RSU values under this organization and overwrite any previous settings?',
-      buttons
+  const confirmOrgRsuOptionChange = async (title: string, updateOwnedRsus: () => Promise<any>) => {
+    const result: any = await dispatch(getOrgData({ orgName: selectedOrg }))
+    const orgRsus: AdminOrgRsu[] | undefined = result.payload?.success
+      ? (result.payload.data?.org_data as AdminOrgSingle | undefined)?.org_rsus
+      : undefined
+    if (!orgRsus) {
+      toast.error('Failed to verify RSU ownership; no RSUs were updated')
+      return
+    }
+
+    const ownedRsus = orgRsus.filter((rsu) => rsu.owner_organization === selectedOrg)
+    const nonOwnedRsus = orgRsus.filter((rsu) => rsu.owner_organization !== selectedOrg)
+    const details = () => <OrgRsuChangeDetails ownedRsus={ownedRsus} nonOwnedRsus={nonOwnedRsus} />
+
+    if (ownedRsus.length === 0) {
+      confirmAlert(
+        Options(
+          title,
+          nonOwnedRsus.length === 0
+            ? 'This organization has no RSUs to update.'
+            : `None of the RSUs in this organization are owned by ${selectedOrg}, so no RSUs will be updated. Only the owner organization can change these settings.`,
+          [{ label: 'OK', onClick: () => {} }],
+          details
+        )
+      )
+      return
+    }
+
+    const message =
+      nonOwnedRsus.length === 0
+        ? 'Are you sure? This will change the value on every RSU in this organization and overwrite any previous settings.'
+        : `Only the RSUs owned by ${selectedOrg} will be updated; RSUs owned by other organizations will not be changed. ` +
+          'Are you sure you want to overwrite the previous settings on the owned RSUs?'
+
+    confirmAlert(
+      Options(
+        title,
+        message,
+        [
+          {
+            label: 'Yes',
+            onClick: () =>
+              updateOwnedRsus().then((data: any) => {
+                if (data.payload?.success) {
+                  toast.success(data.payload.message)
+                } else {
+                  toast.error(data.payload?.message ?? 'Failed to update RSUs')
+                }
+              }),
+          },
+          { label: 'No', onClick: () => {} },
+        ],
+        details
+      )
     )
-    confirmAlert(alertOptions)
   }
 
-  const handleOrgSnmpMonitoringChange = (newValue: boolean) => {
-    const actionLabel = newValue ? 'Enable' : 'Disable'
-    const buttons = [
-      {
-        label: 'Yes',
-        onClick: () => {
-          dispatch(
-            updateOrgSnmpMonitoring({ orgName: selectedOrg, email: selectedOrgEmail, snmpMonitoring: newValue })
-          ).then((data: any) => {
-            if (data.payload.success) {
-              toast.success(data.payload.message)
-            } else {
-              toast.error(data.payload.message)
-            }
-          })
-        },
-      },
-      { label: 'No', onClick: () => {} },
-    ]
-    const alertOptions = Options(
-      `${actionLabel} SNMP Monitoring`,
-      'Are you sure this will change all RSU values under this organization and overwrite any previous settings?',
-      buttons
+  const handleOrgTimDepositChange = (newValue: boolean) =>
+    confirmOrgRsuOptionChange(`${newValue ? 'Enable' : 'Disable'} TIM Deposit`, () =>
+      dispatch(updateOrgTimDeposit({ orgName: selectedOrg, email: selectedOrgEmail, timDeposit: newValue }))
     )
-    confirmAlert(alertOptions)
-  }
+
+  const handleOrgSnmpMonitoringChange = (newValue: boolean) =>
+    confirmOrgRsuOptionChange(`${newValue ? 'Enable' : 'Disable'} SNMP Monitoring`, () =>
+      dispatch(updateOrgSnmpMonitoring({ orgName: selectedOrg, email: selectedOrgEmail, snmpMonitoring: newValue }))
+    )
 
   return (
     <div className="accordion">
@@ -332,7 +383,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgTimDepositChange(true)
+                handleOrgTimDepositChange(true).catch(() => toast.error('Failed to update RSUs'))
               }}
             >
               Enable TIM Deposit
@@ -343,7 +394,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgTimDepositChange(false)
+                handleOrgTimDepositChange(false).catch(() => toast.error('Failed to update RSUs'))
               }}
             >
               Disable TIM Deposit
@@ -354,7 +405,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgSnmpMonitoringChange(true)
+                handleOrgSnmpMonitoringChange(true).catch(() => toast.error('Failed to update RSUs'))
               }}
             >
               Enable SNMP Monitoring
@@ -365,7 +416,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgSnmpMonitoringChange(false)
+                handleOrgSnmpMonitoringChange(false).catch(() => toast.error('Failed to update RSUs'))
               }}
             >
               Disable SNMP Monitoring

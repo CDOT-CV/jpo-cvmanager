@@ -47,7 +47,7 @@ import {
   selectGeoMsgType,
 } from '../generalSlices/rsuSlice'
 import { selectWzdxData, getWzdxData } from '../generalSlices/wzdxSlice'
-import { selectIsAdminOrAbove, selectOrganizationName } from '../generalSlices/userSlice'
+import { selectIsAdminOrAbove, selectIsSuperUser, selectOrganizationName } from '../generalSlices/userSlice'
 import {
   selectConfigCoordinates,
   toggleConfigPointSelect,
@@ -292,6 +292,7 @@ function MapPage() {
   const intersectionIconLoadingRef = React.useRef(false)
   const wzdxIconLoadingRef = React.useRef(false)
   const organization = useSelector(selectOrganizationName)
+  const isSuperUser = useSelector(selectIsSuperUser)
   const rsuData = useSelector(selectRsuData)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
@@ -1240,6 +1241,11 @@ function MapPage() {
                   >
                     Configure RSUs
                   </Button>
+                  {!isSuperUser && (
+                    <Typography variant="caption" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
+                      Only RSUs owned by your organization will be selected.
+                    </Typography>
+                  )}
                 </FormGroup>
               </AccordionDetails>
             </Accordion>
