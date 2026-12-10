@@ -39,6 +39,8 @@ public class KeycloakSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/users/unsubscribe/email-subscriptions").permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/unsubscribe/email-subscriptions").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/robots.txt").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/robots.txt").permitAll()
                         .requestMatchers(HttpMethod.POST, "/emails/support-requests").authenticated()
                         .requestMatchers("/**").access(AccessController::checkAccess)
                         .anyRequest().authenticated())
