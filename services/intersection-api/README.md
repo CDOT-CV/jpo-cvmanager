@@ -105,6 +105,8 @@ Enable the reCAPTCHA Enterprise API in the Google Cloud project and create a [sc
 
 Set these variables in the ignored root `.env` for Compose. Rebuild the webapp and recreate the API container after changing the flag or key. For a standalone Vite build, set `VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA` and `VITE_RECAPTCHA_SITE_KEY` separately and keep them aligned with the API configuration.
 
+The Intersection API's public `/robots.txt` asks cooperative crawlers to skip `/emails/` and `/users/unsubscribe/`. Deployments that serve the API under a URL prefix must publish the crawl rules at the hostname root and include that prefix in the rules.
+
 ### Rate Limiting
 
 The intersection API uses [Bucket4j](https://github.com/bucket4j/bucket4j) to enforce token-bucket rate limits on all `/emails/*` endpoints. Two independent limits are applied per request — both must have capacity remaining for the request to proceed, otherwise HTTP 429 is returned.
