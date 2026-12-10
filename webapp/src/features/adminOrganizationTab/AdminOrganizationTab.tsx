@@ -216,7 +216,12 @@ const AdminOrganizationTab = () => {
                     <Button
                       key="plus_button"
                       title="Add Organization"
-                      onClick={() => navigate('addOrganization')}
+                      onClick={() =>
+                        navigate(
+                          'addOrganization',
+                          selectedOrg ? { state: { selectedOrgId: selectedOrg.id } } : undefined
+                        )
+                      }
                       startIcon={<AddCircleOutline />}
                       variant="contained"
                       size="small"

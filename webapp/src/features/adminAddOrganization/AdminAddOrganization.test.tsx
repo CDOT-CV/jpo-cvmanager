@@ -6,7 +6,7 @@ import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
 import { setupStore } from '../../store'
 import { replaceChaoticIds } from '../../utils/test-utils'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   createOrganization: vi.fn(),
@@ -49,15 +49,15 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => mocks.navigate,
 }))
 
-const renderComponent = () =>
+const renderComponent = (initialEntries: any[] = ['/']) =>
   render(
     <ThemeProvider theme={testTheme}>
       <Provider store={setupStore({})}>
-        <BrowserRouter>
+        <MemoryRouter initialEntries={initialEntries}>
           <Routes>
             <Route path="*" element={<AdminAddOrganization />} />
           </Routes>
-        </BrowserRouter>
+        </MemoryRouter>
       </Provider>
     </ThemeProvider>
   )
@@ -91,6 +91,14 @@ describe('create organization', () => {
     })
     fireEvent.submit(document.getElementById('add-organization-form')!)
   }
+
+  it('returns to the previously selected organization when closed', () => {
+    renderComponent([{ pathname: '/dashboard/admin/organizations/addOrganization', state: { selectedOrgId: 42 } }])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Add Organization' }))
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations', { state: { selectedOrgId: 42 } })
+  })
 
   it('submits the form and closes on success', async () => {
     mocks.createOrganization.mockReturnValue({ unwrap: () => Promise.resolve(123) })
