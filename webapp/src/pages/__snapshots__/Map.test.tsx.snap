@@ -326,6 +326,64 @@ exports[`snapshot bsmCoordinates wzdx 1`] = `
           </div>
         </div>
       </div>
+      <hr
+        class="MuiDivider-root MuiDivider-fullWidth css-mocked-MuiDivider-root"
+      />
+      <section
+        aria-label="Heatmap Data"
+        class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 css-mocked-MuiPaper-root"
+        style="--Paper-shadow: none;"
+      >
+        <h3
+          class="MuiTypography-root MuiTypography-subtitle2 museo-slab css-mocked-MuiTypography-root"
+        >
+          Heatmap Data
+        </h3>
+        <span
+          class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+        >
+          BSM
+           ingest counts
+        </span>
+        <dl
+          class="MuiBox-root css-1u0rhlm"
+        >
+          <dt
+            class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+          >
+            Start
+          </dt>
+          <dd
+            class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+          >
+            <time
+              datetime="2024-04-09T06:00:00.000Z"
+            >
+              Apr 9, 2024, 12:00 AM
+            </time>
+          </dd>
+          <dt
+            class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+          >
+            End
+          </dt>
+          <dd
+            class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+          >
+            <time
+              datetime="2024-04-10T06:00:00.000Z"
+            >
+              Apr 10, 2024, 12:00 AM
+            </time>
+          </dd>
+        </dl>
+        <span
+          class="MuiTypography-root MuiTypography-caption css-mocked-MuiTypography-root"
+          role="status"
+        >
+          Select an organization to view counts
+        </span>
+      </section>
     </div>
     <div
       class="MuiBox-root css-vawpfp"
