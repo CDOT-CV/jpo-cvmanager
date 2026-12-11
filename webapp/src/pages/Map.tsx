@@ -21,6 +21,8 @@ import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
 import Slider from '@mui/material/Slider'
 import {
   selectRsuData,
+  selectLoading as selectRsuLoading,
+  selectRsuInventoryFailed,
   selectSelectedRsu,
   selectRsuIpv4,
   selectAddGeoMsgPoint,
@@ -114,20 +116,19 @@ import {
 } from './mapSlice'
 import { MAP_LAYERS_PANEL_ID, RSU_STATUS_COMPACT_WIDTH, RSU_STATUS_PANEL_ID } from './map-layout'
 import {
-  selectCountsEndDate,
-  selectCountsMsgType,
-  selectCountsStartDate,
-  selectDisplayRsuErrors,
+  selectVisibleFleetPanel,
+  selectFleetPanel,
   selectFleetFilters,
-  selectMenuSelection,
-  toggleMapMenuSelection,
+  setFleetPanel,
+  type FleetPanel,
 } from '../features/menu/menuSlice'
 import { MapLayer } from '../models/MapLayer'
 import { toast } from 'react-hot-toast'
 import RoomOutlined from '@mui/icons-material/RoomOutlined'
 import { selectHaasLocationData } from '../generalSlices/haasAlertSlice'
 import { HaasLocationProperties } from '../models/haas/HaasWebsocketLocation'
-import { HaasAlertVisualization } from '../components/HaasAlertVisualization'
+import { HaasAlertQueryOptions, HaasAlertVisualization } from '../components/HaasAlertVisualization'
+import { MapPanelTransition } from '../features/menu/MapPanelTransition'
 import { Feature, Point } from 'geojson'
 import { PrimaryButton } from '../styles/components/PrimaryButton'
 import { ConditionalRenderRsu, ConditionalRenderRsuStatusMonitor, evaluateFeatureFlags } from '../feature-flags'
@@ -136,7 +137,8 @@ import RsuStatusDialog from '../features/adminRsuTab/RsuStatusDialog'
 import { selectToken } from '../generalSlices/userSlice'
 
 import { MessageType } from '../models/MessageTypes'
-import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
+import { useFleetMessageCounts } from '../features/menu/useFleetMessageCounts'
+import { HeatmapCountsSummary } from '../features/menu/HeatmapCountsSummary'
 import { RSU_POINT_LAYER_ID, RsuMapLayer } from '../components/map-layers/RsuMapLayer'
 import {
   INTERSECTION_ICON_ID,
@@ -169,6 +171,9 @@ import {
 const MILLISECONDS_PER_MINUTE = 60000
 const EMPTY_WZDX_FEATURES: WZDxFeature[] = []
 const EMPTY_WZDX_DATA = { type: 'FeatureCollection' as const, features: EMPTY_WZDX_FEATURES }
+const HEATMAP_LAYER_ID = 'heatmap-layer'
+const HEATMAP_CLUSTER_LAYER_ID = 'heatmap-cluster'
+
 const MAP_CLICK_LAYER_IDS = ['geoMsgPointLayer', RSU_POINT_LAYER_ID, INTERSECTION_POINT_LAYER_ID, WZDX_POINT_LAYER_ID]
 
 const serializeTimestampAsUtc = (value: string): string => {
@@ -255,6 +260,11 @@ const calculateTimeWindow = (baseDate: string | Date, offset: number, step: numb
   return { start, end }
 }
 
+const fleetPanelActions = [
+  { panel: 'rsuStatus', label: 'RSU Status' },
+  { panel: 'messageCounts', label: 'Message Counts' },
+] as const
+
 type LegendProps = {
   layers: MapLayer[]
   activeLayers: string[]
@@ -293,6 +303,8 @@ function MapPage() {
   const wzdxIconLoadingRef = React.useRef(false)
   const organization = useSelector(selectOrganizationName)
   const rsuData = useSelector(selectRsuData)
+  const rsuLoading = useSelector(selectRsuLoading)
+  const rsuInventoryFailed = useSelector(selectRsuInventoryFailed)
   const selectedRsu = useSelector(selectSelectedRsu)
   const rsuIpv4 = useSelector(selectRsuIpv4)
   const activeLayers = useSelector(selectActiveLayers)
@@ -303,9 +315,9 @@ function MapPage() {
   const configCoordinates = useSelector(selectConfigCoordinates)
   const geoMsgType = useSelector(selectGeoMsgType)
 
-  const countsMsgType = useSelector(selectCountsMsgType)
-  const countsStartDate = useSelector(selectCountsStartDate)
-  const countsEndDate = useSelector(selectCountsEndDate)
+  const heatmapVisible = activeLayers.includes(HEATMAP_LAYER_ID) || activeLayers.includes(HEATMAP_CLUSTER_LAYER_ID)
+  const heatmapCounts = useFleetMessageCounts(heatmapVisible)
+  const { counts: rsuCounts, message: countsMsgType } = heatmapCounts
 
   const geoMsgData = useSelector(selectGeoMsgData)
   const geoMsgCoordinates = useSelector(selectGeoMsgCoordinates)
@@ -326,7 +338,6 @@ function MapPage() {
   // Mapbox local state variables
   const viewState = useSelector(selectViewState)
   const [lastClickTime, setLastClickTime] = useState<number>(0)
-  const menuSelection = useSelector(selectMenuSelection)
   const rsuNavigation = useSelector(selectRsuNavigation)
   const locatedRsuId = useSelector(selectLocatedRsuId)
 
@@ -458,19 +469,6 @@ function MapPage() {
   useEffect(() => {
     frameRsus()
   }, [frameRsus])
-
-  const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
-  const queryDurationExceeded = countsEndDate.getTime() - countsStartDate.getTime() > maxDurationMs
-
-  const { data: rsuCounts } = useGetRsuCountsQuery(
-    {
-      organization,
-      startDate: countsStartDate,
-      endDate: countsEndDate,
-      message: countsMsgType,
-    },
-    { skip: !organization || queryDurationExceeded }
-  )
 
   // Add these new state variables near the other source states
   const [previewPoint, setPreviewPoint] = useState<GeoJSON.Feature<GeoJSON.Point> | null>(null)
@@ -747,17 +745,19 @@ function MapPage() {
 
   const fleetFilters = useSelector(selectFleetFilters)
   const { devices, visibleDevices } = useFleetDevices(rsuData, fleetFilters, onlineStatusQuery, scmsStatusQuery)
-  const isRsuStatusOpen = useSelector(selectDisplayRsuErrors)
+  const visibleFleetPanel = useSelector(selectVisibleFleetPanel)
+  const fleetPanel = useSelector(selectFleetPanel)
   const selectedConfigRsus = useSelector(selectConfigList)
+  const bulkConfigurationActive = Boolean(selectedConfigRsus?.length)
   const activeAttention = attentionGroups.find(({ id }) => id === fleetFilters.attention)
   const hasFleetFilters = hasActiveFleetFilters(fleetFilters)
 
   useEffect(() => {
     if (locatedRsuId === undefined) return
-    if (!isRsuStatusOpen || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
+    if (fleetPanel !== 'rsuStatus' || !visibleDevices.some(({ rsu }) => rsu.id === locatedRsuId)) {
       dispatch(clearLocatedRsu())
     }
-  }, [dispatch, isRsuStatusOpen, locatedRsuId, visibleDevices])
+  }, [dispatch, fleetPanel, locatedRsuId, visibleDevices])
 
   const rsuPointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
@@ -863,7 +863,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP: {
-      id: 'heatmap-layer',
+      id: HEATMAP_LAYER_ID,
       label: 'Heatmap',
       type: 'heatmap',
       maxzoom: 14,
@@ -898,7 +898,7 @@ function MapPage() {
       tag: 'rsu',
     },
     HEATMAP_CLUSTER: {
-      id: 'heatmap-cluster',
+      id: HEATMAP_CLUSTER_LAYER_ID,
       label: 'Heatmap Cluster',
       type: 'circle',
       tag: 'rsu',
@@ -981,23 +981,23 @@ function MapPage() {
       switch (id) {
         case MAP_LAYERS.HEATMAP.id:
         case MAP_LAYERS.HEATMAP_CLUSTER.id:
-          if (!menuSelection.includes('Display Message Counts')) {
-            dispatch(toggleMapMenuSelection('Display Message Counts'))
+          if (!visibleFleetPanel && !selectedRsu && !bulkConfigurationActive) {
+            dispatch(setFleetPanel('messageCounts'))
           }
           break
       }
     }
   }
 
-  const toggleRsuStatus = () => {
+  const toggleFleetPanel = (panel: FleetPanel) => {
+    if (bulkConfigurationActive) return
+
     if (selectedRsu) {
       dispatch(selectRsu(null))
       dispatch(clearFirmware())
-
-      if (isRsuStatusOpen) return
     }
 
-    dispatch(toggleMapMenuSelection('Display RSU Status'))
+    dispatch(setFleetPanel(visibleFleetPanel === panel ? null : panel))
   }
 
   const handleButtonToggle = (event: React.SyntheticEvent<Element, Event>, origin: 'config' | 'msgViewer') => {
@@ -1175,94 +1175,90 @@ function MapPage() {
 
         <ConditionalRenderRsu>
           {isAdminOrAbove && rsuLayerVisible && (
-            <Accordion
-              style={{ backgroundColor: theme.palette.background.paper }}
-              disableGutters={true}
-              sx={{ '&.accordion': { marginBottom: 0 } }}
-              defaultExpanded
-              elevation={0}
-            >
-              <AccordionSummary
-                expandIcon={<ExpandMoreIcon style={{ color: theme.palette.text.primary }} />}
-                aria-controls="rsu-config-content"
-                id="rsu-config-header"
-              >
-                <Typography component="span" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx} color={theme.palette.text.primary}>
-                  RSU Configuration
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
-                  <FormControlLabel
-                    control={<Switch checked={addConfigPoint} />}
-                    label={<Typography>Add Points</Typography>}
-                    onChange={(e) => handleButtonToggle(e, 'config')}
-                    sx={{ m: 0, minWidth: 0 }}
-                  />
-                  <Tooltip title="Clear Points">
-                    <div>
-                      {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
-                      <IconButton
-                        aria-label="Clear configuration points"
-                        disabled={configCoordinates.length == 0}
-                        onClick={() => {
-                          dispatch(clearConfig())
-                        }}
-                        size="large"
-                      >
-                        <ClearIcon />
-                      </IconButton>
-                    </div>
-                  </Tooltip>
-                </FormGroup>
-                <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                  <Button
-                    variant="outlined"
-                    color="info"
-                    sx={{
-                      '&.Mui-disabled': {
-                        backgroundColor: alpha(theme.palette.primary.light, 0.5),
-                      },
-                      width: '100%',
-                    }}
-                    disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
-                    onClick={() => {
-                      dispatch(geoRsuQuery({
-                        vendor: fleetFilters.vendor || undefined,
-                        visibleIps: hasFleetFilters
-                          ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
-                          : undefined,
-                      }))
-                    }}
-                  >
-                    Configure RSUs
-                  </Button>
-                </FormGroup>
-              </AccordionDetails>
-            </Accordion>
+            <Box component="section" aria-label="RSU Configuration" sx={{ px: 2, pt: 1, pb: 2 }}>
+              <Typography component="h3" className="museo-slab" variant="subtitle2" sx={mapOverlayHeadingSx}>
+                RSU Configuration
+              </Typography>
+              <FormGroup row sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1, mb: 1 }}>
+                <FormControlLabel
+                  control={<Switch checked={addConfigPoint} />}
+                  label={<Typography>Add Points</Typography>}
+                  onChange={(e) => handleButtonToggle(e, 'config')}
+                  sx={{ m: 0, minWidth: 0 }}
+                />
+                <Tooltip title="Clear Points">
+                  <div>
+                    {/* prevents warning of Tooltip not wanting to wrap a disabled button element */}
+                    <IconButton
+                      aria-label="Clear configuration points"
+                      disabled={configCoordinates.length == 0}
+                      onClick={() => {
+                        dispatch(clearConfig())
+                      }}
+                      size="large"
+                    >
+                      <ClearIcon />
+                    </IconButton>
+                  </div>
+                </Tooltip>
+              </FormGroup>
+              <FormGroup row sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                <Button
+                  variant="outlined"
+                  color="info"
+                  sx={{
+                    '&.Mui-disabled': {
+                      backgroundColor: alpha(theme.palette.primary.light, 0.5),
+                    },
+                    width: '100%',
+                  }}
+                  disabled={configCoordinates.length < 3 || visibleDevices.length === 0}
+                  onClick={() => {
+                    dispatch(geoRsuQuery({
+                      vendor: fleetFilters.vendor || undefined,
+                      visibleIps: hasFleetFilters
+                        ? visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address)
+                        : undefined,
+                    }))
+                  }}
+                >
+                  Configure RSUs
+                </Button>
+              </FormGroup>
+            </Box>
           )}
         </ConditionalRenderRsu>
+
+        {heatmapVisible && (
+          <>
+            {(!rsuLayerVisible || isAdminOrAbove) && <Divider />}
+            <HeatmapCountsSummary
+              query={heatmapCounts}
+              hasInput={heatMapData.features.length > 0}
+              inventoryLoading={rsuLoading}
+              inventoryFailed={rsuInventoryFailed}
+            />
+          </>
+        )}
       </Box>
       <ConditionalRenderRsu>
         <Box sx={{ position: 'absolute', zIndex: 90, top: headerTabHeight + 25, right: 25, display: 'flex', gap: 2 }}>
-          <Tooltip title={selectedConfigRsus?.length ? 'Close bulk configuration to open RSU Status' : ''}>
-            <span style={{ display: 'inline-flex' }}>
-              <PrimaryButton
-                aria-expanded={isRsuStatusOpen && !selectedRsu && !selectedConfigRsus?.length}
-                disabled={Boolean(selectedConfigRsus?.length)}
-                className="museo-slab capital-case"
-                onClick={toggleRsuStatus}
-              >
-                RSU Status
-              </PrimaryButton>
-            </span>
-          </Tooltip>
-          <PrimaryButton
-            className="museo-slab capital-case"
-            onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
-          >
-            Message Counts
-          </PrimaryButton>
+          {fleetPanelActions.map(({ panel, label }) => (
+            <Tooltip key={panel} title={bulkConfigurationActive ? `Close bulk configuration to open ${label}` : ''}>
+              <span style={{ display: 'inline-flex' }}>
+                <PrimaryButton
+                  aria-expanded={visibleFleetPanel === panel}
+                  endIcon={<ExpandMoreIcon />}
+                  sx={{ '&[aria-expanded="true"] .MuiButton-endIcon': { transform: 'rotate(180deg)' } }}
+                  disabled={bulkConfigurationActive}
+                  className="museo-slab capital-case"
+                  onClick={() => toggleFleetPanel(panel)}
+                >
+                  {label}
+                </PrimaryButton>
+              </span>
+            </Tooltip>
+          ))}
         </Box>
       </ConditionalRenderRsu>
       <Container
@@ -1648,7 +1644,6 @@ function MapPage() {
           ) : null}
           {activeLayers.includes(MAP_LAYERS.HAAS_ALERT.id) && haasLocationData.data && (
             <HaasAlertVisualization
-              menuSelection={menuSelection}
               haasLocationData={haasLocationData}
               theme={theme}
               selectedIncident={selectedHaasIncident}
@@ -1659,131 +1654,57 @@ function MapPage() {
         </Map>
       </Container>
 
-      {activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id) &&
-        (filter && geoMsgData.length > 0 ? (
-          <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div id="timeContainer" style={{ textAlign: 'center' }}>
-              <p id="timeHeader">
-                {msgViewerSliderStartDate.toLocaleString([], dateTimeOptions)} -{' '}
-                {msgViewerSliderEndDate.toLocaleTimeString([], dateTimeOptions)}
-              </p>
-            </div>
-            <div id="sliderContainer" style={{ margin: '5px 10px' }}>
-              <Slider
-                min={0}
-                max={geoMsgFilterMaxOffset}
-                value={filterOffset}
-                onChange={(_: Event, value: number | number[]) => {
-                  dispatch(setGeoMsgFilterOffset(value as number))
-                }}
-                step={1}
-                valueLabelDisplay="auto"
-                valueLabelFormat={() => {
-                  const { start, end } = calculateTimeWindow(startGeoMsgDate, filterOffset, filterStep)
-                  return `${start.toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })} - ${end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                }}
-                marks={calculateDataAvailability.map(({ offset }) => ({
-                  value: offset,
-                  label: '', // No numbers, just bars
-                }))}
-                style={{ width: '100%' }}
-              />
-            </div>
-            <div id="controlContainer">
-              <Select
-                id="stepSelect"
-                onChange={(e) => {
-                  const newStep = Number(e.target.value)
-                  const maxOffset = geoMsgFilterMaxOffset
-
-                  // Adjust offset if it would exceed the new maximum
-                  if (filterOffset > maxOffset) {
-                    dispatch(setGeoMsgFilterOffset(maxOffset))
-                  }
-
-                  dispatch(setGeoMsgFilterStep(newStep))
-                }}
-                value={stepValueToOption(filterStep)?.value?.toString()}
-              >
-                {stepOptions.map((option) => {
-                  return (
-                    <MenuItem value={option.value} key={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  )
-                })}
-              </Select>
-
-              <Button variant="contained" size="small" onClick={() => dispatch(setGeoMsgFilter(false))}>
-                <Typography fontSize="small">New Search</Typography>
-              </Button>
-            </div>
-          </div>
-        ) : filter && geoMsgData.length === 0 ? (
-          <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div id="timeContainer">
-              <Typography fontSize="small">
-                No data found for the selected date range. Please try a new search with a different date range.
-              </Typography>
-            </div>
-            <div id="controlContainer">
-              <Button variant="contained" onClick={() => dispatch(setGeoMsgFilter(false))}>
-                New Search
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Paper className="control" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
-            <div className="buttonContainer">
-              <Button
-                variant="outlined"
-                color="info"
-                size="small"
-                onClick={(e) => handleButtonToggle(e, 'msgViewer')}
-                sx={{
-                  position: 'absolute',
-                  top: '10px',
-                  left: '10px',
-                }}
-                className="museo-slab capital-case"
-              >
-                Add Point
-              </Button>
-              <Button
-                variant="outlined"
-                color="info"
-                size="small"
-                sx={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                }}
-                onClick={() => {
-                  dispatch(clearGeoMsg())
-                }}
-                className="museo-slab capital-case"
-              >
-                Clear
-              </Button>
-            </div>
-            <div
-              style={{
-                marginBottom: '12px',
-              }}
-            >
-              <FormControl fullWidth>
-                <InputLabel htmlFor="message-type">Message Type</InputLabel>
+      <Box className="map-query-panels">
+        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.MSG_VIEWER.id)} sx={{ overflow: 'visible' }}>
+          {filter && geoMsgData.length > 0 ? (
+            <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div id="timeContainer" style={{ textAlign: 'center' }}>
+                <p id="timeHeader">
+                  {msgViewerSliderStartDate.toLocaleString([], dateTimeOptions)} -{' '}
+                  {msgViewerSliderEndDate.toLocaleTimeString([], dateTimeOptions)}
+                </p>
+              </div>
+              <div id="sliderContainer" style={{ margin: '5px 10px' }}>
+                <Slider
+                  min={0}
+                  max={geoMsgFilterMaxOffset}
+                  value={filterOffset}
+                  onChange={(_: Event, value: number | number[]) => {
+                    dispatch(setGeoMsgFilterOffset(value as number))
+                  }}
+                  step={1}
+                  valueLabelDisplay="auto"
+                  valueLabelFormat={() => {
+                    const { start, end } = calculateTimeWindow(startGeoMsgDate, filterOffset, filterStep)
+                    return `${start.toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })} - ${end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  }}
+                  marks={calculateDataAvailability.map(({ offset }) => ({
+                    value: offset,
+                    label: '', // No numbers, just bars
+                  }))}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div id="controlContainer">
                 <Select
-                  id="message-type"
-                  label="Message Type"
-                  value={geoMsgType}
-                  sx={{ width: '100%' }}
-                  onChange={(event) => dispatch(changeGeoMsgType(event.target.value as MessageType))}
+                  id="stepSelect"
+                  onChange={(e) => {
+                    const newStep = Number(e.target.value)
+                    const maxOffset = geoMsgFilterMaxOffset
+
+                    // Adjust offset if it would exceed the new maximum
+                    if (filterOffset > maxOffset) {
+                      dispatch(setGeoMsgFilterOffset(maxOffset))
+                    }
+
+                    dispatch(setGeoMsgFilterStep(newStep))
+                  }}
+                  value={stepValueToOption(filterStep)?.value?.toString()}
                 >
-                  {messageTypeOptions.map((option) => {
+                  {stepOptions.map((option) => {
                     return (
                       <MenuItem value={option.value} key={option.value}>
                         {option.label}
@@ -1791,50 +1712,130 @@ function MapPage() {
                     )
                   })}
                 </Select>
-              </FormControl>
+
+                <Button variant="contained" size="small" onClick={() => dispatch(setGeoMsgFilter(false))}>
+                  <Typography fontSize="small">New Search</Typography>
+                </Button>
+              </div>
             </div>
-            <div style={{ marginBottom: 15 }}>
-              <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DateTimePicker
-                  label="Select start date"
-                  value={dayjs(startGeoMsgDate)}
-                  maxDateTime={dayjs(endGeoMsgDate)}
-                  onChange={(e) => {
-                    if (e !== null) {
-                      dateChanged(e.toDate(), 'start')
-                    }
+          ) : filter && geoMsgData.length === 0 ? (
+            <div className="filterControl" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div id="timeContainer">
+                <Typography fontSize="small">
+                  No data found for the selected date range. Please try a new search with a different date range.
+                </Typography>
+              </div>
+              <div id="controlContainer">
+                <Button variant="contained" onClick={() => dispatch(setGeoMsgFilter(false))}>
+                  New Search
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Paper className="control" style={{ backgroundColor: theme.palette.custom.mapLegendBackground }}>
+              <div className="buttonContainer">
+                <Button
+                  variant="outlined"
+                  color="info"
+                  size="small"
+                  onClick={(e) => handleButtonToggle(e, 'msgViewer')}
+                  sx={{
+                    position: 'absolute',
+                    top: '10px',
+                    left: '10px',
                   }}
-                />
-              </LocalizationProvider>
-            </div>
-            <div style={{ marginBottom: 15 }}>
-              <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DateTimePicker
-                  label="Select end date"
-                  value={dayjs(endGeoMsgDate === '' ? new Date() : endGeoMsgDate)}
-                  minDateTime={startGeoMsgDate === '' ? null : dayjs(startGeoMsgDate)}
-                  maxDateTime={dayjs(new Date())}
-                  onChange={(e) => {
-                    if (e !== null) {
-                      dateChanged(e.toDate(), 'end')
-                    }
+                  className="museo-slab capital-case"
+                >
+                  Add Point
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="info"
+                  size="small"
+                  sx={{
+                    position: 'absolute',
+                    top: '10px',
+                    right: '10px',
                   }}
-                />
-              </LocalizationProvider>
-            </div>
-            <div>
-              <Button
-                variant="contained"
-                size="small"
-                disabled={isGeoMsgLoading}
-                onClick={handleGeoMsgDataSubmit}
-                className="museo-slab capital-case"
+                  onClick={() => {
+                    dispatch(clearGeoMsg())
+                  }}
+                  className="museo-slab capital-case"
+                >
+                  Clear
+                </Button>
+              </div>
+              <div
+                style={{
+                  marginBottom: '12px',
+                }}
               >
-                Submit
-              </Button>
-            </div>
-          </Paper>
-        ))}
+                <FormControl fullWidth>
+                  <InputLabel htmlFor="message-type">Message Type</InputLabel>
+                  <Select
+                    id="message-type"
+                    label="Message Type"
+                    value={geoMsgType}
+                    sx={{ width: '100%' }}
+                    onChange={(event) => dispatch(changeGeoMsgType(event.target.value as MessageType))}
+                  >
+                    {messageTypeOptions.map((option) => {
+                      return (
+                        <MenuItem value={option.value} key={option.value}>
+                          {option.label}
+                        </MenuItem>
+                      )
+                    })}
+                  </Select>
+                </FormControl>
+              </div>
+              <div style={{ marginBottom: 15 }}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DateTimePicker
+                    label="Select start date"
+                    value={dayjs(startGeoMsgDate)}
+                    maxDateTime={dayjs(endGeoMsgDate)}
+                    onChange={(e) => {
+                      if (e !== null) {
+                        dateChanged(e.toDate(), 'start')
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
+              </div>
+              <div style={{ marginBottom: 15 }}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DateTimePicker
+                    label="Select end date"
+                    value={dayjs(endGeoMsgDate === '' ? new Date() : endGeoMsgDate)}
+                    minDateTime={startGeoMsgDate === '' ? null : dayjs(startGeoMsgDate)}
+                    maxDateTime={dayjs(new Date())}
+                    onChange={(e) => {
+                      if (e !== null) {
+                        dateChanged(e.toDate(), 'end')
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
+              </div>
+              <div>
+                <Button
+                  variant="contained"
+                  size="small"
+                  disabled={isGeoMsgLoading}
+                  onClick={handleGeoMsgDataSubmit}
+                  className="museo-slab capital-case"
+                >
+                  Submit
+                </Button>
+              </div>
+            </Paper>
+          )}
+        </MapPanelTransition>
+        <MapPanelTransition open={activeLayers.includes(MAP_LAYERS.HAAS_ALERT.id) && Boolean(haasLocationData.data)}>
+          <HaasAlertQueryOptions theme={theme} />
+        </MapPanelTransition>
+      </Box>
       <RsuStatusDialog
         open={statusDialogOpen}
         onClose={() => setStatusDialogOpen(false)}

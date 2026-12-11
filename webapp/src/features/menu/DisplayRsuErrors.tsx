@@ -23,7 +23,7 @@ import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typograph
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { selectFleetFilters, setFleetFilters, toggleMapMenuSelection } from './menuSlice'
+import { selectFleetFilters, setFleetFilters, setFleetPanel } from './menuSlice'
 import toast from 'react-hot-toast'
 import { useSendRsuErrorSummaryEmailMutation } from '../api/emailApiSlice'
 import { selectEmail } from '../../generalSlices/userSlice'
@@ -102,7 +102,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     return `SCMS ${getStatusLabel(status)}${expired ? ' (RSU SCMS certificate expired)' : ''} (Certificate expiration: ${expiration})`
   }
 
-  const sendRsuErrorSummaryEmail = async (rsu: string, online_status: string, scms_status: string) => {
+  const sendRsuErrorSummaryEmail = (rsu: string, online_status: string, scms_status: string) => {
     const messageTable = `
         <table>
             <tr>
@@ -157,7 +157,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     <SideBarHeader
       mapHeading
       closeButtonLabel="Close RSU Status"
-      onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))}
+      onClick={() => dispatch(setFleetPanel(null))}
       title={selectedRSU ? `${selectedRSU.properties.ipv4_address} Status` : 'RSU Status'}
     >
       <RsuHealthSummary health={health} />
@@ -219,7 +219,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   getStatusLabel(getRSUOnlineStatus(selectedRSU.properties.ipv4_address)) +
                   ' (Last Online: ' + getRSULastOnline() + ')'
 
-                return sendRsuErrorSummaryEmail(
+                sendRsuErrorSummaryEmail(
                   selectedRSU.properties.ipv4_address,
                   lastOnlineStatus,
                   getRSUSCMSDisplay(selectedRSU.properties.ipv4_address)
@@ -332,6 +332,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           </Stack>
         </Stack>
         <AdminTable
+          mapPanelStyle
           toolbar={false}
           search={false}
           actions={[]}
@@ -339,6 +340,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Location',
               field: 'milepost',
+              align: 'center',
               width: '30%',
               render: (rowData) => (
                 <Button
@@ -357,6 +359,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Online Status',
               field: 'online_status',
+              align: 'center',
               render: (rowData) => (
                 <Box
                   style={{
@@ -378,6 +381,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'SCMS Status',
               field: 'scms_status',
+              align: 'center',
               render: (rowData) => (
                 <>
                   <Typography
@@ -389,7 +393,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                     {getStatusLabel(rowData.scms_status)}
                   </Typography>
                   <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
-                    {rowData.cert_expiration}
+                    {(rowData.cert_expiration as string).split(', ').map((part, index) => (
+                      <Box key={part} component="span" sx={{ display: 'block', whiteSpace: index === 1 ? 'nowrap' : undefined }}>
+                        {part}
+                      </Box>
+                    ))}
                   </Typography>
                 </>
               ),
@@ -397,8 +405,9 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'RSU IP',
               field: 'rsu',
+              align: 'center',
               render: (rowData) => (
-                <Stack alignItems="flex-start">
+                <Stack alignItems="center">
                   <Typography variant="body2">{rowData.rsu}</Typography>
                   <Button
                     size="small"

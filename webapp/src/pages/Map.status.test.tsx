@@ -1,4 +1,4 @@
-import { setFleetFilters } from '../features/menu/menuSlice'
+import { selectFleetPanel, setCountsMsgType, setFleetFilters } from '../features/menu/menuSlice'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -6,16 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MapPage from './Map'
 import Menu from '../features/menu/Menu'
 import * as AdminTableModule from '../components/AdminTable'
+import * as ConfigureRsuModule from '../features/menu/ConfigureRSU'
+import RsuMessageForwardingApi from '../apis/intersections/rsu-message-forwarding-api'
 import EnvironmentVars from '../EnvironmentVars'
 import { setupStore } from '../store'
 import { testTheme } from '../styles'
 import RsuApi from '../apis/rsu-api'
-import { selectRsu } from '../generalSlices/rsuSlice'
+import { getRsuData, selectRsu } from '../generalSlices/rsuSlice'
 import { navigateToRsus, selectActiveLayers } from './mapSlice'
 import { MAP_LAYERS_PANEL_ID, RSU_STATUS_PANEL_ID } from './map-layout'
 import toast from 'react-hot-toast'
-import { updateConfigPoints } from '../generalSlices/configSlice'
+import { clearConfig, geoRsuQuery, updateConfigPoints } from '../generalSlices/configSlice'
 import { RsuInfo } from '../models/RsuApi'
+import { useGetRsuCountsQuery } from '../features/api/rsuCountsApiSlice'
 import { useGetScmsStatusQuery } from '../features/api/scmsApiSlice'
 import { useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../features/api/rsuOnlineStatusApiSlice'
 
@@ -42,6 +45,7 @@ vi.mock('react-map-gl', async () => {
     Popup: ({ children }: any) => <div data-testid="rsu-popup">{children}</div>,
     Source: ({ id, data, children }: any) => <div data-testid={id} data-source={JSON.stringify(data)}>{children}</div>,
     Layer: () => null,
+    useMap: () => ({}),
   }
 })
 
@@ -58,7 +62,8 @@ vi.mock('../features/api/rsuOnlineStatusApiSlice', async (importOriginal) => ({
 
 vi.mock('../features/api/rsuCountsApiSlice', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/api/rsuCountsApiSlice')>(),
-  useGetRsuCountsQuery: () => ({ data: [] }),
+  useGetRsuCountsQuery: vi.fn(),
+  useGetRsuCountsByIpQuery: () => ({ data: [] }),
 }))
 
 const ip = '10.0.0.1'
@@ -95,12 +100,31 @@ const renderMap = async (withMenu = false, count = 1) => {
 const markerColor = () => JSON.parse(screen.getByTestId('rsu-source').getAttribute('data-source')!)
   .features[0].properties.display_color
 
+const mockReducedMotion = (matches: boolean) => {
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    media,
+    matches: matches && media.includes('prefers-reduced-motion'),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })))
+}
+
+const renderRealConfiguration = async () => {
+  const configuration = await vi.importActual<typeof ConfigureRsuModule>('../features/menu/ConfigureRSU')
+  vi.spyOn(ConfigureRsuModule, 'default').mockImplementation(configuration.default)
+  vi.spyOn(RsuMessageForwardingApi, 'cached').mockResolvedValue(null)
+}
+
 describe('main map device health', () => {
   beforeEach(() => {
+    mockReducedMotion(true)
     cameraForBounds.mockClear()
     jumpTo.mockClear()
     EnvironmentVars.ENABLE_RSU_FEATURES = true
     vi.spyOn(RsuApi, 'getRsuInfo').mockResolvedValue({ rsuList: [rsu] })
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue({ currentData: [] } as any)
     vi.mocked(useGetRsuOnlineStatusesQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetScmsStatusQuery).mockReturnValue({ currentData: {} } as any)
     vi.mocked(useGetRsuLastOnlineQuery).mockReturnValue({ isError: true } as any)
@@ -109,6 +133,7 @@ describe('main map device health', () => {
   afterEach(() => {
     EnvironmentVars.ENABLE_RSU_FEATURES = originalRsuFeatureFlag
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it.each([
@@ -362,7 +387,236 @@ describe('main map device health', () => {
     })
   })
 
+  it('opens Message Counts immediately from a selected RSU and switches to RSU Status', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
+    const store = await renderMap(true)
+    act(() => { store.dispatch(selectRsu(rsu)) })
+    expect(screen.getByTestId('rsu-popup')).toBeInTheDocument()
+
+    const counts = screen.getByText('Message Counts', { selector: 'button' })
+    fireEvent.click(counts)
+    expect(screen.queryByTestId('rsu-popup')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Select start date')).toBeVisible()
+    expect(counts).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Search RSUs')).toBeVisible()
+  })
+
+  it('restores RSU Status after device selection without queuing Message Counts', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
+    const store = await renderMap(true)
+    act(() => { store.dispatch(setFleetFilters({ search: ip })) })
+    fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
+
+    act(() => { store.dispatch(selectRsu(rsu)) })
+    expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    act(() => { store.dispatch(selectRsu(null)) })
+
+    expect(screen.getByLabelText('Search RSUs')).toHaveValue(ip)
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('clears table and heatmap data from the previous message query while loading', async () => {
+    const count = { rsu_ip: ip, road: 'I-25', ode_input_count: 100, ode_output_count: 95 }
+    vi.mocked(useGetRsuCountsQuery).mockImplementation((args) => (
+      typeof args !== 'symbol' && args.message === 'BSM' ? { currentData: [count] } : { data: [count], isFetching: true }
+    ) as any)
+    const store = await renderMap(true)
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    expect(screen.getByText('RSU Configuration').compareDocumentPosition(screen.getByLabelText('Heatmap Data')))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const heatmapCounts = () => JSON.parse(screen.getByTestId('heatmap-layer').getAttribute('data-source')!).features
+    expect(heatmapCounts()).toHaveLength(1)
+    expect(within(screen.getByRole('table', { name: 'Fleet message counts' })).getByText('95')).toBeVisible()
+
+    act(() => { store.dispatch(setCountsMsgType('SPAT')) })
+    expect(screen.getByText('SPAT ingest counts')).toBeVisible()
+    expect(heatmapCounts()).toHaveLength(0)
+    const table = within(screen.getByRole('table', { name: 'Fleet message counts' }))
+    expect(table.queryByText('95')).not.toBeInTheDocument()
+    expect(table.getByText('Loading message counts')).toBeVisible()
+  })
+
+  it.each([
+    [{ currentData: [{ rsu_ip: ip, ode_input_count: 0, ode_output_count: 2 }] }, 'No ingested messages in this range'],
+    [{ currentData: [{ rsu_ip: '10.0.0.99', ode_input_count: 100 }] }, 'No RSU locations match the ingest counts'],
+    [{ isError: true }, 'Unable to load counts'],
+  ])('shows Heatmap Data independently of RSU Viewer (%s)', async (query, notice) => {
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue(query as any)
+    await renderMap()
+    fireEvent.click(screen.getByLabelText('RSU Viewer'))
+    const cluster = screen.getByLabelText('Heatmap Cluster', { exact: true })
+    fireEvent.click(cluster)
+
+    const heatmapData = within(screen.getByLabelText('Heatmap Data'))
+    expect(heatmapData.getByText('BSM ingest counts')).toBeVisible()
+    expect(heatmapData.getByText(notice)).toBeVisible()
+    expect(screen.queryByLabelText('RSU Health')).not.toBeInTheDocument()
+    expect(JSON.parse(screen.getByTestId('heatmap-cluster').getAttribute('data-source')!).features).toHaveLength(0)
+
+    fireEvent.click(cluster)
+    expect(screen.queryByLabelText('Heatmap Data')).not.toBeInTheDocument()
+  })
+
+  it('distinguishes loading and failed RSU locations and plots counts after recovery', async () => {
+    vi.mocked(useGetRsuCountsQuery).mockReturnValue({
+      currentData: [{ rsu_ip: ip, ode_input_count: 100 }],
+    } as any)
+    const store = await renderMap()
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    const summary = within(screen.getByLabelText('Heatmap Data'))
+
+    act(() => { store.dispatch(getRsuData.pending('refresh', undefined)) })
+    expect(summary.getByText('Loading RSU locations')).toBeVisible()
+
+    act(() => { store.dispatch(getRsuData.rejected(new Error('offline'), 'refresh', undefined)) })
+    expect(summary.getByText('Unable to load RSU locations')).toBeVisible()
+
+    await act(async () => { await store.dispatch(getRsuData()) })
+    expect(summary.queryByRole('status')).not.toBeInTheDocument()
+    expect(JSON.parse(screen.getByTestId('heatmap-layer').getAttribute('data-source')!).features).toHaveLength(1)
+  })
+
+  it('restores Message Counts after inspecting a device and lets it close while the heatmap stays visible', async () => {
+    const store = await renderMap(true)
+    const heatmap = screen.getByLabelText('Heatmap', { exact: true })
+    fireEvent.click(heatmap)
+    expect(screen.getByLabelText('Select start date')).toBeVisible()
+
+    act(() => { store.dispatch(selectRsu(rsu)) })
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+    act(() => { store.dispatch(selectRsu(null)) })
+    expect(screen.getByLabelText('Select start date')).toBeVisible()
+
+    fireEvent.click(screen.getByText('Message Counts', { selector: 'button' }))
+    expect(heatmap).toBeChecked()
+    expect(screen.getByText('BSM ingest counts')).toBeVisible()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('restores the fleet panel after bulk configuration without letting the heatmap replace it', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
+    const store = await renderMap(true)
+    fireEvent.click(screen.getByText('RSU Status', { selector: 'button' }))
+    act(() => {
+      store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
+      store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
+    })
+
+    const status = screen.getByText('RSU Status', { selector: 'button' })
+    const counts = screen.getByText('Message Counts', { selector: 'button' })
+    expect(status).toBeDisabled()
+    expect(counts).toBeDisabled()
+    expect(screen.queryByLabelText('Search RSUs')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    act(() => { store.dispatch(clearConfig()) })
+
+    expect(status).toBeEnabled()
+    expect(counts).toBeEnabled()
+    expect(screen.getByLabelText('Search RSUs')).toBeVisible()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('leaves the fleet panel closed when Heatmap is enabled during bulk configuration started from the map', async () => {
+    const store = await renderMap(true)
+    act(() => {
+      store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
+      store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
+    })
+    fireEvent.click(screen.getByLabelText('Heatmap', { exact: true }))
+    act(() => { store.dispatch(clearConfig()) })
+
+    expect(selectFleetPanel(store.getState())).toBeNull()
+    expect(screen.queryByLabelText('Select start date')).not.toBeInTheDocument()
+  })
+
+  it('makes a closing fleet panel inert until its exit animation completes', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
+    mockReducedMotion(false)
+    await renderMap(true)
+    const status = screen.getByText('RSU Status', { selector: 'button' })
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(status)
+      act(() => { vi.advanceTimersByTime(150) })
+      const panel = document.getElementById('rsu-status-panel')!
+      expect(panel).not.toHaveAttribute('inert')
+
+      fireEvent.click(status)
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toHaveAttribute('aria-hidden', 'true')
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['V2X Message Viewer', 'Add Point'],
+    ['HAAS Alert Viewer', 'HAAS Alert Query Options'],
+  ])('animates the %s controls when toggling the layer', async (layer, content) => {
+    mockReducedMotion(false)
+    await renderMap()
+    const toggle = screen.getByLabelText(layer)
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(toggle)
+      const panel = screen.getByText(content, { exact: true }).closest('.map-control-container')!
+      expect(panel.parentElement).toHaveClass('map-query-panels')
+      expect(panel).not.toHaveAttribute('inert')
+      act(() => { vi.advanceTimersByTime(150) })
+
+      fireEvent.click(toggle)
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toHaveAttribute('aria-hidden', 'true')
+      expect(screen.queryByTestId('haas-alert-source')).not.toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['single', 'bulk'] as const)('keeps %s configuration visible and inert during exit', async (selection) => {
+    mockReducedMotion(false)
+    await renderRealConfiguration()
+    const store = await renderMap(true)
+
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        if (selection === 'single') {
+          store.dispatch(selectRsu(rsu))
+        } else {
+          store.dispatch(geoRsuQuery.pending('polygon-selection', {}))
+          store.dispatch(geoRsuQuery.fulfilled({ status: 200, body: [ip], message: '' }, 'polygon-selection', {}))
+        }
+        vi.advanceTimersByTime(150)
+      })
+
+      const close = selection === 'single'
+        ? screen.getByTestId('CloseIcon').closest('button')!
+        : screen.getByLabelText('Clear selected RSUs')
+      const panel = close.closest('.map-control-container')!
+      fireEvent.click(close)
+
+      expect(panel).toHaveAttribute('inert')
+      expect(panel).toContainElement(close)
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(panel).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reveals the hidden RSU layer from the fleet status panel', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     await renderMap(true)
     const viewer = screen.getByLabelText('RSU Viewer')
     fireEvent.click(viewer)
@@ -378,6 +632,7 @@ describe('main map device health', () => {
   })
 
   it('fits only the filtered RSU results', async () => {
+    vi.spyOn(AdminTableModule, 'default').mockReturnValue(null)
     const other: RsuInfo = {
       ...rsu,
       id: 2,
@@ -483,8 +738,10 @@ describe('main map device health', () => {
 
   it('preserves polygon-selection and clear actions in the configuration controls', async () => {
     const store = await renderMap()
-    const addPoints = screen.getByRole('checkbox', { name: 'Add Points' })
-    const clear = screen.getByRole('button', { name: 'Clear configuration points' })
+    const configuration = within(screen.getByLabelText('RSU Configuration'))
+    expect(configuration.getByRole('heading', { name: 'RSU Configuration' })).toBeVisible()
+    const addPoints = configuration.getByLabelText('Add Points')
+    const clear = configuration.getByLabelText('Clear configuration points')
     expect(clear).toBeDisabled()
     fireEvent.click(addPoints)
     expect(addPoints).toBeChecked()
