@@ -41,7 +41,7 @@ class EnvironmentVars {
   static MAPBOX_TOKEN = process.env.VITE_MAPBOX_TOKEN
 
   static get ENABLE_SUPPORT_REQUEST_RECAPTCHA() {
-    return import.meta.env.VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA === 'true'
+    return import.meta.env.VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA?.trim().toLowerCase() === 'true'
   }
 
   static get RECAPTCHA_SITE_KEY() {

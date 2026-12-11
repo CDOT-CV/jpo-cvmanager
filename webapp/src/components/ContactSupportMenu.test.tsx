@@ -41,16 +41,17 @@ it('should take a snapshot', () => {
 
 it.each([
   { flow: 'access request', enabled: false, successCount: 1 },
-  { flow: 'access request', enabled: true, successCount: 1 },
+  { flow: 'access request', enabled: true, successCount: 1, flagValue: 'True' },
   { flow: 'access request', enabled: false, successCount: 0 },
   { flow: 'Help page', enabled: true, successCount: 1 },
   { flow: 'Help page', enabled: true, successCount: 0 },
-])('$flow with reCAPTCHA enabled=$enabled and emails sent=$successCount', async ({ flow, enabled, successCount }) => {
+])('$flow with reCAPTCHA enabled=$enabled and emails sent=$successCount', async (scenario) => {
+  const { flow, enabled, successCount, flagValue = String(enabled) } = scenario
   const apiUrl = EnvironmentVars.CVIZ_API_SERVER_URL
   const execute = vi.fn().mockResolvedValue('assessment-token')
   const getAccessToken = flow === 'access request' ? vi.fn().mockResolvedValue('active-keycloak-token') : undefined
   const verificationRequired = Boolean(getAccessToken) && enabled
-  vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', String(enabled))
+  vi.stubEnv('VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA', flagValue)
   vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', enabled ? 'test-site-key' : '')
   EnvironmentVars.CVIZ_API_SERVER_URL = 'http://localhost:8089'
   vi.stubGlobal('grecaptcha', { enterprise: { ready: (run: () => void) => run(), execute } })
