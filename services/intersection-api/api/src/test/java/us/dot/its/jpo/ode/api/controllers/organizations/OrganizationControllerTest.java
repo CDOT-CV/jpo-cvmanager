@@ -150,6 +150,7 @@ class OrganizationControllerTest {
         void validBody_returns201WithCreatedId() throws Exception {
             Organization createdOrg = new Organization();
             createdOrg.setId(42);
+            when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn("creator@example.com");
             when(organizationManagementService.createOrganization(any(), eq("creator@example.com")))
@@ -193,6 +194,7 @@ class OrganizationControllerTest {
         @WithMockUser
         @DisplayName("returns 409 when an organization with the same name already exists")
         void duplicateName_returns409() throws Exception {
+            when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn("creator@example.com");
             when(organizationManagementService.createOrganization(any(), eq("creator@example.com")))
