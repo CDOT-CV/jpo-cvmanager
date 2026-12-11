@@ -16,6 +16,7 @@ import { scmsApiSlice } from './features/api/scmsApiSlice'
 import { subscriptionManagementApiSlice } from './features/api/subscriptionManagementApiSlice'
 import { unsubscribeApiSlice } from './features/api/unsubscribeApiSlice'
 import { userApiSlice } from './features/api/userApiSlice'
+import { wzdxFeedApi } from './features/api/wzdxFeedApi'
 import { obuFirmwareApiSlice } from './features/api/obuFirmwareApiSlice'
 import dataSelectorReducer from './features/intersections/data-selector/dataSelectorSlice'
 import asn1DecoderSlice from './features/intersections/decoder/asn1-decoder-slice'
@@ -28,7 +29,6 @@ import intersectionReducer from './generalSlices/intersectionSlice'
 import rsuReducer from './generalSlices/rsuSlice'
 import timeSyncReducer from './generalSlices/timeSyncSlice'
 import userReducer from './generalSlices/userSlice'
-import wzdxReducer from './generalSlices/wzdxSlice'
 import mapSliceReducer from './pages/mapSlice'
 
 export const setupStore = (preloadedState?: Partial<any>) => {
@@ -36,7 +36,6 @@ export const setupStore = (preloadedState?: Partial<any>) => {
     reducer: {
       rsu: rsuReducer,
       user: userReducer,
-      wzdx: wzdxReducer,
       config: configReducer,
       intersection: intersectionReducer,
       adminAddOrganization: adminAddOrganizationReducer,
@@ -62,6 +61,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
       [userApiSlice.reducerPath]: userApiSlice.reducer,
       [adminIntersectionApiSlice.reducerPath]: adminIntersectionApiSlice.reducer,
       [firmwareApiSlice.reducerPath]: firmwareApiSlice.reducer,
+      [wzdxFeedApi.reducerPath]: wzdxFeedApi.reducer,
       [obuFirmwareApiSlice.reducerPath]: obuFirmwareApiSlice.reducer,
     },
     preloadedState,
@@ -87,6 +87,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
         .concat(adminIntersectionApiSlice.middleware)
         .concat(firmwareApiSlice.middleware)
         .concat(obuFirmwareApiSlice.middleware)
+        .concat(wzdxFeedApi.middleware)
         .concat(organizationPatchInvalidationMiddleware),
     devTools: true,
   })
