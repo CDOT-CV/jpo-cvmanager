@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -167,6 +168,54 @@ class UserControllerTest {
         verify(userManagementService).getUsers(eq(sampleOrganization), eq(search), argThat(p -> {
             Sort.Order order = p.getSort().iterator().next();
             return "lastName".equals(order.getProperty()) && order.isDescending();
+        }));
+    }
+
+    @Test
+    void testGetUsers_WithSorting_Role() {
+        String search = "";
+        Pageable pageable = PageRequest.of(1, 2, Sort.by("role").ascending());
+        List<UserDto> users = List.of(testUserDto);
+        Page<UserDto> userPage = new PageImpl<>(users, pageable, 3);
+
+        when(userManagementService.getUsers(eq(sampleOrganization), eq(search), any(Pageable.class)))
+                .thenReturn(userPage);
+        when(permissionService.getOrganizationById(sampleOrganization.getId())).thenReturn(sampleOrganization);
+
+        Page<UserDto> result = userController.getUsers(sampleOrganization.getId(), search, pageable);
+
+        assertNotNull(result);
+        verify(userManagementService).getUsers(eq(sampleOrganization), eq(search), argThat(p -> {
+            Sort.Order order = p.getSort().iterator().next();
+            return order instanceof JpaSort.JpaOrder
+                    && "ro.role.name".equals(order.getProperty())
+                    && order.isAscending()
+                    && p.getPageNumber() == 1
+                    && p.getPageSize() == 2;
+        }));
+    }
+
+    @Test
+    void testGetUsers_WithSorting_RoleDescending() {
+        String search = "";
+        Pageable pageable = PageRequest.of(0, 2, Sort.by("role").descending());
+        List<UserDto> users = List.of(testUserDto);
+        Page<UserDto> userPage = new PageImpl<>(users, pageable, 3);
+
+        when(userManagementService.getUsers(eq(sampleOrganization), eq(search), any(Pageable.class)))
+                .thenReturn(userPage);
+        when(permissionService.getOrganizationById(sampleOrganization.getId())).thenReturn(sampleOrganization);
+
+        Page<UserDto> result = userController.getUsers(sampleOrganization.getId(), search, pageable);
+
+        assertNotNull(result);
+        verify(userManagementService).getUsers(eq(sampleOrganization), eq(search), argThat(p -> {
+            Sort.Order order = p.getSort().iterator().next();
+            return order instanceof JpaSort.JpaOrder
+                    && "ro.role.name".equals(order.getProperty())
+                    && order.isDescending()
+                    && p.getPageNumber() == 0
+                    && p.getPageSize() == 2;
         }));
     }
 

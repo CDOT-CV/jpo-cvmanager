@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,8 +61,10 @@ public class UserController {
             "first_name", "firstName",
             "last_name", "lastName",
             "super_user", "superUser");
+    // The repository's "ro" join is already scoped to the requested organization.
+    private static final String ROLE_SORT_PROPERTY = "ro.role.name";
 
-    @Operation(summary = "Get All Users for Organization", description = "Get summary data for all Users the user has access to in the specified organization.")
+    @Operation(summary = "Get All Users for Organization", description = "Get summary data for all Users the user has access to in the specified organization. The role sort field orders users by their role in that organization.")
     @GetMapping(produces = "application/json")
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('USER')")
     @ApiResponses(value = {
@@ -205,8 +208,12 @@ public class UserController {
 
         for (Sort.Order order : pageable.getSort()) {
             String property = order.getProperty();
-            String mappedProperty = SORT_FIELD_MAPPING.getOrDefault(property, property);
-            mappedSort = mappedSort.and(Sort.by(order.getDirection(), mappedProperty));
+            if ("role".equals(property)) {
+                mappedSort = mappedSort.and(JpaSort.unsafe(order.getDirection(), ROLE_SORT_PROPERTY));
+            } else {
+                String mappedProperty = SORT_FIELD_MAPPING.getOrDefault(property, property);
+                mappedSort = mappedSort.and(Sort.by(order.getDirection(), mappedProperty));
+            }
         }
 
         return PageRequest.of(
