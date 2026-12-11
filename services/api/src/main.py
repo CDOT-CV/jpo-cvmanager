@@ -1,15 +1,15 @@
+import logging
+
+import api_environment
+import smtp_error_handler
+from common import common_environment
 from flask import Flask
 from flask_restful import Api
-import api_environment
-import logging
+from healthcheck import HealthCheck
 
 # Custom script imports
 from middleware import Middleware
-from healthcheck import HealthCheck
 from rsu_querycounts import RsuQueryCounts
-from wzdx_feed import WzdxFeed
-import smtp_error_handler
-from common import common_environment
 
 logging.info(
     "CVManager API running with LOGGING_LEVEL: " + str(common_environment.LOGGING_LEVEL)
@@ -36,8 +36,6 @@ api.add_resource(HealthCheck, "/")
 
 if api_environment.ENABLE_RSU_FEATURES:
     api.add_resource(RsuQueryCounts, "/rsucounts")
-if api_environment.ENABLE_WZDX_FEATURES:
-    api.add_resource(WzdxFeed, "/wzdx-feed")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=api_environment.APPLICATION_PORT)
