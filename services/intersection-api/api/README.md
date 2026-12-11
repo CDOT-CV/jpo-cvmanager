@@ -383,15 +383,11 @@ must match the OBU OTA server's `commsignia_manifest.parse_firmware_name`.
 
 ### Serving uploads with the OBU OTA server
 
-The OBU OTA server does not serve firmware uploaded through this API yet. It
-offers every file in its configured storage folder, including uploads that are
-not verified or published, so **do not set `OBU_OTA_BLOB_STORAGE_PATH` to `ota/`
-or a folder beneath it**. A deployment that already serves a folder beneath
-`ota/` that is not a manufacturer upload folder, such as `ota/firmwares/`, keeps
-working: this API neither lists nor deletes files outside the upload folders. A later change makes the OTA server serve only
-published catalog entries, and uploaded firmware should be served only after
-that change is deployed. Until then, deployments keep serving their existing
-firmware folder, and uploads through this API do not reach OBUs.
+The OBU OTA server offers only published firmware. It reads the catalog from the
+database and downloads each file from the bucket recorded with it, so its service
+account needs read access to this API's firmware bucket. See the
+[OBU OTA deployment guide](../../addons/images/obu_ota_server/README.md#obu-ota-deployment),
+which also covers upgrading a deployment that served a firmware folder.
 
 ### Upload flow
 
@@ -462,7 +458,7 @@ still manage their catalog.
 ### Publishing
 
 `PUT /images/{obuFirmwareId}/publication` with `{"published": true}` or
-`{"published": false}` sets whether the OBU OTA server should offer the firmware
+`{"published": false}` sets whether the OBU OTA server offers the firmware
 to OBUs. Both directions are idempotent. Publishing applies the same checks as
 uploads: it returns `409` for RSU firmware, an unsupported OBU build, or a
 manufacturer without a naming convention, so catalog entries registered before

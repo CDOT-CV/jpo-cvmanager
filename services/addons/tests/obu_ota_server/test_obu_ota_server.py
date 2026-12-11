@@ -1,14 +1,12 @@
-import asyncio
 import pytest
 import tempfile
-import threading
-import time
 import os
 from httpx import ASGITransport, AsyncClient, BasicAuth
 from fastapi import HTTPException, Request
 from unittest.mock import patch, MagicMock, AsyncMock
-from datetime import datetime
+from datetime import datetime, timezone
 
+import firmware_catalog
 from addons.images.obu_ota_server import obu_ota_server
 from addons.images.obu_ota_server.obu_ota_server import (
     get_firmware_list,
@@ -33,148 +31,60 @@ def clear_manufacturer_cache():
     obu_ota_server.manufacturer_ids.clear()
 
 
+def local_entry(file_name):
+    return firmware_catalog.CatalogEntry(
+        1, file_name, "local", "local", f"ota/Commsignia/{file_name}", None, None, datetime.now()
+    )
+
+
 @pytest.fixture
 def firmware_dir():
     with tempfile.TemporaryDirectory() as directory:
         with open(os.path.join(directory, FIRMWARE_NAME), "wb") as firmware:
             firmware.write(FIRMWARE_CONTENT)
-        with patch.object(obu_ota_server, "FIRMWARE_DIR", directory):
+
+        def find_published(manufacturer, file_name):
+            return local_entry(file_name) if file_name == FIRMWARE_NAME else None
+
+        with patch("firmware_catalog.FIRMWARE_DIR", directory), patch(
+            "firmware_catalog.find_published", side_effect=find_published
+        ):
             yield directory
 
 
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
-@patch("glob.glob")
-def test_get_firmware_list_local(mock_glob):
-    mock_glob.return_value = ["/firmwares/test1.tar.sig", "/firmwares/test2.tar.sig"]
-
-    result = get_firmware_list()
-
-    mock_glob.assert_called_once_with("/firmwares/*.tar.sig")
-    assert result == ["/firmwares/test1.tar.sig", "/firmwares/test2.tar.sig"]
+@pytest.mark.parametrize("device_type", [None, "", "OBU", "obu"])
+@patch("firmware_catalog.get_available", return_value=["firmware"])
+def test_get_firmware_list_offers_the_catalog(mock_get_available, device_type):
+    assert get_firmware_list(device_type) == ["firmware"]
+    mock_get_available.assert_called_once_with("Commsignia")
 
 
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "GCP")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PATH", "PATH")
-@patch("common.gcs_utils.list_gcs_blobs")
-def test_get_firmware_list_gcs(mock_list_gcs_blobs):
-    mock_list_gcs_blobs.return_value = [
-        "/firmwares/test1.tar.sig",
-        "/firmwares/test2.tar.sig",
-    ]
-
-    result = get_firmware_list()
-
-    mock_list_gcs_blobs.assert_called_once_with("PATH", ".tar.sig")
-    assert result == ["/firmwares/test1.tar.sig", "/firmwares/test2.tar.sig"]
+@patch("firmware_catalog.get_available")
+def test_get_firmware_list_offers_nothing_to_other_devices(mock_get_available):
+    assert get_firmware_list("RSU") == []
+    mock_get_available.assert_not_called()
 
 
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
-@patch("os.path.exists")
-@patch("common.gcs_utils.list_gcs_blobs")
-def test_get_firmware_local_fail(mock_gcs_utils, mock_os_path_exists):
-    mock_os_path_exists.return_value = False
-
-    firmware_id = "test_firmware_id"
-    local_file_path = "test_local_file_path"
-    result = get_firmware(firmware_id, local_file_path)
-
-    mock_os_path_exists.assert_called_once_with(local_file_path)
-    mock_gcs_utils.assert_not_called()
-
-    assert result is False
+@patch("firmware_catalog.find_published", return_value=None)
+@patch("firmware_catalog.locate_file")
+def test_get_firmware_not_published(mock_locate_file, mock_find_published):
+    assert get_firmware(FIRMWARE_NAME) is None
+    mock_find_published.assert_called_once_with("Commsignia", FIRMWARE_NAME)
+    mock_locate_file.assert_not_called()
 
 
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
-@patch("os.path.exists")
-@patch("common.gcs_utils.list_gcs_blobs")
-def test_get_firmware_local_success(mock_gcs_utils, mock_os_path_exists):
-    mock_os_path_exists.return_value = True
-
-    firmware_id = "test_firmware_id"
-    local_file_path = "test_local_file_path"
-    result = get_firmware(firmware_id, local_file_path)
-
-    mock_os_path_exists.assert_called_once_with(local_file_path)
-    mock_gcs_utils.assert_not_called()
-
-    assert result is True
+@patch("firmware_catalog.find_published", return_value="entry")
+@patch("firmware_catalog.locate_file", return_value="/path")
+def test_get_firmware_published(mock_locate_file, mock_find_published):
+    assert get_firmware(FIRMWARE_NAME) == "/path"
+    mock_locate_file.assert_called_once_with("entry")
 
 
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "GCP")
-@patch("os.path.exists")
-@patch("common.gcs_utils.download_gcp_blob")
-def test_get_firmware_gcs_success(mock_download_gcp_blob, mock_os_path_exists):
-    mock_os_path_exists.return_value = False
-    mock_download_gcp_blob.return_value = True
-
-    firmware_file_ext = ".tar.sig"
-    firmware_id = "test_firmware_id" + firmware_file_ext
-    local_file_path = "test_local_file_path"
-    result = get_firmware(firmware_id, local_file_path)
-
-    mock_os_path_exists.assert_called_with(local_file_path)
-    mock_download_gcp_blob.assert_called_once_with(
-        firmware_id, local_file_path, firmware_file_ext
-    )
-
-    assert result is True
-
-
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "GCP")
-@patch("os.path.exists")
-@patch("common.gcs_utils.download_gcp_blob")
-def test_get_firmware_gcs_failure(mock_download_gcp_blob, mock_os_path_exists):
-    mock_os_path_exists.return_value = False
-    mock_download_gcp_blob.return_value = False
-
-    firmware_file_ext = ".tar.sig"
-    firmware_id = "test_firmware_id" + firmware_file_ext
-    local_file_path = "test_local_file_path"
-    result = get_firmware(firmware_id, local_file_path)
-
-    mock_os_path_exists.assert_called_with(local_file_path)
-    mock_download_gcp_blob.assert_called_once_with(
-        firmware_id, local_file_path, firmware_file_ext
-    )
-
-    assert result is False
-
-
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "GCP")
-@pytest.mark.asyncio
-async def test_get_firmware_serializes_concurrent_gcs_downloads():
-    calls = []
-    active = 0
-    max_active = 0
-    counter_lock = threading.Lock()
-
-    def slow_download(firmware_id, local_file_path, file_extension):
-        nonlocal active, max_active
-        with counter_lock:
-            active += 1
-            max_active = max(max_active, active)
-            calls.append(firmware_id)
-        # Simulate a download that is still writing when another request arrives
-        time.sleep(0.2)
-        with open(local_file_path, "wb") as firmware:
-            firmware.write(FIRMWARE_CONTENT)
-        with counter_lock:
-            active -= 1
-        return True
-
-    with tempfile.TemporaryDirectory() as directory:
-        local_file_path = os.path.join(directory, FIRMWARE_NAME)
-        with patch("common.gcs_utils.download_gcp_blob", side_effect=slow_download):
-            results = await asyncio.gather(
-                asyncio.to_thread(get_firmware, FIRMWARE_NAME, local_file_path),
-                asyncio.to_thread(get_firmware, FIRMWARE_NAME, local_file_path),
-            )
-
-        # The second request waits for the first download, then finds the complete file
-        assert results == [True, True]
-        assert max_active == 1
-        assert calls == [FIRMWARE_NAME]
-        assert os.path.getsize(local_file_path) == len(FIRMWARE_CONTENT)
+@patch("firmware_catalog.find_published", side_effect=Exception("db down"))
+def test_get_firmware_error(mock_find_published):
+    with pytest.raises(HTTPException) as excinfo:
+        get_firmware(FIRMWARE_NAME)
+    assert str(excinfo.value) == "500: Error getting firmware"
 
 
 def test_parse_range_header_valid():
@@ -219,9 +129,21 @@ async def test_read_file():
 
 @pytest.mark.asyncio
 async def test_read_file_failure():
+    with patch(
+        "addons.images.obu_ota_server.obu_ota_server.aiofiles.open",
+        side_effect=OSError("I/O error"),
+    ):
+        with pytest.raises(HTTPException) as excinfo:
+            await read_file("firmware_path", 0, 9)
+    assert str(excinfo.value) == "500: Error reading file"
+
+
+@pytest.mark.asyncio
+async def test_read_file_removed_file():
+    # Removed from the cache because its firmware was unpublished
     with pytest.raises(HTTPException) as excinfo:
         await read_file("fake_path", 0, 9)
-    assert str(excinfo.value) == "500: Error reading file"
+    assert str(excinfo.value) == "404: Firmware not found"
 
 
 @pytest.mark.anyio
@@ -257,6 +179,38 @@ async def test_get_manifest(mock_commsignia_manifest, mock_get_firmware_list):
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@patch("firmware_catalog.get_available")
+@pytest.mark.anyio
+async def test_get_manifest_for_an_obu_request(mock_get_available):
+    mock_get_available.return_value = [
+        firmware_catalog.AvailableFirmware(
+            FIRMWARE_NAME, 1024, datetime(2026, 10, 15, 12, tzinfo=timezone.utc)
+        )
+    ]
+    path = "/firmwares/commsignia?serialnum=1&version=y20.47.0&page=0&size=32&type="
+
+    response = await download(path + "OBU")
+    assert response.status_code == 200
+    assert [entry["name"] for entry in response.json()["content"]] == [FIRMWARE_NAME]
+
+    response = await download(path + "RSU")
+    assert response.status_code == 200
+    assert response.json()["content"] == []
+    assert response.json()["empty"] is True
+
+
+@patch("obu_ota_server_environment.OTA_USERNAME", "username")
+@patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@patch("firmware_catalog.get_available", side_effect=Exception("password=secret"))
+@pytest.mark.anyio
+async def test_get_manifest_error_hides_details(mock_get_available):
+    response = await download("/firmwares/commsignia")
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Error creating manifest"}
+
+
+@patch("obu_ota_server_environment.OTA_USERNAME", "username")
+@patch("obu_ota_server_environment.OTA_PASSWORD", "password")
 @pytest.mark.anyio
 async def test_get_manifest_requires_auth():
     async with AsyncClient(
@@ -279,7 +233,6 @@ async def download(path: str, headers: dict | None = None):
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
 @patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
 @pytest.mark.anyio
 async def test_get_fw_full_file(mock_log_request, firmware_dir):
@@ -296,7 +249,6 @@ async def test_get_fw_full_file(mock_log_request, firmware_dir):
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
 @patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
 @pytest.mark.anyio
 async def test_get_fw_partial_range_is_inclusive(mock_log_request, firmware_dir):
@@ -312,7 +264,6 @@ async def test_get_fw_partial_range_is_inclusive(mock_log_request, firmware_dir)
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
 @patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
 @pytest.mark.anyio
 async def test_get_fw_open_ended_and_clamped_ranges(mock_log_request, firmware_dir):
@@ -333,7 +284,6 @@ async def test_get_fw_open_ended_and_clamped_ranges(mock_log_request, firmware_d
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
 @patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
 @pytest.mark.anyio
 async def test_get_fw_unsatisfiable_range(mock_log_request, firmware_dir):
@@ -349,7 +299,6 @@ async def test_get_fw_unsatisfiable_range(mock_log_request, firmware_dir):
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
-@patch("obu_ota_server_environment.BLOB_STORAGE_PROVIDER", "DOCKER")
 @patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
 @pytest.mark.anyio
 async def test_get_fw_missing_file(mock_log_request, firmware_dir):
@@ -358,6 +307,51 @@ async def test_get_fw_missing_file(mock_log_request, firmware_dir):
     )
 
     assert response.status_code == 404
+    assert mock_log_request.call_args[0][3] is True
+
+
+@patch("obu_ota_server_environment.OTA_USERNAME", "username")
+@patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
+@pytest.mark.anyio
+async def test_get_fw_unpublished_file_on_disk(mock_log_request, firmware_dir):
+    unpublished = "ob4-generic-rw-y20.49.0-b230000.tar.sig"
+    with open(os.path.join(firmware_dir, unpublished), "wb") as firmware:
+        firmware.write(FIRMWARE_CONTENT)
+
+    response = await download(f"/firmwares/commsignia/{unpublished}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Firmware not found"}
+
+
+@patch("obu_ota_server_environment.OTA_USERNAME", "username")
+@patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@patch("addons.images.obu_ota_server.obu_ota_server.log_request", new_callable=AsyncMock)
+@pytest.mark.parametrize("removed_before", ["its size is read", "it is opened"])
+@pytest.mark.anyio
+async def test_get_fw_file_removed_from_the_cache(mock_log_request, firmware_dir, removed_before):
+    # The firmware was unpublished, and its cached file removed, after it was located
+    path = os.path.join(firmware_dir, FIRMWARE_NAME)
+    getsize = os.path.getsize
+
+    def size_then_remove(file_path):
+        size = getsize(file_path)
+        os.remove(file_path)
+        return size
+
+    if removed_before == "its size is read":
+        os.remove(path)
+        response = await download(f"/firmwares/commsignia/{FIRMWARE_NAME}")
+    else:
+        with patch(
+            "addons.images.obu_ota_server.obu_ota_server.os.path.getsize",
+            side_effect=size_then_remove,
+        ):
+            response = await download(f"/firmwares/commsignia/{FIRMWARE_NAME}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Firmware not found"}
     assert mock_log_request.call_args[0][3] is True
 
 

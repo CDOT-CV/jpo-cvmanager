@@ -412,11 +412,6 @@ const AdminObuFirmwareTab = () => {
         },
       }}
     >
-      {/* Remove once the OBU OTA server serves only published catalog entries */}
-      <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
-        Publish state is recorded here but is not yet applied by the OBU OTA server. It takes effect once the OTA
-        server update that serves only published firmware is deployed.
-      </Alert>
       {!storageAvailable && (
         <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
           Object storage could not be listed, so only catalog entries are shown. Cloud files cannot be checked or
