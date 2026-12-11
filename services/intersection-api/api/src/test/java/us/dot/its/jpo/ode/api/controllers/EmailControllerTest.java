@@ -1,12 +1,16 @@
 package us.dot.its.jpo.ode.api.controllers;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -84,6 +88,21 @@ class EmailControllerTest {
         when(emailService.sendApiError(any())).thenReturn(SUCCESS);
         when(emailService.sendRsuErrorSummary(any())).thenReturn(SUCCESS);
         when(emailService.sendSupportRequest(any())).thenReturn(SUCCESS);
+    }
+
+    @Test
+    void robotsTxtIsPublicAndListsEmailRoutes() throws Exception {
+        mockMvc.perform(get("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+                .andExpect(content().string(containsString("User-agent: *")))
+                .andExpect(content().string(containsString("Disallow: /emails/")))
+                .andExpect(content().string(containsString("Disallow: /users/unsubscribe/")));
+
+        mockMvc.perform(head("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+                .andExpect(content().string(""));
     }
 
     // ──────────────────────────────────────────────────────────────────────────
