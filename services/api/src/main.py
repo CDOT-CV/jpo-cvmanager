@@ -1,16 +1,15 @@
+import logging
+
+import api_environment
+import smtp_error_handler
+from common import common_environment
 from flask import Flask
 from flask_restful import Api
-import api_environment
-import logging
+from healthcheck import HealthCheck
 
 # Custom script imports
 from middleware import Middleware
-from healthcheck import HealthCheck
 from rsu_querycounts import RsuQueryCounts
-from admin_new_org import AdminNewOrg
-from admin_org import AdminOrg, AdminOrgTimDeposit, AdminOrgSnmpMonitoring
-import smtp_error_handler
-from common import common_environment
 
 logging.info(
     "CVManager API running with LOGGING_LEVEL: " + str(common_environment.LOGGING_LEVEL)
@@ -34,10 +33,6 @@ def apply_cors_header(response):
 api = Api(app)
 
 api.add_resource(HealthCheck, "/")
-api.add_resource(AdminNewOrg, "/admin-new-org")
-api.add_resource(AdminOrg, "/admin-org")
-api.add_resource(AdminOrgTimDeposit, "/admin-org-tim-deposit")
-api.add_resource(AdminOrgSnmpMonitoring, "/admin-org-snmp-monitoring")
 
 if api_environment.ENABLE_RSU_FEATURES:
     api.add_resource(RsuQueryCounts, "/rsucounts")

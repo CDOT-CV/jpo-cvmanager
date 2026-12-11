@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +32,7 @@ import us.dot.its.jpo.ode.api.mappers.UserMapper;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.admin.organization.OrganizationPatch;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
+import us.dot.its.jpo.ode.api.models.organizations.NewOrganizationBody;
 import us.dot.its.jpo.ode.api.models.organizations.OrganizationDto;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.users.UserDto;
@@ -70,8 +72,8 @@ public class OrganizationController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
             @ApiResponse(responseCode = "400", description = "Bad Request - Invalid input"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role in the target organization"),
-            @ApiResponse(responseCode = "404", description = "Not Found - Organization, user, RSU, or intersection not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role in the target organization"),
+                    @ApiResponse(responseCode = "404", description = "Not Found - Organization, user, RSU, or intersection not found"),
     })
     public ResponseEntity<OrganizationDto> modifyOrganization(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Organization patch payload", required = true) @RequestBody @Valid OrganizationPatch patch) {
@@ -85,8 +87,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role"),
+            })
     public List<OrganizationDto> getOrganizations() {
         if (permissionService.isSuperUser()) {
             return organizationRepository.findAll().stream()
@@ -107,8 +109,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role"),
+            })
     public List<String> getRsuIpsByOrganization(
             @RequestHeader(name = "Organization", required = true) Integer orgId) {
         return rsuOrganizationRepository.findAllRsuIpsByOrganizationId(orgId).stream()
@@ -122,8 +124,8 @@ public class OrganizationController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
             @ApiResponse(responseCode = "400", description = "Bad Request - Invalid RSU IP address format"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role with access to the RSU requested"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role with access to the RSU requested"),
+            })
     public List<OrganizationDto> getRsuOrganizationAssignments(
             @Parameter(description = "RSU IP address", example = "192.168.1.1", required = true) @PathVariable(name = "rsuIp") String rsuIp) {
         return rsuRepository.findAllOrganizationsByIpv4Address(RsuManagementService.toIpv4Address(rsuIp)).stream()
@@ -136,8 +138,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role"),
+            })
     public List<RsuInfoDto> getRsuIpsNotInOrganization(
             @RequestHeader(name = "Organization", required = true) Integer orgId) {
         return rsuOrganizationRepository.findAllRsusNotInOrganizationId(orgId).stream()
@@ -150,8 +152,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role"),
+            })
     public List<String> getUserEmailsByOrganization(
             @RequestHeader(name = "Organization", required = true) Integer orgId) {
         return userOrganizationRepository.findAllUserEmailsByOrganizationId(orgId);
@@ -162,8 +164,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || (@PermissionService.hasUser(#email, 'ADMIN') and @PermissionService.hasRole('ADMIN'))")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role with access to the user requested"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role with access to the user requested"),
+            })
     public List<OrganizationDto> getUserOrganizationAssignments(
             @Parameter(description = "User email address", example = "user@example.com", required = true) @PathVariable(name = "email") String email) {
         return userRepository.findAllOrganizationsByEmail(email).stream()
@@ -176,8 +178,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role"),
-    })
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role"),
+            })
     public List<UserDto> getUserEmailsNotInOrganization(
             @RequestHeader(name = "Organization", required = true) Integer orgId) {
         Organization org = organizationRepository.findById(orgId).orElseThrow(
@@ -192,8 +194,8 @@ public class OrganizationController {
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRoleInOrgById(#orgId, 'ADMIN')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Success"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER or ADMIN role in the target organization"),
-            @ApiResponse(responseCode = "404", description = "Not Found - Organization not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role in the target organization"),
+                    @ApiResponse(responseCode = "404", description = "Not Found - Organization not found"),
             @ApiResponse(responseCode = "409", description = "Conflict - Organization has RSUs, intersections, or users that would become orphaned"),
     })
     public ResponseEntity<Void> deleteOrganization(
@@ -202,5 +204,22 @@ public class OrganizationController {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found: " + orgId));
         organizationManagementService.deleteOrganization(org);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Create Organization", description = "Creates a new organization with the specified details.")
+    @PostMapping(path = "", produces = "application/json")
+    @PreAuthorize("@PermissionService.isSuperUser()")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Created"),
+            @ApiResponse(responseCode = "400", description = "Bad Request - Validation failed for the provided organization details"),
+                    @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER role"),
+            @ApiResponse(responseCode = "404", description = "Not Found - Organization not found"),
+            @ApiResponse(responseCode = "409", description = "Conflict - Organization with the same name already exists"),
+    })
+    public ResponseEntity<Integer> createOrganization(
+            @Parameter(description = "Organization details", required = true) @RequestBody @Valid NewOrganizationBody newOrganizationBody) {
+        String userEmail = permissionService.getCvManagerAuthToken().getEmail();
+        Organization createdOrg = organizationManagementService.createOrganization(newOrganizationBody, userEmail);
+        return ResponseEntity.status(HttpStatus.CREATED).body(createdOrg.getId());
     }
 }

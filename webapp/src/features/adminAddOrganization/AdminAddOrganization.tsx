@@ -1,23 +1,25 @@
 import { useState } from 'react'
 import { Form } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
-import {
-  // actions
-  addOrg,
-} from './adminAddOrganizationSlice'
 import { useDispatch } from 'react-redux'
 import toast from 'react-hot-toast'
 
 import '../adminRsuTab/Admin.css'
-import 'react-widgets/styles.css'
-import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
-import { RootState } from '../../store'
 
 import Dialog from '@mui/material/Dialog'
 import { Button, DialogActions, DialogContent, FormControl, TextField } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import '../../styles/fonts/museo-slab.css'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
+import {
+  ORGANIZATION_API_ORG_LIST_ID,
+  ORGANIZATION_API_ORG_TAG,
+  organizationApiSlice,
+  useCreateOrganizationMutation,
+} from '../api/organizationApiSlice'
+import keycloak from '../../keycloak-config'
+import { keycloakLogin } from '../../generalSlices/userSlice'
+import { AppDispatch } from '../../store'
 
 export type AdminAddOrgForm = {
   name: string
@@ -25,40 +27,85 @@ export type AdminAddOrgForm = {
 }
 
 const AdminAddOrganization = () => {
-  const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
-  const notifySuccess = (message: string) => toast.success(message)
-  const notifyError = (message: string) => toast.error(message)
   const [open, setOpen] = useState(true)
+  const [isRefreshingSession, setIsRefreshingSession] = useState(false)
+  const location = useLocation()
   const navigate = useNavigate()
+  const previousSelectedOrgId = (location.state as { selectedOrgId?: number } | null)?.selectedOrgId
+  const dispatch = useDispatch<AppDispatch>()
+  const [createOrganization, { isLoading: isCreating }] = useCreateOrganizationMutation()
+  const isPending = isCreating || isRefreshingSession
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
-  } = useForm<AdminAddOrgForm>()
+  } = useForm<AdminAddOrgForm>({ mode: 'onChange' })
 
-  const onSubmit = (data: AdminAddOrgForm) => {
-    dispatch(addOrg({ json: data })).then((data: any) => {
-      if (data.payload.success) {
-        notifySuccess(data.payload.message)
-      } else {
-        notifyError('Failed to add organization due to error: ' + data.payload.message)
-      }
-    })
+  const handleClose = (selectedOrgId = previousSelectedOrgId) => {
     setOpen(false)
-    navigate('/dashboard/admin/organizations')
+    if (selectedOrgId === undefined) {
+      navigate('/dashboard/admin/organizations')
+    } else {
+      navigate('/dashboard/admin/organizations', { state: { selectedOrgId } })
+    }
+  }
+
+  const onSubmit = async (data: AdminAddOrgForm) => {
+    try {
+      const createdOrgId = await createOrganization(data).unwrap()
+      toast.success('Organization Creation is successful.')
+      setIsRefreshingSession(true)
+      let sessionRefreshed = false
+      try {
+        await keycloak.updateToken(-1)
+        if (!keycloak.token) {
+          throw new Error('Keycloak did not provide a refreshed access token')
+        }
+        await dispatch(keycloakLogin(keycloak.token)).unwrap()
+        // invalidate tags [{ type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID }]
+        // Invalidate the organization list cache
+        dispatch(
+          organizationApiSlice.util.invalidateTags([
+            { type: ORGANIZATION_API_ORG_TAG, id: ORGANIZATION_API_ORG_LIST_ID },
+          ])
+        )
+        sessionRefreshed = true
+      } catch (error) {
+        console.error('Organization was created, but the Keycloak session refresh failed:', error)
+        toast.error('Organization created, but your session could not be refreshed. Please sign out and sign in again.')
+      } finally {
+        setIsRefreshingSession(false)
+      }
+      reset()
+      handleClose(sessionRefreshed ? createdOrgId : undefined)
+    } catch (error) {
+      const message =
+        error && typeof error === 'object' && 'data' in error && error.data && typeof error.data === 'object'
+          ? ((error.data as { detail?: string; message?: string }).detail ??
+            (error.data as { message?: string }).message)
+          : undefined
+      toast.error(
+        'Failed to add organization due to error: ' +
+          (message || (error instanceof Error ? error.message : 'Unknown error'))
+      )
+    }
   }
 
   return (
     <Dialog open={open}>
       <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
         <SideBarHeader
-          onClick={() => {
-            setOpen(false)
-            navigate('..')
-          }}
+          onClick={() => handleClose()}
+          closeButtonLabel="Close Add Organization"
+          closeDisabled={isPending}
           title="Add Organization"
         />
-        <Form id="add-organization-form" onSubmit={handleSubmit(onSubmit)}>
+        <Form
+          id="add-organization-form"
+          onSubmit={handleSubmit(onSubmit)}
+          style={{ fontFamily: '"museo-slab", Arial, Helvetica, sans-serif' }}
+        >
           <Form.Group controlId="name">
             <FormControl fullWidth margin="normal">
               <TextField
@@ -69,6 +116,11 @@ const AdminAddOrganization = () => {
                 required
                 {...register('name', {
                   required: 'Please enter the organization name',
+                  pattern: {
+                    value: /^(?=.*[A-Za-z0-9])[A-Za-z0-9 ]+$/,
+                    message:
+                      'Name must contain at least one letter or number and may contain only letters, numbers, and spaces',
+                  },
                 })}
                 slotProps={{
                   inputLabel: {
@@ -89,23 +141,33 @@ const AdminAddOrganization = () => {
                 color="info"
                 variant="outlined"
                 required
-                {...register('email')}
+                {...register('email', {
+                  required: 'Please enter the organization email',
+                  pattern: {
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                    message: 'Please enter a valid organization email',
+                  },
+                })}
+                type="email"
                 slotProps={{
                   inputLabel: {
                     shrink: true,
                   },
                 }}
               />
+              {errors.email && (
+                <p className="errorMsg" role="alert">
+                  {errors.email.message}
+                </p>
+              )}
             </FormControl>
           </Form.Group>
         </Form>
       </DialogContent>
       <DialogActions sx={{ padding: '20px' }}>
         <Button
-          onClick={() => {
-            setOpen(false)
-            navigate('/dashboard/admin/organizations')
-          }}
+          onClick={() => handleClose()}
+          disabled={isPending}
           variant="outlined"
           color="info"
           style={{ position: 'absolute', bottom: 10, left: 10 }}
@@ -116,11 +178,12 @@ const AdminAddOrganization = () => {
         <Button
           form="add-organization-form"
           type="submit"
+          disabled={isPending}
           variant="contained"
           style={{ position: 'absolute', bottom: 10, right: 10 }}
           className="museo-slab capital-case"
         >
-          Add Organization
+          {isRefreshingSession ? 'Refreshing session...' : isCreating ? 'Adding...' : 'Add Organization'}
         </Button>
       </DialogActions>
     </Dialog>

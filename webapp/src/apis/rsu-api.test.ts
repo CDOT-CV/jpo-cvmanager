@@ -6,8 +6,6 @@ beforeEach(() => {
   fetchMock.mockClear()
   fetchMock.doMock()
   EnvironmentVars.rsuCountsEndpoint = 'VITE_ENV/rsucounts'
-  EnvironmentVars.adminAddOrg = 'VITE_ENV/admin-new-org'
-  EnvironmentVars.adminOrg = 'VITE_ENV/admin-org'
 })
 
 it('Test apiHelper mock', async () => {
@@ -17,7 +15,7 @@ it('Test apiHelper mock', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
+    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -33,7 +31,7 @@ it('Test getRsuInfo', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
+    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -53,7 +51,7 @@ it('Test getRsuInfo With Params', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-      `${combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath + url_ext)}?query_param=test`
+    `${combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath + url_ext)}?query_param=test`
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -109,7 +107,7 @@ it('Test postRsuGeo', async () => {
     status: 200,
   })
   expect(fetchMock.mock.calls[0][0]).toBe(
-      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuGeoQueryPath)
+    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuGeoQueryPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('POST')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
