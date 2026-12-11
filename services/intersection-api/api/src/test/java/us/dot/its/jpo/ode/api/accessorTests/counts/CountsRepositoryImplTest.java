@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -373,8 +375,9 @@ public class CountsRepositoryImplTest {
         assertEquals("I-25", result.get(0).getRoad());
     }
 
-    @Test
-    void testGetOrganizationMessageCounts_PrometheusError() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetOrganizationMessageCounts_PrometheusError(boolean transportFailure) throws Exception {
         String messageType = "BSM";
         Long startTime = 1640995200000L;
         Long endTime = 1641081600000L;
@@ -386,14 +389,14 @@ public class CountsRepositoryImplTest {
                         mockRsu("10.11.81.14", "I-70"))));
         when(prometheusService.getOrganizationRsuCounts(any(), any(), eq(startTime.longValue()),
                 eq(endTime.longValue())))
-                .thenThrow(new RuntimeException("Prometheus error"));
+                .thenAnswer(invocation -> {
+                    if (transportFailure) throw new RuntimeException("Prometheus error");
+                    return "{\"status\":\"error\"}";
+                });
 
-        List<MessageCount> result = repository.getRsuOrganizationMessageCounts(
-                testOrganization.getName(), messageType, startTime, endTime);
-
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        assertTrue(result.stream().allMatch(mc -> mc.getOdeInputCount() == 0 && mc.getOdeOutputCount() == 0));
+        ResponseStatusException failure = assertThrows(ResponseStatusException.class,
+                () -> repository.getRsuOrganizationMessageCounts(testOrganization.getName(), messageType, startTime, endTime));
+        assertEquals(HttpStatus.BAD_GATEWAY, failure.getStatusCode());
     }
 
     @Test

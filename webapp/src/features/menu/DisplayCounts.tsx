@@ -40,7 +40,7 @@ const DisplayCounts = () => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const {
     message: countsMsgType, startDate, endDate, counts: messageCounts,
-    invalidRange, rangeTooLong, longRange, loading, failed, error,
+    invalidRange, rangeTooLong, hasOrganization, longRange, loading, failed, error,
   } = useFleetMessageCounts()
   const [sort, setSort] = React.useState<{ column: SortColumn; direction: 'asc' | 'desc' }>()
 
@@ -79,6 +79,10 @@ const DisplayCounts = () => {
   if (invalidRange) errorMessage = 'Select a valid time range.'
   else if (rangeTooLong) errorMessage = `Query duration exceeds the maximum of ${EnvironmentVars.MAX_QUERY_DURATION_DAYS} days. Please select a shorter time range.`
   else if (failed) errorMessage = getRsuCountsErrorMessage(error)
+
+  let emptyMessage = 'No data found for the selected range'
+  if (!hasOrganization) emptyMessage = 'Select an organization to view counts'
+  else if (loading) emptyMessage = 'Loading message counts'
 
   return (
     <Paper sx={{ pb: 1, pl: 1, pr: 1 }}>
@@ -183,7 +187,7 @@ const DisplayCounts = () => {
                 <TableRow>
                   <TableCell colSpan={columns.length} align="center">
                     <Typography variant="body2" role={loading ? 'status' : undefined}>
-                      {loading ? 'Loading message counts' : 'No data found for the selected range'}
+                      {emptyMessage}
                     </Typography>
                   </TableCell>
                 </TableRow>

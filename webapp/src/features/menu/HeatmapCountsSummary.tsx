@@ -16,16 +16,23 @@ export const HeatmapCountsSummary = ({
 }) => {
   const { message, startDate, endDate, invalidRange, rangeTooLong, hasOrganization, loading, failed, counts } = query
   let status: string | undefined
+  let warning = invalidRange || rangeTooLong
 
   if (invalidRange) status = 'Select a valid time range'
   else if (rangeTooLong) status = 'Time range exceeds the limit'
   else if (!hasOrganization) status = 'Select an organization to view counts'
   else if (loading) status = 'Loading message counts'
-  else if (failed || counts === undefined) status = 'Unable to load counts'
+  else if (failed || counts === undefined) {
+    status = 'Unable to load counts'
+    warning = true
+  }
   else if (!hasInput) {
     if (!counts.some(({ ode_input_count }) => (ode_input_count ?? 0) > 0)) status = 'No ingested messages in this range'
     else if (inventoryLoading) status = 'Loading RSU locations'
-    else if (inventoryFailed) status = 'Unable to load RSU locations'
+    else if (inventoryFailed) {
+      status = 'Unable to load RSU locations'
+      warning = true
+    }
     else status = 'No RSU locations match the ingest counts'
   }
 
@@ -56,7 +63,7 @@ export const HeatmapCountsSummary = ({
         </Box>
       )}
       {status && (
-        <Typography variant="caption" display="block" role="status" color={failed || invalidRange || rangeTooLong ? 'warning.main' : 'text.secondary'}>
+        <Typography variant="caption" display="block" role="status" color={warning ? 'warning.main' : 'text.secondary'}>
           {status}
         </Typography>
       )}

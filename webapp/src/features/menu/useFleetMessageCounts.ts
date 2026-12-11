@@ -15,7 +15,7 @@ export const useFleetMessageCounts = (enabled = true) => {
   const rangeTooLong = durationDays > EnvironmentVars.MAX_QUERY_DURATION_DAYS
   const skip = !enabled || !organization || invalidRange || rangeTooLong
 
-  const { currentData, isFetching, isError, error } = useGetRsuCountsQuery(
+  const { currentData, isError, error } = useGetRsuCountsQuery(
     { organization, startDate, endDate, message },
     { skip }
   )
@@ -29,9 +29,9 @@ export const useFleetMessageCounts = (enabled = true) => {
     rangeTooLong,
     hasOrganization: Boolean(organization),
     longRange: !rangeTooLong && durationDays > 7,
-    loading: !skip && !isError && (isFetching || currentData === undefined),
+    loading: !skip && !isError && currentData === undefined,
     failed: !skip && isError,
     error,
-    counts: skip || isError || isFetching ? undefined : currentData,
+    counts: skip || isError ? undefined : currentData,
   }
 }
