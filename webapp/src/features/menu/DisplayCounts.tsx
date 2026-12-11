@@ -1,56 +1,48 @@
 import React, { useMemo } from 'react'
-import { useSelector, useDispatch } from 'react-redux'
+import { useDispatch } from 'react-redux'
 import dayjs from 'dayjs'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
-import BounceLoader from 'react-spinners/BounceLoader'
 
 import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
 import {
-  selectCountsEndDate,
-  selectCountsMsgType,
-  selectCountsStartDate,
   setCountsEndDate,
   setCountsMsgType,
   setCountsStartDate,
-  toggleMapMenuSelection,
+  setFleetPanel,
 } from './menuSlice'
 
-import '../../components/css/SnmpwalkMenu.css'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
 import { RootState } from '../../store'
 import { CountsListElement } from '../../models/Rsu'
 import { MessageType } from '../../models/MessageTypes'
-import { Box, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Typography, useTheme } from '@mui/material'
+import {
+  Alert, Box, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Table,
+  TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography,
+} from '@mui/material'
+import { mapPanelTableFrameSx, mapPanelTableSortSx, mapPanelTableSx } from '../../styles/map-panel-table'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { getRsuCountsErrorMessage, useGetRsuCountsQuery } from '../api/rsuCountsApiSlice'
-import { selectOrganizationName } from '../../generalSlices/userSlice'
+import { getRsuCountsErrorMessage } from '../api/rsuCountsApiSlice'
+import { useFleetMessageCounts } from './useFleetMessageCounts'
+import { formatCount } from './rsuCountTable'
 import EnvironmentVars from '../../EnvironmentVars'
+
+const columns = [
+  { key: 'rsu', label: 'RSU' },
+  { key: 'road', label: 'Road' },
+  { key: 'odeInputCount', label: 'Ingested' },
+  { key: 'odeOutputCount', label: 'Processed' },
+] as const
+
+type SortColumn = typeof columns[number]['key']
 
 const DisplayCounts = () => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
-  const theme = useTheme()
-  const organization = useSelector(selectOrganizationName)
-  const countsMsgType = useSelector(selectCountsMsgType)
-  const startDate = useSelector(selectCountsStartDate)
-  const endDate = useSelector(selectCountsEndDate)
-
-  const [currentSort, setCurrentSort] = React.useState<string | null>(null)
-
-  const maxDurationMs = EnvironmentVars.MAX_QUERY_DURATION_DAYS * 24 * 60 * 60 * 1000
-  const queryDurationExceeded = endDate.getTime() - startDate.getTime() > maxDurationMs
-  const longRangeWarning =
-    !queryDurationExceeded && endDate.getTime() - startDate.getTime() > 86400 * 1000 * 7
-
   const {
-    data: messageCounts,
-    isFetching,
-    isError,
-    error,
-  } = useGetRsuCountsQuery(
-    { organization, startDate, endDate, message: countsMsgType },
-    { skip: !organization || queryDurationExceeded }
-  )
+    message: countsMsgType, startDate, endDate, counts: messageCounts,
+    invalidRange, rangeTooLong, hasOrganization, longRange, loading, failed, error,
+  } = useFleetMessageCounts()
+  const [sort, setSort] = React.useState<{ column: SortColumn; direction: 'asc' | 'desc' }>()
 
   const messageTypeOptions = useMemo(() => {
     return EnvironmentVars.getMessageTypes().map((type) => ({ value: type, label: type.toUpperCase() }))
@@ -67,135 +59,37 @@ const DisplayCounts = () => {
   }, [messageCounts])
 
   const sortedCountList = useMemo(() => {
-    if (!currentSort) return countList
-
-    const key = currentSort.replace('__desc', '') as keyof CountsListElement
-    const isDescending = currentSort.includes('__desc')
+    if (!sort) return countList
 
     return [...countList].sort((a, b) => {
-      const aVal = a[key]
-      const bVal = b[key]
-
-      if (aVal < bVal) return isDescending ? 1 : -1
-      if (aVal > bVal) return isDescending ? -1 : 1
-      return 0
+      const left = a[sort.column]
+      const right = b[sort.column]
+      const order = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true })
+      return sort.direction === 'asc' ? order : -order
     })
-  }, [currentSort, countList])
+  }, [countList, sort])
 
-  const sortBy = (key: string) => {
-    if (key === currentSort) {
-      setCurrentSort(key + '__desc')
-    } else {
-      setCurrentSort(key)
-    }
+  const sortBy = (column: SortColumn) => {
+    setSort((current) => ({ column, direction: current?.column === column && current.direction === 'asc' ? 'desc' : 'asc' }))
   }
 
-  const getWarningMessage = () => {
-    if (queryDurationExceeded) {
-      return (
-        <Typography
-          component="span"
-          role="alert"
-          sx={{ backgroundColor: theme.palette.error.main, display: 'flex', justifyContent: 'center', px: 1 }}
-        >
-          Query duration exceeds the maximum of {EnvironmentVars.MAX_QUERY_DURATION_DAYS} days. Please select a shorter
-          time range.
-        </Typography>
-      )
-    }
-    if (isError) {
-      return (
-        <Typography
-          component="span"
-          role="alert"
-          sx={{ backgroundColor: theme.palette.error.main, display: 'flex', justifyContent: 'center', px: 1 }}
-        >
-          {getRsuCountsErrorMessage(error)}
-        </Typography>
-      )
-    }
-    if (longRangeWarning) {
-      return (
-        <Typography
-          component="span"
-          role="alert"
-          sx={{ backgroundColor: theme.palette.error.main, display: 'flex', justifyContent: 'center', px: 1 }}
-        >
-          Warning: time ranges greater than 7 days may have longer load times.
-        </Typography>
-      )
-    }
-    return null
-  }
+  let errorMessage: string | undefined
+  if (invalidRange) errorMessage = 'Select a valid time range.'
+  else if (rangeTooLong) errorMessage = `Query duration exceeds the maximum of ${EnvironmentVars.MAX_QUERY_DURATION_DAYS} days. Please select a shorter time range.`
+  else if (failed) errorMessage = getRsuCountsErrorMessage(error)
 
-  const getTable = (loading: boolean, rows: CountsListElement[]) => {
-    if (loading) {
-      return (
-        <div className="table">
-          <div className="header">
-            <div>RSU</div>
-            <div>Road</div>
-            <div>Input</div>
-            <div>Processed</div>
-          </div>
-          <span className="bounceLoader">
-            <BounceLoader color={theme.palette.primary.main} />
-          </span>
-        </div>
-      )
-    }
-
-    return (
-      <div className="table">
-        <div className="header">
-          <div onClick={() => sortBy('rsu')} style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>
-            RSU
-          </div>
-          <div onClick={() => sortBy('road')} style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>
-            Road
-          </div>
-          <div
-            onClick={() => sortBy('odeInputCount')}
-            style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}
-          >
-            Input
-          </div>
-          <div
-            onClick={() => sortBy('odeOutputCount')}
-            style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}
-          >
-            Processed
-          </div>
-        </div>
-        <div className="body">{formatRows(rows)}</div>
-      </div>
-    )
-  }
-
-  const formatRows = (rows: CountsListElement[]) => {
-    if (rows.length === 0) {
-      return (
-        <div className="row">
-          <div
-            style={{
-              gridColumn: '1 / span 4',
-              textAlign: 'center',
-              flex: 4,
-            }}
-          >
-            <Typography>No data found for the selected range</Typography>
-          </div>
-        </div>
-      )
-    }
-    return rows.map((rowData) => <Row key={rowData.key} {...rowData} />)
-  }
+  let emptyMessage = 'No data found for the selected range'
+  if (!hasOrganization) emptyMessage = 'Select an organization to view counts'
+  else if (loading) emptyMessage = 'Loading message counts'
 
   return (
     <Paper sx={{ pb: 1, pl: 1, pr: 1 }}>
       <SideBarHeader
+        closeButtonLabel="Close Message Counts"
         mapHeading
-        onClick={() => dispatch(toggleMapMenuSelection('Display Message Counts'))}
+        onClick={() => dispatch(setFleetPanel(null))}
         title="Message Counts"
       />
       <Stack direction="column" spacing={2}>
@@ -231,10 +125,11 @@ const DisplayCounts = () => {
         </Box>
         <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
           <FormControl sx={{ width: '90%' }}>
-            <InputLabel htmlFor="counts-msg-dropdown">Message Type</InputLabel>
+            <InputLabel id="counts-msg-label">Message Type</InputLabel>
             <Select
               label="Message Type"
               id="counts-msg-dropdown"
+              labelId="counts-msg-label"
               value={countsMsgType}
               onChange={(event) => dispatch(setCountsMsgType(event.target.value as MessageType))}
               sx={{
@@ -251,32 +146,57 @@ const DisplayCounts = () => {
             </Select>
           </FormControl>
         </Box>
-        {getWarningMessage()}
-        {getTable(isFetching, sortedCountList)}
+        {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+        {!errorMessage && longRange && (
+          <Alert severity="warning">Time ranges longer than seven days may take longer to load.</Alert>
+        )}
+        <TableContainer sx={mapPanelTableFrameSx}>
+          <Table
+            size="small"
+            aria-label="Fleet message counts"
+            sx={{
+              ...mapPanelTableSx,
+              ...mapPanelTableSortSx,
+            }}
+          >
+            <TableHead>
+              <TableRow>
+                {columns.map(({ key, label }) => (
+                  <TableCell key={key} align="center" sortDirection={sort?.column === key ? sort.direction : false}>
+                    <TableSortLabel
+                      active={sort?.column === key}
+                      direction={sort?.column === key ? sort.direction : 'asc'}
+                      onClick={() => sortBy(key)}
+                    >
+                      {label}
+                    </TableSortLabel>
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {sortedCountList.map(({ key, rsu, road, odeInputCount, odeOutputCount }) => (
+                <TableRow key={key} hover>
+                  <TableCell align="center">{rsu}</TableCell>
+                  <TableCell align="center">{road}</TableCell>
+                  <TableCell align="center" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatCount(odeInputCount)}</TableCell>
+                  <TableCell align="center" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatCount(odeOutputCount)}</TableCell>
+                </TableRow>
+              ))}
+              {!errorMessage && (loading || sortedCountList.length === 0) && (
+                <TableRow>
+                  <TableCell colSpan={columns.length} align="center">
+                    <Typography variant="body2" role={loading ? 'status' : undefined}>
+                      {emptyMessage}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </Stack>
     </Paper>
-  )
-}
-
-const Row = ({
-  rsu,
-  road,
-  odeInputCount,
-  odeOutputCount,
-}: {
-  rsu: string
-  road: string
-  odeInputCount: number
-  odeOutputCount: number
-}) => {
-  const theme = useTheme()
-  return (
-    <div className="row">
-      <div style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>{rsu}</div>
-      <div style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>{road}</div>
-      <div style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>{odeInputCount}</div>
-      <div style={{ borderBottom: `1px solid ${theme.palette.text.primary}` }}>{odeOutputCount}</div>
-    </div>
   )
 }
 

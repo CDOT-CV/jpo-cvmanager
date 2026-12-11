@@ -3,6 +3,7 @@ import {
 } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
+import { mapPanelTableFrameSx, mapPanelTableSx } from '../styles/map-panel-table'
 import { RsuOperationOutcome } from '../models/RsuApi'
 
 /** Shared batch results presentation for map configuration operations. */
@@ -24,16 +25,16 @@ const RsuOperationResults = ({ title, label, results, onDismiss }: {
       <Typography variant="caption" component="div" role="status">
         {successful} successful · {results.length - successful} need attention
       </Typography>
-      <TableContainer sx={{ maxHeight: 200, overflowY: 'auto' }}>
-        <Table stickyHeader size="small" aria-label={`${label} by RSU`} sx={{ tableLayout: 'fixed' }}>
+      <TableContainer sx={{ ...mapPanelTableFrameSx, maxHeight: 200, overflowY: 'auto' }}>
+        <Table stickyHeader size="small" aria-label={`${label} by RSU`} sx={mapPanelTableSx}>
           <TableHead>
             <TableRow><TableCell align="center">RSU</TableCell><TableCell align="center">Status</TableCell></TableRow>
           </TableHead>
           <TableBody>
             {[...results].sort((a, b) => Number(a.success) - Number(b.success)).map((row) => (
-              <TableRow key={row.ip}>
+              <TableRow key={row.ip} hover>
                 <TableCell align="center">{row.ip}</TableCell>
-                <TableCell align="center" sx={{ py: 0.5 }}>
+                <TableCell align="center">
                   <Tooltip title={row.detail} describeChild>
                     <Box component="span" tabIndex={0} aria-label={`${row.ip}: ${row.detail}`}
                       sx={{ display: 'inline-flex', verticalAlign: 'middle' }}>

@@ -65,6 +65,7 @@ export const rsuSlice = createSlice({
   name: 'rsu',
   initialState: {
     loading: false,
+    inventoryFailed: false,
     currentRequestId: null as string | null,
     value: initialState,
   },
@@ -119,6 +120,7 @@ export const rsuSlice = createSlice({
     builder
       .addCase(getRsuData.pending, (state, action) => {
         state.loading = true
+        state.inventoryFailed = false
         state.currentRequestId = action.meta.requestId
         state.value.rsuData = []
       })
@@ -131,6 +133,7 @@ export const rsuSlice = createSlice({
       .addCase(getRsuData.rejected, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return
         state.loading = false
+        state.inventoryFailed = true
         state.currentRequestId = null
       })
       .addCase(_getRsuInfo.fulfilled, (state, action) => {
@@ -140,6 +143,7 @@ export const rsuSlice = createSlice({
 })
 
 export const selectLoading = (state: RootState) => state.rsu.loading
+export const selectRsuInventoryFailed = (state: RootState) => state.rsu.inventoryFailed
 
 export const selectSelectedRsu = (state: RootState) => state.rsu.value.selectedRsu
 export const selectRsuManufacturer = (state: RootState) => state.rsu.value.selectedRsu?.properties?.manufacturer_name
