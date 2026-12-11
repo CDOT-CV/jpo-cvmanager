@@ -1,12 +1,21 @@
-FROM python:3.12-slim
+FROM ubuntu:24.04
 
+ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /home
 
 COPY addons/images/firmware_manager/requirements.txt .
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv \
+ && python3 -m venv /opt/venv \
+ && python3 -m pip install --no-cache-dir -r requirements.txt \
+ && python3 -m pip check \
+ && python3 -m pip uninstall -y pip \
+ && apt-get purge -y --auto-remove python3-venv \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY addons/images/firmware_manager/upgrade_scheduler/*.py .
 COPY common/*.py ./common/
-
-RUN pip3 install -r requirements.txt && apt-get update && apt-get upgrade -y
 
 CMD ["/home/upgrade_scheduler.py"]
 ENTRYPOINT ["python3"]
