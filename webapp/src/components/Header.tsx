@@ -62,6 +62,12 @@ const Header = () => {
     keycloak?.logout()
   }
 
+  const getSupportAccessToken = async () => {
+    if (!keycloak?.authenticated) return undefined
+    await keycloak.updateToken(30)
+    return keycloak.token
+  }
+
   const handleMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorElem(event.currentTarget)
   }
@@ -196,7 +202,7 @@ const Header = () => {
               )}
             </div>
             <br />
-            {loginFailure && <ContactSupportMenu />}
+            {loginFailure && <ContactSupportMenu getAccessToken={getSupportAccessToken} />}
           </Grid2>
         </Paper>
       )}
