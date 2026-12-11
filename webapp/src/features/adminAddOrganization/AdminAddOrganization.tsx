@@ -8,7 +8,7 @@ import '../adminRsuTab/Admin.css'
 
 import Dialog from '@mui/material/Dialog'
 import { Button, DialogActions, DialogContent, FormControl, TextField } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import '../../styles/fonts/museo-slab.css'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
 import {
@@ -29,9 +29,12 @@ export type AdminAddOrgForm = {
 const AdminAddOrganization = () => {
   const [open, setOpen] = useState(true)
   const [isRefreshingSession, setIsRefreshingSession] = useState(false)
+  const location = useLocation()
   const navigate = useNavigate()
+  const previousSelectedOrgId = (location.state as { selectedOrgId?: number } | null)?.selectedOrgId
   const dispatch = useDispatch<AppDispatch>()
   const [createOrganization, { isLoading: isCreating }] = useCreateOrganizationMutation()
+  const isPending = isCreating || isRefreshingSession
   const {
     register,
     handleSubmit,
@@ -39,7 +42,7 @@ const AdminAddOrganization = () => {
     formState: { errors },
   } = useForm<AdminAddOrgForm>({ mode: 'onChange' })
 
-  const handleClose = (selectedOrgId?: number) => {
+  const handleClose = (selectedOrgId = previousSelectedOrgId) => {
     setOpen(false)
     if (selectedOrgId === undefined) {
       navigate('/dashboard/admin/organizations')
@@ -92,7 +95,12 @@ const AdminAddOrganization = () => {
   return (
     <Dialog open={open}>
       <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
-        <SideBarHeader onClick={handleClose} title="Add Organization" />
+        <SideBarHeader
+          onClick={() => handleClose()}
+          closeButtonLabel="Close Add Organization"
+          closeDisabled={isPending}
+          title="Add Organization"
+        />
         <Form
           id="add-organization-form"
           onSubmit={handleSubmit(onSubmit)}
@@ -159,7 +167,7 @@ const AdminAddOrganization = () => {
       <DialogActions sx={{ padding: '20px' }}>
         <Button
           onClick={() => handleClose()}
-          disabled={isCreating || isRefreshingSession}
+          disabled={isPending}
           variant="outlined"
           color="info"
           style={{ position: 'absolute', bottom: 10, left: 10 }}
@@ -170,7 +178,7 @@ const AdminAddOrganization = () => {
         <Button
           form="add-organization-form"
           type="submit"
-          disabled={isCreating || isRefreshingSession}
+          disabled={isPending}
           variant="contained"
           style={{ position: 'absolute', bottom: 10, right: 10 }}
           className="museo-slab capital-case"
