@@ -26,7 +26,7 @@ import { RootState } from '../store'
 import toast from 'react-hot-toast'
 import { RsuDsrcFwdConfigs, RsuMsgFwdConfigSingle } from '../models/RsuApi'
 
-const SnmpwalkMenu = ({ rsuIp: retainedRsuIp, isOwnerOrg = true }: { rsuIp?: string, isOwnerOrg?: boolean }) => {
+const SnmpwalkMenu = ({ rsuIp: retainedRsuIp, isOwnerOrg = true }: { rsuIp?: string; isOwnerOrg?: boolean }) => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const store = useStore<RootState>()
 

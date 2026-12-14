@@ -1225,11 +1225,11 @@ function MapPage() {
                 >
                   Configure RSUs
                 </Button>
-                  {!isSuperUser && (
-                      <Typography variant="caption" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
-                          Only RSUs owned by your organization will be selected.
-                      </Typography>
-                  )}
+                {!isSuperUser && (
+                  <Typography variant="caption" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
+                    Only RSUs owned by your organization will be selected.
+                  </Typography>
+                )}
               </FormGroup>
             </Box>
           )}

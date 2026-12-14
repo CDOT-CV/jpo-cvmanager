@@ -27,9 +27,12 @@ import EnvironmentVars from '../../EnvironmentVars'
 import { buildRsuCountTableRows } from './rsuCountTable'
 import { RsuMessageCountsTable } from './RsuMessageCountsTable'
 
-const ConfigMenu = ({children, loading = false,
+const ConfigMenu = ({
+  children,
+  loading = false,
   error = false,
-}: { children: React.ReactNode
+}: {
+  children: React.ReactNode
   loading?: boolean
   error?: boolean
 }) => {
@@ -238,7 +241,7 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
           <RsuMenuAccordion id="selected-rsu-current-config" title="View Forwarding" help={forwardingHelp}
             expanded={expanded === 'selected-rsu-current-config'} onChange={handleChange('selected-rsu-current-config')}>
             <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
-              <SnmpwalkMenu rsuIp={rsuIp} isOwnerOrg={singleRsuIsOwnerOrg}  />
+              <SnmpwalkMenu rsuIp={rsuIp} isOwnerOrg={singleRsuIsOwnerOrg} />
             </ConfigMenu>
           </RsuMenuAccordion>
           {!forwardingReason && <Divider sx={{ borderColor: 'divider' }} />}
