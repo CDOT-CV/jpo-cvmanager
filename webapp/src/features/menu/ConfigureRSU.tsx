@@ -238,7 +238,7 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
           <Divider />
           <RsuMenuAccordion id="selected-rsu-current-config" title="View Forwarding" help={forwardingHelp}
             expanded={expanded === 'selected-rsu-current-config'} onChange={handleChange('selected-rsu-current-config')}>
-            <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
+            <ConfigMenu>
               <SnmpwalkMenu rsuIp={rsuIp} isOwnerOrg={singleRsuIsOwnerOrg} />
             </ConfigMenu>
           </RsuMenuAccordion>

@@ -9,9 +9,10 @@ import { replaceChaoticIds } from '../../utils/test-utils'
 import { onTestFinished, vi } from 'vitest'
 import { RsuInfo } from '../../models/RsuApi'
 import { useGetRsuCountsByIpQuery } from '../api/rsuCountsApiSlice'
-import { useGetAllOrgRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllOrgRsusQuery, useGetRsuQuery } from '../api/rsuApiSlice'
+import SnmpwalkMenu from '../../components/SnmpwalkMenu'
 
-vi.mock('../../components/SnmpwalkMenu', () => ({ default: () => null }))
+vi.mock('../../components/SnmpwalkMenu', () => ({ default: vi.fn(() => null) }))
 vi.mock('../../components/RsuRebootMenu', () => ({
   default: ({ isOwnerOrg }: any) => <div data-testid="reboot">{`owner=${isOwnerOrg}`}</div>,
 }))
@@ -134,6 +135,34 @@ it.each(['Commsignia', 'COMMSIGNIA', 'Kapsch', 'Yunex', undefined])(
     await checkCommandHelp('Firmware', 'available for this RSU')
   }
 )
+
+it.each([
+  ['fails', { isError: true }],
+  ['is still loading', { isFetching: true }],
+])('keeps the read-only forwarding view available to a viewer when the ownership lookup %s', (_, lookup) => {
+  mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
+  vi.mocked(useGetRsuQuery).mockReturnValue({ currentData: undefined, isFetching: false, isError: false, ...lookup } as any)
+  vi.mocked(SnmpwalkMenu).mockImplementation(({ isOwnerOrg }: any) => <div data-testid="snmpwalk">{`owner=${isOwnerOrg}`}</div>)
+  onTestFinished(() => {
+    vi.mocked(useGetRsuQuery).mockReset()
+    vi.mocked(SnmpwalkMenu).mockReset().mockImplementation(() => null)
+  })
+  render(
+    <ThemeProvider theme={testTheme}>
+      <Provider
+        store={setupStore({
+          user: { value: { authLoginData: { data: { super_user: false } }, organization: { name: 'Viewer Org', organization: 2 } } },
+          rsu: { value: { selectedRsu } },
+        })}
+      >
+        <ConfigureRSU />
+      </Provider>
+    </ThemeProvider>
+  )
+
+  // Forwarding still renders, but without owner rights (delete hidden) until ownership is confirmed
+  expect(screen.getByTestId('snmpwalk')).toHaveTextContent('owner=false')
+})
 
 it('lets a super user reboot a Commsignia RSU owned by another organization without an ownership lookup', async () => {
   mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
