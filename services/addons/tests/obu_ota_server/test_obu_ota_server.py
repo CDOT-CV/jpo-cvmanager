@@ -257,15 +257,20 @@ async def test_get_manifest(mock_commsignia_manifest, mock_get_firmware_list):
 
 @patch("obu_ota_server_environment.OTA_USERNAME", "username")
 @patch("obu_ota_server_environment.OTA_PASSWORD", "password")
+@pytest.mark.parametrize(
+    "path", ["/firmwares/commsignia", f"/firmwares/commsignia/{FIRMWARE_NAME}"]
+)
+@pytest.mark.parametrize(
+    "auth", [None, BasicAuth("username", "wrong")], ids=["missing", "incorrect"]
+)
 @pytest.mark.anyio
-async def test_get_manifest_requires_auth():
+async def test_firmware_routes_require_auth(path, auth):
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as ac:
-        response = await ac.get(
-            "/firmwares/commsignia", auth=BasicAuth("username", "wrong")
-        )
+        response = await ac.get(path, auth=auth)
     assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Basic"
 
 
 async def download(path: str, headers: dict | None = None):

@@ -141,6 +141,28 @@ it.each(['41', '1218'])('shows cached %s rows to a user without delete controls'
   }
 })
 
+it('keeps forwarding available for the retained RSU when the live selection clears', async () => {
+  const rsuIp = '192.0.2.10'
+  const device = { properties: { ipv4_address: rsuIp, snmp_protocol_code: '1218', owner_organization_id: 1 } }
+  const store = setupStore({
+    rsu: { value: { selectedRsu: device, rsuData: [device] } },
+    user: { value: { organization: { name: 'Org', organization: 1, role: 'USER' } } },
+  })
+  const cached = jest.spyOn(RsuMessageForwardingApi, 'cached')
+    .mockResolvedValue({ status: 200, message: '', body: { RsuFwdSnmpwalk: {} } })
+
+  try {
+    await act(async () => {
+      render(<ThemeProvider theme={testTheme}><Provider store={store}><SnmpwalkMenu rsuIp={rsuIp} /></Provider></ThemeProvider>)
+    })
+    act(() => { store.dispatch(selectRsu(null)) })
+    expect(screen.queryByText(/live refresh require NTCIP 1218/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh Message Forwarding' })).toBeEnabled()
+  } finally {
+    cached.mockRestore()
+  }
+})
+
 it('does not fall back to the old RSU after a late live-read failure', async () => {
   let finishRead: (response: any) => void
   const live = jest.spyOn(RsuMessageForwardingApi, 'live').mockImplementation(

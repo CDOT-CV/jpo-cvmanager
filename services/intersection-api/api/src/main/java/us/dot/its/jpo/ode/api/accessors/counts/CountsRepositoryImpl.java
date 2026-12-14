@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -89,7 +90,7 @@ public class CountsRepositoryImpl implements CountsRepository {
             String requestedType = messageType == null ? "" : messageType.toUpperCase();
             Map<String, MessageCount> rsuCountsMap = new HashMap<>();
 
-            queryOrganizationCounts(organization, requestedType, startTime, endTime, rsuIpToRoadMap, rsuCountsMap);
+            queryOrganizationCounts(requestedType, startTime, endTime, rsuIpToRoadMap, rsuCountsMap);
 
             for (Map.Entry<String, String> entry : rsuIpToRoadMap.entrySet()) {
                 String key = entry.getKey() + "_" + requestedType;
@@ -106,7 +107,7 @@ public class CountsRepositoryImpl implements CountsRepository {
         return allCounts;
     }
 
-    private void queryOrganizationCounts(String organization, String requestedType, Long startTime, Long endTime,
+    private void queryOrganizationCounts(String requestedType, Long startTime, Long endTime,
             Map<String, String> rsuIpToRoadMap, Map<String, MessageCount> rsuCountsMap) {
         try {
             String rsuIps = String.join("|", rsuIpToRoadMap.keySet());
@@ -117,7 +118,7 @@ public class CountsRepositoryImpl implements CountsRepository {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error querying Prometheus for organization {}: {}", organization, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to load message counts from Prometheus.", e);
         }
     }
 
@@ -210,7 +211,7 @@ public class CountsRepositoryImpl implements CountsRepository {
     private List<PrometheusResult> prometheusResults(String response) throws JsonProcessingException {
         PrometheusResponse prometheusResponse = jsonMapper.readValue(response, PrometheusResponse.class);
         if (!prometheusResponse.isSuccess()) {
-            return List.of();
+            throw new IllegalStateException("Prometheus returned an unsuccessful query response");
         }
         return prometheusResponse.getResults();
     }

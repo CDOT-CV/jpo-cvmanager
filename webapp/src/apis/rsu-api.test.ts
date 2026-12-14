@@ -42,6 +42,14 @@ it('Test getRsuInfo', async () => {
   })
 })
 
+it('distinguishes a failed inventory request from an empty inventory', async () => {
+  fetchMock.mockResponseOnce('', { status: 503 })
+  await expect(RsuApi.getRsuInfo('testToken', 'testOrg')).rejects.toThrow('Unable to load RSU locations')
+
+  fetchMock.mockResponseOnce('[]')
+  await expect(RsuApi.getRsuInfo('testToken', 'testOrg')).resolves.toEqual({ rsuList: [] })
+})
+
 it('Test getRsuInfo With Params', async () => {
   // Set url_ext and query_params
   const url_ext = 'url_ext'

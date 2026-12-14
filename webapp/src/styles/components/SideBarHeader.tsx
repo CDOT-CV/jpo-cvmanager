@@ -22,7 +22,7 @@ export const SideBarHeader = (props: SideBarHeaderProps) => {
     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
       <Typography variant={props.mapHeading ? 'subtitle2' : 'body1'} sx={{
         color: theme.palette.text.primary,
-        ...(props.mapHeading && mapOverlayHeadingSx),
+        ...(props.mapHeading && { ...mapOverlayHeadingSx, pl: 1 }),
       }}>
         {props.title}
       </Typography>

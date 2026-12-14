@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SnmpwalkMenu from '../../components/SnmpwalkMenu'
 import SnmpsetMenu from '../../components/SnmpsetMenu'
 import MapMenuInfo from '../../components/MapMenuInfo'
@@ -74,7 +74,7 @@ const RsuMenuAccordion = ({ id, title, help, children, ...props }: AccordionProp
   </Box>
 )
 
-const ConfigureRSU = () => {
+const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const theme = useTheme()
 
@@ -82,8 +82,16 @@ const ConfigureRSU = () => {
   const handleChange = (panel: string) => (event: React.SyntheticEvent<Element, Event>, isExpanded: boolean) => {
     setExpanded(isExpanded ? panel : undefined)
   }
-  const selectedRsu = useSelector(selectSelectedRsu)
-  const selectedConfigList = useSelector(selectConfigList)
+  const liveRsu = useSelector(selectSelectedRsu)
+  const liveConfigList = useSelector(selectConfigList)
+  const lastSelection = useRef({ rsu: liveRsu, configList: liveConfigList })
+
+  useLayoutEffect(() => {
+    if (!exiting) lastSelection.current = { rsu: liveRsu, configList: liveConfigList }
+  }, [exiting, liveRsu, liveConfigList])
+
+  const selectedRsu = exiting ? lastSelection.current.rsu : liveRsu
+  const selectedConfigList = exiting ? lastSelection.current.configList : liveConfigList
   const countsStartDate = useSelector(selectCountsStartDate)
   const countsEndDate = useSelector(selectCountsEndDate)
   const rsuIp = selectedRsu?.properties?.ipv4_address
@@ -230,7 +238,7 @@ const ConfigureRSU = () => {
           <RsuMenuAccordion id="selected-rsu-current-config" title="View Forwarding" help={forwardingHelp}
             expanded={expanded === 'selected-rsu-current-config'} onChange={handleChange('selected-rsu-current-config')}>
             <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
-              <SnmpwalkMenu isOwnerOrg={singleRsuIsOwnerOrg} />
+              <SnmpwalkMenu rsuIp={rsuIp} isOwnerOrg={singleRsuIsOwnerOrg}  />
             </ConfigMenu>
           </RsuMenuAccordion>
           {!forwardingReason && <Divider sx={{ borderColor: 'divider' }} />}
