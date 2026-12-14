@@ -40,6 +40,8 @@ const initialState = {
   addConfigPoint: false,
   configCoordinates: [] as number[][],
   configList: [] as string[],
+  // RSUs in the selected area left out because another organization owns them
+  excludedConfigList: [] as ExcludedConfigRsu[],
   msgFwdConfigType: 'database' as 'database' | 'rsu',
   // Shared by cache and live reads so late replies cannot replace a newer selection.
   forwardingReadRequestId: undefined as string | undefined,
@@ -384,6 +386,8 @@ export const startFirmwareUpgrade = createAsyncThunk(
   }
 )
 
+export type ExcludedConfigRsu = { ip: string; owner_organization?: string }
+
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
   async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, dispatch, rejectWithValue, requestId }) => {
@@ -408,13 +412,13 @@ export const geoRsuQuery = createAsyncThunk(
     }
 
     // Superusers can see every RSU, so only other users need the ownership check
-    let ownedIps: Set<string> | undefined
+    let ownerByIp: Map<string, string> | undefined
     if (!selectIsSuperUser(currentState)) {
       const organizationId = selectOrganizationId(currentState) ?? -1
-      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllRsus.initiate({ organization: organizationId, size: 1000 }))
+      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllOrgRsus.initiate(organizationId))
       try {
-        const rsuPage = await ownershipQuery.unwrap()
-        ownedIps = new Set(rsuPage.content.filter((rsu) => rsu.owner_organization === organization).map((rsu) => rsu.ip))
+        const orgRsus = await ownershipQuery.unwrap()
+        ownerByIp = new Map(orgRsus.map((rsu) => [rsu.ip, rsu.owner_organization]))
       } catch {
         return reject('Failed to verify RSU ownership')
       } finally {
@@ -423,18 +427,22 @@ export const geoRsuQuery = createAsyncThunk(
     }
 
     const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
-    const matches = (response.body ?? []).filter(
-      (ip) => (!ownedIps || ownedIps.has(ip)) && (!visibleIpSet || visibleIpSet.has(ip))
-    )
+    const inArea = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
+    const isOwned = (ip: string) => !ownerByIp || ownerByIp.get(ip) === organization
+    const matches = inArea.filter(isOwned)
+    const excluded: ExcludedConfigRsu[] = inArea
+      .filter((ip) => !isOwned(ip))
+      .map((ip) => ({ ip, owner_organization: ownerByIp?.get(ip) }))
     if (matches.length === 0 && isLatestRequest()) {
       const message = visibleIps
         ? 'No RSUs in the selected area match the current filters.'
-        : ownedIps
+        : ownerByIp
           ? 'No RSUs owned by your organization were found in the selected area.'
           : 'No RSUs found in the selected area.'
       toast.error(message, { id: 'rsu-geometry-empty' })
     }
-    return { ...response, body: matches }
+    const result: typeof response & { body: string[]; excluded?: ExcludedConfigRsu[] } = { ...response, body: matches, excluded }
+    return result
   },
   {
     // Will guard thunk from being executed
@@ -476,6 +484,7 @@ export const configSlice = createSlice({
       state.value.geometryRequestId = undefined
       state.value.configCoordinates = []
       state.value.configList = []
+      state.value.excludedConfigList = []
       state.loading = false
     },
     clearFirmware: (state) => {
@@ -616,6 +625,7 @@ export const configSlice = createSlice({
         if (state.value.geometryRequestId !== action.meta.requestId) return
         state.value.geometryRequestId = undefined
         state.value.configList = action.payload.body ?? []
+        state.value.excludedConfigList = action.payload.excluded ?? []
         state.value.addConfigPoint = false
         state.loading = false
       })
@@ -658,6 +668,7 @@ export const selectLoading = (state: RootState) => state.config.loading
 export const selectAddConfigPoint = (state: RootState) => state.config.value.addConfigPoint
 export const selectConfigCoordinates = (state: RootState) => state.config.value.configCoordinates
 export const selectConfigList = (state: RootState) => state.config.value.configList
+export const selectExcludedConfigList = (state: RootState) => state.config.value.excludedConfigList
 export const selectMsgFwdConfigType = (state: RootState) => state.config.value.msgFwdConfigType
 
 export const {

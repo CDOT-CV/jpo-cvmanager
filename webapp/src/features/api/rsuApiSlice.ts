@@ -16,6 +16,9 @@ export const RSU_API_RSU_TAG = 'Rsu' as const
 export const RSU_API_RSU_ALLOWED_SELECTIONS_TAG = 'AllowedSelections' as const
 export const RSU_API_RSU_LIST_ID = 'LIST' as const
 
+// Page size used when collecting all of an organization's RSUs; stays under Spring's default max page size
+const ORG_RSU_PAGE_SIZE = 1000
+
 export const rsuApiSlice = createApi({
   reducerPath: 'rsuApi',
   baseQuery: fetchBaseQuery({
@@ -56,6 +59,41 @@ export const rsuApiSlice = createApi({
         result
           ? [
               ...result.content.map(({ ip }) => ({ type: RSU_API_RSU_TAG, id: ip })),
+              { type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID },
+            ]
+          : [{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }],
+    }),
+    // Every RSU visible to an organization, fetched page by page so large organizations are never truncated
+    getAllOrgRsus: builder.query<AdminRsu[], number>({
+      async queryFn(organization, _api, _extraOptions, fetchWithBQ) {
+        const rsus: AdminRsu[] = []
+        let totalPages = 1
+        for (let page = 0; page < totalPages; page++) {
+          const result = await fetchWithBQ({
+            url: getQueryString({ page: page.toString(), size: ORG_RSU_PAGE_SIZE.toString(), sort: 'ip,asc' }),
+            headers: { Organization: organization.toString() },
+          })
+          if (result.error) return { error: result.error }
+          const pageData = result.data as PaginatedResponse<AdminRsu> | null
+          if (!Array.isArray(pageData?.content)) {
+            const problem = pageData == null ? 'had an empty body' : 'did not contain a "content" array of RSUs'
+            return {
+              error: {
+                status: 'CUSTOM_ERROR',
+                error: `RSU list page ${page + 1} of ${totalPages} for organization ${organization} ${problem}`,
+                data: result.data,
+              },
+            }
+          }
+          rsus.push(...pageData.content)
+          totalPages = pageData.totalPages
+        }
+        return { data: rsus }
+      },
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ ip }) => ({ type: RSU_API_RSU_TAG, id: ip })),
               { type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID },
             ]
           : [{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }],
@@ -128,6 +166,8 @@ export const rsuApiSlice = createApi({
 export const {
   useGetAllRsusQuery,
   useLazyGetAllRsusQuery,
+  useGetAllOrgRsusQuery,
+  useLazyGetAllOrgRsusQuery,
   useGetRsuQuery,
   useLazyGetRsuQuery,
   useGetRsuAllowedSelectionsQuery,

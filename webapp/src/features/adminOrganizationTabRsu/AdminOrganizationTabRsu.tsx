@@ -22,7 +22,7 @@ import {
   useLazyGetRsuOrganizationsQuery,
   usePatchOrganizationMutation,
 } from '../api/organizationApiSlice'
-import { useGetAllRsusQuery, useLazyGetAllRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllRsusQuery, useLazyGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../css/multiselect.css'
 
 interface AdminOrganizationTabRsuProps {
@@ -75,7 +75,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const [patchOrganization] = usePatchOrganizationMutation()
   const [getRsuOrganizations] = useLazyGetRsuOrganizationsQuery()
-  const [fetchOrgRsus] = useLazyGetAllRsusQuery()
+  const [fetchOrgRsus] = useLazyGetAllOrgRsusQuery()
   const [selectedRsuList, setSelectedRsuList] = useState<AdminRsu[]>([])
   const loadingGlobal = useSelector(selectLoadingGlobal)
   const [rsuColumns] = useState<Column<any>[]>([
@@ -340,7 +340,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   ) => {
     let orgRsus: AdminRsu[]
     try {
-      orgRsus = (await fetchOrgRsus({ organization: selectedOrgId }).unwrap()).content
+      orgRsus = await fetchOrgRsus(selectedOrgId).unwrap()
     } catch {
       toast.error('Failed to verify RSU ownership; no RSUs were updated')
       return

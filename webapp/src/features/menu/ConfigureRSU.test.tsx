@@ -9,7 +9,7 @@ import { replaceChaoticIds } from '../../utils/test-utils'
 import { onTestFinished, vi } from 'vitest'
 import { RsuInfo } from '../../models/RsuApi'
 import { useGetRsuCountsByIpQuery } from '../api/rsuCountsApiSlice'
-import { useGetAllRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 
 vi.mock('../../components/SnmpwalkMenu', () => ({ default: () => null }))
 vi.mock('../../components/RsuRebootMenu', () => ({
@@ -30,7 +30,7 @@ vi.mock('../../components/RsuFirmwareMenu', () => ({
 // Passes through to the real hook unless a test overrides it
 vi.mock('../api/rsuApiSlice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/rsuApiSlice')>()
-  return { ...actual, useGetAllRsusQuery: vi.fn(actual.useGetAllRsusQuery) }
+  return { ...actual, useGetAllOrgRsusQuery: vi.fn(actual.useGetAllOrgRsusQuery) }
 })
 
 vi.mock('../api/rsuCountsApiSlice', async (importOriginal) => {
@@ -267,11 +267,11 @@ const renderMultiRsu = (
   isFetching = false,
   { superUser = false, isError = false }: { superUser?: boolean; isError?: boolean } = {}
 ) => {
-  vi.mocked(useGetAllRsusQuery).mockReturnValue({
+  vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
     currentData:
       isFetching || isError
         ? undefined
-        : { content: Object.entries(owners).map(([ip, owner_organization]) => ({ ip, owner_organization })) },
+        : Object.entries(owners).map(([ip, owner_organization]) => ({ ip, owner_organization })),
     isFetching,
     isError,
   } as any)
@@ -307,7 +307,7 @@ const renderMultiRsu = (
 
 describe('ConfigureRSU multi-RSU ownership', () => {
   afterEach(() => {
-    vi.mocked(useGetAllRsusQuery).mockReset()
+    vi.mocked(useGetAllOrgRsusQuery).mockReset()
   })
 
   it('allows configuration when every selected RSU is owned by the organization', () => {
@@ -334,6 +334,44 @@ describe('ConfigureRSU multi-RSU ownership', () => {
     expect(screen.queryByTestId('snmpset')).not.toBeInTheDocument()
   })
 
+  it('lists RSUs in the selected area that were not selected because another organization owns them', () => {
+    vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
+      currentData: [{ ip: '10.0.0.1', owner_organization: ORG }],
+      isFetching: false,
+      isError: false,
+    } as any)
+    render(
+      <ThemeProvider theme={testTheme}>
+        <Provider
+          store={setupStore({
+            user: { value: { authLoginData: { data: { super_user: false } }, organization: { name: ORG, organization: 1, role: 'OPERATOR' } } },
+            config: {
+              value: {
+                configList: ['10.0.0.1'],
+                excludedConfigList: [
+                  { ip: '10.0.0.2', owner_organization: 'Other Org' },
+                  { ip: '10.0.0.3' },
+                ],
+              },
+            },
+            rsu: { value: { selectedRsu: null, rsuData: [] } },
+          })}
+        >
+          <ConfigureRSU />
+        </Provider>
+      </ThemeProvider>
+    )
+    const excluded = screen.getByTestId('excluded-rsus')
+    expect(excluded).toHaveTextContent('Not selected: owned by other organizations (2)')
+    expect(excluded).toHaveTextContent('10.0.0.2 (Other Org)')
+    expect(excluded).toHaveTextContent('10.0.0.3')
+  })
+
+  it('does not show the excluded list when nothing was left out', () => {
+    renderMultiRsu({ '10.0.0.1': ORG })
+    expect(screen.queryByTestId('excluded-rsus')).not.toBeInTheDocument()
+  })
+
   it('lets a super user configure RSUs owned by other organizations', () => {
     renderMultiRsu({ '10.0.0.1': 'Other Org' }, false, { superUser: true })
     expect(screen.getByTestId('snmpset')).toHaveTextContent('owner=true')
@@ -352,13 +390,13 @@ it.each([
   mockUseGetRsuCountsByIpQuery.mockReturnValue(mockQueryResult(successCountsQuery))
   vi.mocked(SnmpsetMenu).mockClear()
   // Both RSUs belong to the user's organization, so only develop's role/protocol gate decides
-  vi.mocked(useGetAllRsusQuery).mockReturnValue({
-    currentData: { content: ['192.0.2.10', '192.0.2.11'].map((ip) => ({ ip, owner_organization: 'Test Org' })) },
+  vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
+    currentData: ['192.0.2.10', '192.0.2.11'].map((ip) => ({ ip, owner_organization: 'Test Org' })),
     isFetching: false,
     isError: false,
   } as any)
   onTestFinished(() => {
-    vi.mocked(useGetAllRsusQuery).mockReset()
+    vi.mocked(useGetAllOrgRsusQuery).mockReset()
   })
   const rsus = [
     { ...selectedRsu, properties: { ...selectedRsu.properties, ipv4_address: '192.0.2.10',

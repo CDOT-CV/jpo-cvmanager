@@ -10,6 +10,7 @@ import reducer, {
   geoRsuQuery,
 
   // reducers
+  clearConfig,
   setDestIp,
   setMsgType,
   toggleConfigPointSelect,
@@ -42,6 +43,7 @@ describe('config reducer', () => {
         addConfigPoint: false,
         configCoordinates: [],
         configList: [],
+        excludedConfigList: [],
         msgFwdConfigType: 'database',
       },
     })
@@ -645,7 +647,7 @@ describe('async thunks', () => {
     const ownership =
       (...owners: [string, string][]) =>
       () =>
-        Promise.resolve({ content: owners.map(([ip, owner_organization]) => ({ ip, owner_organization })) })
+        Promise.resolve(owners.map(([ip, owner_organization]) => ({ ip, owner_organization })))
     let toastError: jest.SpyInstance
 
     beforeEach(() => {
@@ -665,11 +667,26 @@ describe('async thunks', () => {
         const result = await geoRsuQuery({})(dispatch, getState, undefined)
         expect(result.type).toBe('config/geoRsuQuery/fulfilled')
         expect((result.payload as any).body).toEqual(['10.0.0.1'])
+        expect((result.payload as any).excluded).toEqual([{ ip: '10.0.0.2', owner_organization: 'Org 2' }])
         expect(unsubscribe).toHaveBeenCalled()
         expect(toastError).not.toHaveBeenCalled()
       } finally {
         api.mockRestore()
       }
+    })
+
+    it('stores excluded RSUs on fulfil and clears them with the selection', () => {
+      const fulfilled = geoRsuQuery.fulfilled(
+        { status: 200, body: ['10.0.0.1'], excluded: [{ ip: '10.0.0.2', owner_organization: 'Org 2' }] } as any,
+        'req-1',
+        {}
+      )
+      const base = reducer(undefined, { type: 'init' })
+      const selected = reducer({ ...base, value: { ...base.value, geometryRequestId: 'req-1' } }, fulfilled)
+      expect(selected.value.configList).toEqual(['10.0.0.1'])
+      expect(selected.value.excludedConfigList).toEqual([{ ip: '10.0.0.2', owner_organization: 'Org 2' }])
+      const cleared = reducer(selected, clearConfig())
+      expect(cleared.value.excludedConfigList).toEqual([])
     })
 
     it('rejects and tells the user when RSU ownership cannot be verified', async () => {
@@ -721,6 +738,7 @@ describe('async thunks', () => {
         const result = await geoRsuQuery({})(dispatch, getState, undefined)
         expect(result.type).toBe('config/geoRsuQuery/fulfilled')
         expect((result.payload as any).body).toEqual(['10.0.0.1', '10.0.0.2'])
+        expect((result.payload as any).excluded).toEqual([])
         expect(dispatch.mock.calls.some(([action]) => typeof action === 'function')).toBe(false)
       } finally {
         api.mockRestore()

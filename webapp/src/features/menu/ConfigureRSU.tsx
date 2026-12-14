@@ -12,10 +12,10 @@ import { Alert, Box, CircularProgress, useTheme, Paper, Grid2, IconButton, Divid
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import Typography from '@mui/material/Typography'
 import { selectSelectedRsu, selectRsu, forwardingUnavailableReason, legacyForwardingIps } from '../../generalSlices/rsuSlice'
-import { clearConfig, selectConfigList } from '../../generalSlices/configSlice'
+import { clearConfig, selectConfigList, selectExcludedConfigList } from '../../generalSlices/configSlice'
 import { selectCountsEndDate, selectCountsStartDate } from './menuSlice'
 import { selectIsSuperUser, selectOrganizationId, selectOrganizationName } from '../../generalSlices/userSlice'
-import { useGetRsuQuery, useGetAllRsusQuery } from '../api/rsuApiSlice'
+import { useGetRsuQuery, useGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../../components/css/SnmpwalkMenu.css'
 import { RootState } from '../../store'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
@@ -131,13 +131,13 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
     isError: singleOwnershipError,
   } = useGetRsuQuery(rsuIp!, { skip: !rsuIp || isSuperUser })
   const {
-    currentData: allRsusPage,
+    currentData: orgRsus,
     isFetching: multiOwnershipFetching,
     isError: multiOwnershipError,
-  } = useGetAllRsusQuery(
-    { organization: organizationId ?? -1, size: 1000 },
-    { skip: selectedConfigList.length === 0 || organizationId == null || isSuperUser }
-  )
+  } = useGetAllOrgRsusQuery(organizationId ?? -1, {
+    skip: selectedConfigList.length === 0 || organizationId == null || isSuperUser,
+  })
+  const excludedConfigList = useSelector(selectExcludedConfigList) ?? []
   const singleOwnershipLoading = !isSuperUser && singleOwnershipFetching
   const multiOwnershipLoading = !isSuperUser && multiOwnershipFetching
   const multiOwnershipFailed = !isSuperUser && multiOwnershipError
@@ -145,15 +145,13 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   const singleRsuIsOwnerOrg = isSuperUser || (!!rsuDetail && rsuDetail.owner_organization === organization)
   const multiRsuIsOwnerOrg =
     isSuperUser ||
-    (!!allRsusPage &&
-      selectedConfigList.every(
-        (ip) => allRsusPage.content.find((r) => r.ip === ip)?.owner_organization === organization
-      ))
-  const multiRsuOwnerOrgs = allRsusPage
+    (!!orgRsus &&
+      selectedConfigList.every((ip) => orgRsus.find((r) => r.ip === ip)?.owner_organization === organization))
+  const multiRsuOwnerOrgs = orgRsus
     ? [
         ...new Set(
           selectedConfigList
-            .map((ip) => allRsusPage.content.find((r) => r.ip === ip)?.owner_organization)
+            .map((ip) => orgRsus.find((r) => r.ip === ip)?.owner_organization)
             .filter((org): org is string => !!org && org !== organization)
         ),
       ].join(', ') || undefined
@@ -300,6 +298,22 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
               <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
                 Only RSUs owned by your organization will be selected.
               </Typography>
+            )}
+            {excludedConfigList.length > 0 && (
+              <Box data-testid="excluded-rsus" sx={{ mt: 1, maxHeight: 120, overflowY: 'auto' }}>
+                <Typography variant="subtitle2">
+                  Not selected: owned by other organizations ({excludedConfigList.length})
+                </Typography>
+                <Box component="ul" aria-label="RSUs not selected" sx={{ mt: 0.5, mb: 0, pl: 3 }}>
+                  {excludedConfigList.map(({ ip, owner_organization }) => (
+                    <li key={ip}>
+                      <Typography variant="caption">
+                        {owner_organization ? `${ip} (${owner_organization})` : ip}
+                      </Typography>
+                    </li>
+                  ))}
+                </Box>
+              </Box>
             )}
           </Box>
           <Box

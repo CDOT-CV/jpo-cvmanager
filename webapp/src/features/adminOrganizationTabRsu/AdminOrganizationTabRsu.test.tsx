@@ -45,7 +45,7 @@ vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
   useGetAllRsusQuery: () => ({ currentData: { content: mocks.rsus.value } }),
-  useLazyGetAllRsusQuery: () => [mocks.fetchOrgRsus],
+  useLazyGetAllOrgRsusQuery: () => [mocks.fetchOrgRsus],
 }))
 
 const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) })
@@ -53,7 +53,7 @@ const fail = (err: any = 'boom') => ({ unwrap: () => Promise.reject(err) })
 const orgsResult = (n: number) => ok(Array.from({ length: n }, (_, i) => ({ id: i })))
 const rsu = (ip: string, tim = true, snmp = true) => ({ ip, tim_deposit: tim, snmp_monitoring: snmp }) as any
 const ownedRsu = (ip: string, owner = 'Org') => ({ ip, primary_route: 'I-25', milepost: 1, owner_organization: owner })
-const orgRsusResult = (rsus: any[]) => ok({ content: rsus })
+const orgRsusResult = (rsus: any[]) => ok(rsus)
 
 const renderComponent = () =>
   render(
@@ -405,7 +405,7 @@ describe('AdminOrganizationTabRsu org-wide RSU option ownership', () => {
   const renderConfirmDetails = () => render(lastConfirm().childrenElement())
   const clickHeader = async (name: string) => {
     fireEvent.click(screen.getByRole('button', { name }))
-    await waitFor(() => expect(mocks.fetchOrgRsus).toHaveBeenCalledWith({ organization: 1 }))
+    await waitFor(() => expect(mocks.fetchOrgRsus).toHaveBeenCalledWith(1))
   }
 
   beforeEach(() => {
