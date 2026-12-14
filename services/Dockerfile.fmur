@@ -1,3 +1,4 @@
+# Ubuntu 24.04 clears the Debian base's HIGH OS findings and backports fixes to Python 3.12.3.
 FROM ubuntu:24.04
 
 ENV LANG=C.UTF-8
