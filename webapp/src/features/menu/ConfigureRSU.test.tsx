@@ -31,7 +31,11 @@ vi.mock('../../components/RsuFirmwareMenu', () => ({
 // Passes through to the real hook unless a test overrides it
 vi.mock('../api/rsuApiSlice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/rsuApiSlice')>()
-  return { ...actual, useGetAllOrgRsusQuery: vi.fn(actual.useGetAllOrgRsusQuery) }
+  return {
+    ...actual,
+    useGetAllOrgRsusQuery: vi.fn(actual.useGetAllOrgRsusQuery),
+    useGetRsuQuery: vi.fn(actual.useGetRsuQuery),
+  }
 })
 
 vi.mock('../api/rsuCountsApiSlice', async (importOriginal) => {
