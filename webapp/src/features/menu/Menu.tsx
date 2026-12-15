@@ -11,6 +11,8 @@ import { useTheme } from '@mui/material'
 import { MapPanelTransition } from './MapPanelTransition'
 import { selectIsOperatorOrAbove } from '../../generalSlices/userSlice'
 
+const tablePanelSx = { display: 'flex', flexDirection: 'column', overflow: 'hidden' } as const
+
 const Menu = () => {
   const theme = useTheme()
   const selectedRsu = useSelector(selectSelectedRsu)
@@ -26,8 +28,10 @@ const Menu = () => {
       <MapPanelTransition
         open={countsOpen}
         sx={{
+          ...tablePanelSx,
           backgroundColor: theme.palette.custom.mapLegendBackground,
           width: 400,
+          maxWidth: 'calc(100% - 50px)',
           scrollbarColor: `${theme.palette.text.primary} ${theme.palette.background.paper}`,
         }}
       >
@@ -37,6 +41,7 @@ const Menu = () => {
         open={statusOpen}
         id={RSU_STATUS_PANEL_ID}
         sx={{
+          ...tablePanelSx,
           width: 570,
           maxWidth: 'calc(100% - 50px)',
           [`@media (max-width: ${RSU_STATUS_COMPACT_WIDTH}px)`]: {

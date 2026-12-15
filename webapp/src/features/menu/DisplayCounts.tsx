@@ -85,14 +85,14 @@ const DisplayCounts = () => {
   else if (loading) emptyMessage = 'Loading message counts'
 
   return (
-    <Paper sx={{ pb: 1, pl: 1, pr: 1 }}>
+    <Paper sx={{ pb: 1, px: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <SideBarHeader
         closeButtonLabel="Close Message Counts"
         mapHeading
         onClick={() => dispatch(setFleetPanel(null))}
         title="Message Counts"
       />
-      <Stack direction="column" spacing={2}>
+      <Stack direction="column" spacing={2} sx={{ minHeight: 0 }}>
         <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <DateTimePicker
@@ -150,9 +150,10 @@ const DisplayCounts = () => {
         {!errorMessage && longRange && (
           <Alert severity="warning">Time ranges longer than seven days may take longer to load.</Alert>
         )}
-        <TableContainer sx={mapPanelTableFrameSx}>
+        <TableContainer sx={{ ...mapPanelTableFrameSx, overflow: 'auto', minHeight: 0 }}>
           <Table
             size="small"
+            stickyHeader
             aria-label="Fleet message counts"
             sx={{
               ...mapPanelTableSx,
