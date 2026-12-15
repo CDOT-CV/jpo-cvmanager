@@ -1,7 +1,6 @@
-import os
 import datetime
 import re
-from typing import List, NamedTuple
+from typing import NamedTuple
 import copy
 
 # The manifest page size that Commsignia OBUs have historically received. Larger
@@ -105,12 +104,13 @@ def is_valid_firmware_name(file_name: str) -> bool:
     return parse_firmware_name(file_name) is not None
 
 
-def add_contents(server: str, firmware_list: List) -> dict:
+def add_contents(server: str, firmware_list: list) -> dict:
+    """Builds the manifest of the given firmware_catalog.AvailableFirmware files."""
     manifest = copy.deepcopy(document)
 
     for firmware in firmware_list:
 
-        fname = firmware.split("/")[-1]
+        fname = firmware.file_name
         info = parse_firmware_name(fname)
         if not info:
             continue
@@ -124,10 +124,10 @@ def add_contents(server: str, firmware_list: List) -> dict:
         content["type"] = info.device_type
         content["writableSystemPartition"] = info.writable
         content["secure"] = info.secure
-        content["uploadedAt"] = datetime.datetime.fromtimestamp(
-            os.path.getmtime(firmware), tz=datetime.timezone.utc
+        content["uploadedAt"] = firmware.uploaded_at.astimezone(
+            datetime.timezone.utc
         ).strftime("%Y-%m-%dT%H:%M:%SZ")
-        content["size"] = os.stat(firmware).st_size
+        content["size"] = firmware.size
         content["links"] = [
             {
                 "rel": "local-file",

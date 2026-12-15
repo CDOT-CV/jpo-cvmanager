@@ -134,13 +134,9 @@ spec:
               value: ''
             - name: LOGGING_LEVEL
               value: ''
-            - name: BLOB_STORAGE_PROVIDER
-              value: ''
             - name: GCP_PROJECT
               value: ''
-            - name: BLOB_STORAGE_BUCKET
-              value: ''
-            - name: BLOB_STORAGE_PATH
+            - name: FIRMWARE_CACHE_DIR
               value: ''
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: ''

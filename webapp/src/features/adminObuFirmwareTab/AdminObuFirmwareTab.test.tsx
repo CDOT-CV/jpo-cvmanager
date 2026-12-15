@@ -147,7 +147,7 @@ describe('OBU firmware tab', () => {
     vi.mocked(toast.loading).mockReturnValue('notification')
   })
 
-  it('lists firmware details and explains that publish state is not applied yet', async () => {
+  it('lists firmware details', async () => {
     renderTab()
 
     expect(await screen.findByLabelText('verified.tar.sig')).toBeInTheDocument()
@@ -166,7 +166,6 @@ describe('OBU firmware tab', () => {
     expect(within(row('verified.tar.sig')).getByText('1 KB')).toBeInTheDocument()
     expect(within(row('local.tar.sig')).getByText('Local file')).toBeInTheDocument()
     expect(within(row('published.tar.sig')).getByText('File changed')).toBeInTheDocument()
-    expect(screen.getByText(/not yet applied by the OBU OTA server/)).toBeInTheDocument()
     expect(screen.queryByText(/Object storage could not be listed/)).not.toBeInTheDocument()
     expect(list).toHaveBeenCalledWith({
       page: 0,
