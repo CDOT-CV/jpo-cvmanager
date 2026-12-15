@@ -413,19 +413,19 @@ exports[`should take a snapshot 1`] = `
         Map Layers
       </h3>
       <p>
-        The menu on the left contains three sections:
+        The menu on the left contains
         <strong>
            Map Layers
         </strong>
         ,
         <strong>
-           RSU Filters
+           RSU Health
         </strong>
         , and
         <strong>
            RSU Configuration
         </strong>
-        . The Map Layers section allows users to visualize various data types. Available layers include:
+         (for Operators/Admins). The Map Layers section allows users to visualize various data types. Available layers include:
       </p>
       <ul>
         <li>
@@ -477,7 +477,7 @@ exports[`should take a snapshot 1`] = `
         </li>
       </ul>
       <p>
-        The RSU Filters section allows filtering RSUs by vendor and status. The RSU Configuration section allows Operators/Admins to select RSUs on the map and configure them in bulk.
+        RSU Health contains data fetch times and the Online/SCMS status view. Health data updates automatically. RSU Health and RSU Configuration are available while the RSU Viewer layer is enabled; hiding the layer preserves their selections and configuration points. The status view changes RSU marker colors. Use RSU Status to search and filter the devices shown in the table and on the map. The RSU Configuration section allows Operators/Admins to select RSUs on the map and configure them in bulk.
       </p>
       <h4
         id="configuring-rsus"
@@ -485,7 +485,7 @@ exports[`should take a snapshot 1`] = `
         Configuring RSUs (Requires Operator or Admin)
       </h4>
       <p>
-        Selecting an RSU opens a popup and configuration menu. It displays IP address, online status, last report time, milepost, serial number, and message count. Depending on access, users can retrieve configurations, modify them, check/apply firmware updates, or reboot the RSU.
+        Selecting an RSU opens a popup and configuration menu. It displays IP address, online status, last report time, milepost, serial number, installed firmware version, and message count. Depending on access, users can retrieve configurations, modify them, check/apply firmware updates, or reboot the RSU.
       </p>
       <img
         alt="RSU Popup and Configuration Panel"

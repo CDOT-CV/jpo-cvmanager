@@ -6,8 +6,6 @@ beforeEach(() => {
   fetchMock.mockClear()
   fetchMock.doMock()
   EnvironmentVars.rsuCountsEndpoint = 'VITE_ENV/rsucounts'
-  EnvironmentVars.rsuCommandEndpoint = 'VITE_ENV/rsu-command'
-  EnvironmentVars.wzdxEndpoint = 'VITE_ENV/wzdx-feed'
   EnvironmentVars.adminAddOrg = 'VITE_ENV/admin-new-org'
   EnvironmentVars.adminOrg = 'VITE_ENV/admin-org'
 })
@@ -19,7 +17,7 @@ it('Test apiHelper mock', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
+      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -35,13 +33,21 @@ it('Test getRsuInfo', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
+      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
     Authorization: 'Bearer testToken',
     Organization: 'testOrg',
   })
+})
+
+it('distinguishes a failed inventory request from an empty inventory', async () => {
+  fetchMock.mockResponseOnce('', { status: 503 })
+  await expect(RsuApi.getRsuInfo('testToken', 'testOrg')).rejects.toThrow('Unable to load RSU locations')
+
+  fetchMock.mockResponseOnce('[]')
+  await expect(RsuApi.getRsuInfo('testToken', 'testOrg')).resolves.toEqual({ rsuList: [] })
 })
 
 it('Test getRsuInfo With Params', async () => {
@@ -55,7 +61,7 @@ it('Test getRsuInfo With Params', async () => {
   expect(actualResponse).toEqual({ rsuList: expectedResponse })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-    `${combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath + url_ext)}?query_param=test`
+      `${combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuInfoPath + url_ext)}?query_param=test`
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('GET')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -90,58 +96,6 @@ it('Test getRsuCounts With Params', async () => {
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({ Authorization: 'testToken', Organization: 'testOrg' })
 })
 
-it('Test getRsuCommand', async () => {
-  const expectedResponse = { data: 'Test JSON' }
-  fetchMock.mockResponseOnce(JSON.stringify(expectedResponse))
-  const actualResponse = await RsuApi.getRsuCommand('testToken', 'testOrg')
-  expect(actualResponse).toEqual(expectedResponse)
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.rsuCommandEndpoint)
-  expect(fetchMock.mock.calls[0][1].method).toBe('GET')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({ Authorization: 'testToken', Organization: 'testOrg' })
-})
-
-it('Test getRsuCommand With Params', async () => {
-  // Set url_ext and query_params
-  const url_ext = 'url_ext'
-  const query_params = { query_param: 'test' }
-
-  const expectedResponse = { data: 'Test JSON' }
-  fetchMock.mockResponseOnce(JSON.stringify(expectedResponse))
-  const actualResponse = await RsuApi.getRsuCommand('testToken', 'testOrg', url_ext, query_params)
-  expect(actualResponse).toEqual(expectedResponse)
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.rsuCommandEndpoint + url_ext + '?query_param=test')
-  expect(fetchMock.mock.calls[0][1].method).toBe('GET')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({ Authorization: 'testToken', Organization: 'testOrg' })
-})
-
-it('Test getWzdxData', async () => {
-  const expectedResponse = { data: 'Test JSON' }
-  fetchMock.mockResponseOnce(JSON.stringify(expectedResponse))
-  const actualResponse = await RsuApi.getWzdxData('testToken')
-  expect(actualResponse).toEqual(expectedResponse)
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.wzdxEndpoint)
-  expect(fetchMock.mock.calls[0][1].method).toBe('GET')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({ Authorization: 'testToken' })
-})
-
-it('Test getWzdxData With Params', async () => {
-  // Set url_ext and query_params
-  const url_ext = 'url_ext'
-  const query_params = { query_param: 'test' }
-
-  const expectedResponse = { data: 'Test JSON' }
-  fetchMock.mockResponseOnce(JSON.stringify(expectedResponse))
-  const actualResponse = await RsuApi.getWzdxData('testToken', url_ext, query_params)
-  expect(actualResponse).toEqual(expectedResponse)
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.wzdxEndpoint + url_ext + '?query_param=test')
-  expect(fetchMock.mock.calls[0][1].method).toBe('GET')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({ Authorization: 'testToken' })
-})
-
 it('Test postRsuGeo', async () => {
   const body = {
     geometry: [
@@ -163,7 +117,7 @@ it('Test postRsuGeo', async () => {
     status: 200,
   })
   expect(fetchMock.mock.calls[0][0]).toBe(
-    combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuGeoQueryPath)
+      combineUrlPaths(EnvironmentVars.CVIZ_API_SERVER_URL!, EnvironmentVars.rsuGeoQueryPath)
   )
   expect(fetchMock.mock.calls[0][1].method).toBe('POST')
   expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
@@ -172,49 +126,4 @@ it('Test postRsuGeo', async () => {
     Organization: 'testOrg',
   })
   expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual(body)
-})
-it('Test postRsuData', async () => {
-  const body = {
-    data: 'Test JSON',
-  } as any
-
-  fetchMock.mockResponseOnce(JSON.stringify(body))
-  const actualResponse = await RsuApi.postRsuData('testToken', 'testOrg', body)
-  expect(actualResponse).toEqual({
-    body: body,
-    message: undefined,
-    status: 200,
-  })
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.rsuCommandEndpoint)
-  expect(fetchMock.mock.calls[0][1].method).toBe('POST')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
-    Authorization: 'testToken',
-    'Content-Type': 'application/json',
-    Organization: 'testOrg',
-  })
-})
-
-it('Test postRsuData With Params', async () => {
-  // Set url_ext
-  const url_ext = 'url_ext'
-  const body = {
-    data: 'Test JSON',
-  } as any
-
-  fetchMock.mockResponseOnce(JSON.stringify(body))
-  const actualResponse = await RsuApi.postRsuData('testToken', 'testOrg', body, url_ext)
-  expect(actualResponse).toEqual({
-    body: body,
-    message: undefined,
-    status: 200,
-  })
-
-  expect(fetchMock.mock.calls[0][0]).toBe(EnvironmentVars.rsuCommandEndpoint + url_ext)
-  expect(fetchMock.mock.calls[0][1].method).toBe('POST')
-  expect(fetchMock.mock.calls[0][1].headers).toStrictEqual({
-    Authorization: 'testToken',
-    'Content-Type': 'application/json',
-    Organization: 'testOrg',
-  })
 })

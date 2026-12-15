@@ -1,41 +1,85 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 
 import { selectRsuData } from '../../generalSlices/rsuSlice'
 
-import '../../components/css/SnmpwalkMenu.css'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
-import MaterialTable, { Action } from '@material-table/core'
+import MaterialTable from '@material-table/core'
 import { RootState } from '../../store'
-import { formatScmsExpiration, useGetScmsStatusQuery } from '../api/scmsApiSlice'
-import { RsuOnlineStatus, useGetRsuLastOnlineQuery, useGetRsuOnlineStatusesQuery } from '../api/rsuOnlineStatusApiSlice'
+import { emptyFleetFilters, hasActiveFleetFilters, useFleetDevices } from '../rsu-health/fleet-filters'
+import { useRsuHealth } from '../rsu-health/useRsuHealth'
+import { RsuHealthSummary } from '../rsu-health/RsuHealthSummary'
 import { selectOrganizationName } from '../../generalSlices/userSlice'
 
 import GpsFixedSharp from '@mui/icons-material/GpsFixedSharp'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import FitScreenIcon from '@mui/icons-material/FitScreen'
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 
 import AdminTable from '../../components/AdminTable'
-import { setMapViewState } from '../../pages/mapSlice'
-import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Stack, Typography, useTheme } from '@mui/material'
+import { StatusRetryAlert } from '../../components/StatusRetryAlert'
+import { clearLocatedRsu, navigateToRsus, revealRsuLayer, RSU_LAYER_ID, selectActiveLayers } from '../../pages/mapSlice'
+import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { toggleMapMenuSelection } from './menuSlice'
+import { selectFleetFilters, setFleetFilters, setFleetPanel } from './menuSlice'
 import toast from 'react-hot-toast'
 import { useSendRsuErrorSummaryEmailMutation } from '../api/emailApiSlice'
 import { selectEmail } from '../../generalSlices/userSlice'
+
+import {
+  getOnlineStatus,
+  getScmsStatus,
+  getStatusLabel,
+  getStatusColor,
+  getStatusTextColor,
+  getScmsExpirationDisplay,
+  getLastOnlineDisplay,
+  shouldIncludeInRsuErrorReport,
+} from '../../utils/rsu-status'
 
 const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo }) => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const rsuData = useSelector(selectRsuData)
   const organization = useSelector(selectOrganizationName)
-  const { data: rsuOnlineStatus = {} } = useGetRsuOnlineStatusesQuery(organization, { skip: !organization })
-  const { data: issScmsStatusData = {} } = useGetScmsStatusQuery(organization, { skip: !organization })
   const [selectedRSU, setSelectedRSU] = useState<RsuInfo | undefined>(initialSelectedRsu)
+  const detailsTrigger = useRef<HTMLButtonElement | null>(null)
+  const backButton = useRef<HTMLButtonElement | null>(null)
+  const searchInput = useRef<HTMLInputElement | null>(null)
+
+  useLayoutEffect(() => {
+    if (!detailsTrigger.current) return
+    if (selectedRSU) {
+      backButton.current?.focus()
+    } else {
+      const target = detailsTrigger.current.isConnected ? detailsTrigger.current : searchInput.current
+      target?.focus()
+      detailsTrigger.current = null
+    }
+  }, [selectedRSU])
   const selectedRsuIp = selectedRSU?.properties.ipv4_address ?? ''
-  const { data: selectedRsuLastOnline } = useGetRsuLastOnlineQuery(selectedRsuIp, {
-    skip: !selectedRsuIp,
-  })
+  const health = useRsuHealth(organization, selectedRsuIp)
+  const { onlineStatusQuery, scmsStatusQuery, lastOnlineQuery } = health
+  const rsuLayerVisible = useSelector(selectActiveLayers).includes(RSU_LAYER_ID)
+  const filters = useSelector(selectFleetFilters)
+  const { devices, visibleDevices, counts, vendors } = useFleetDevices(rsuData, filters, onlineStatusQuery, scmsStatusQuery)
+  const visibleIps = new Set(visibleDevices.map(({ rsu }) => rsu.properties.ipv4_address))
+  const showRsusOnMap = (rsus: RsuInfo[], rsuId?: number) => {
+    const coordinates = rsus.flatMap(({ geometry }) => {
+      const [lng, lat] = geometry.coordinates
+      const valid = Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90
+      return valid ? [[lng, lat] as [number, number]] : []
+    })
+    if (!coordinates.length) {
+      dispatch(clearLocatedRsu())
+      return
+    }
+
+    dispatch(revealRsuLayer())
+    dispatch(navigateToRsus({ coordinates, rsuId }))
+  }
+
   const contentRef = useRef(null)
   const errorRef = useRef(null)
   const userEmail = useSelector(selectEmail)
@@ -45,82 +89,20 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   const theme = useTheme()
 
-  type RsuErrorRowType = {
-    rsu: string
-    online_status: string
-    lat: number
-    lon: number
-    scms_status: boolean | null
+  const getRSUOnlineStatus = (ip: string) => getOnlineStatus(ip, onlineStatusQuery)
+  const getRSUSCMSStatus = (ip: string) => getScmsStatus(ip, scmsStatusQuery)
+  const getRSUSCMSExpirationDisplay = (ip: string) => getScmsExpirationDisplay(ip, scmsStatusQuery)
+  const getRSULastOnline = () => getLastOnlineDisplay(lastOnlineQuery)
+
+  const getRSUSCMSDisplay = (ip: string) => {
+    const status = getRSUSCMSStatus(ip)
+    const expiration = getRSUSCMSExpirationDisplay(ip)
+    const expirationDate = scmsStatusQuery.currentData?.[ip]?.expiration
+    const expired = status === 'unhealthy' && expirationDate && new Date(expirationDate).getTime() < Date.now()
+    return `SCMS ${getStatusLabel(status)}${expired ? ' (RSU SCMS certificate expired)' : ''} (Certificate expiration: ${expiration})`
   }
 
-  const getRSUOnlineStatus = (rsuIpv4: string) => {
-    return rsuIpv4 in rsuOnlineStatus &&
-      Object.prototype.hasOwnProperty.call(rsuOnlineStatus[rsuIpv4], 'current_status')
-      ? rsuOnlineStatus[rsuIpv4].current_status
-      : 'Offline'
-  }
-
-  const getRSULastOnline = (rsuIpv4: string): string => {
-    if (rsuIpv4 !== selectedRsuIp || !selectedRsuLastOnline?.last_online) return 'No Data'
-    return new Date(selectedRsuLastOnline.last_online).toLocaleString()
-  }
-
-  const getRSUSCMSStatus = (rsuIpv4: string): boolean | null => {
-    return Object.prototype.hasOwnProperty.call(issScmsStatusData, rsuIpv4) && issScmsStatusData[rsuIpv4]
-      ? issScmsStatusData[rsuIpv4].health
-      : null
-  }
-
-  const NEVER_DOWNLOADED = 'Never downloaded certificates'
-
-  // Raw ISO-8601 expiration string from the API, or NEVER_DOWNLOADED sentinel if unavailable.
-  const getRSUSCMSExpirationRaw = (rsuIpv4: string) => {
-    return Object.prototype.hasOwnProperty.call(issScmsStatusData, rsuIpv4) &&
-      issScmsStatusData[rsuIpv4] !== null &&
-      Object.prototype.hasOwnProperty.call(issScmsStatusData[rsuIpv4], 'expiration')
-      ? issScmsStatusData[rsuIpv4].expiration
-      : NEVER_DOWNLOADED
-  }
-
-  // Human-friendly expiration rendered in the viewer's local timezone, or the NEVER_DOWNLOADED sentinel.
-  const getRSUSCMSExpirationDisplay = (rsuIpv4: string) => {
-    const raw = getRSUSCMSExpirationRaw(rsuIpv4)
-    return raw === NEVER_DOWNLOADED ? raw : formatScmsExpiration(raw)
-  }
-
-  const getRSUSCMSDisplay = (rsuIpv4: string) => {
-    if (getRSUSCMSStatus(rsuIpv4) !== true) {
-      // eslint-disable-next-line no-var
-      var rsu_scms_status = 'SCMS Unhealthy'
-      const rsu_scms_expiration = getRSUSCMSExpirationRaw(rsuIpv4)
-      switch (rsu_scms_expiration) {
-        case NEVER_DOWNLOADED:
-          rsu_scms_status += ' (RSU Never downloaded certificates)'
-          break
-        default:
-          try {
-            const expiration_date = new Date(rsu_scms_expiration)
-            const now = new Date()
-            const diff = expiration_date.getTime() - now.getTime()
-            if (diff < 0) {
-              rsu_scms_status += ' (RSU SCMS certificate expired)'
-            }
-          } catch (e) {
-            console.error(`Error parsing SCMS expiration date: ${rsu_scms_expiration}`, e)
-          }
-          break
-      }
-    } else {
-      rsu_scms_status = 'SCMS Healthy (Expires ' + getRSUSCMSExpirationDisplay(rsuIpv4) + ')'
-    }
-    return rsu_scms_status
-  }
-
-  const sendRsuErrorSummaryEmail = async (
-    rsu: string,
-    online_status: RsuOnlineStatus | string,
-    scms_status: string
-  ) => {
+  const sendRsuErrorSummaryEmail = (rsu: string, online_status: string, scms_status: string) => {
     const messageTable = `
         <table>
             <tr>
@@ -136,6 +118,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
     const message = `
         <p>Below is the error summary for RSU ${rsu} at ${new Date().toISOString()} UTC:</p>
+        <p>${health.summary.join('<br />')}</p>
         ${messageTable}
     `
 
@@ -152,53 +135,41 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
   }
 
   // Create RSU Errors Table Data
-  const rsuTableData = rsuData.map((rsu) => {
+  const rsuTableData = devices.map(({ rsu, online, scms }) => {
     return {
+      id: rsu.properties.ipv4_address,
+      device: rsu,
       rsu: rsu.properties.ipv4_address,
       road: rsu.properties.primary_route,
-      lat: rsu.geometry.coordinates[1],
-      lon: rsu.geometry.coordinates[0],
-      online_status: getRSUOnlineStatus(rsu.properties.ipv4_address),
-      scms_status: getRSUSCMSStatus(rsu.properties.ipv4_address),
+      online_status: online,
+      scms_status: scms,
       cert_expiration: getRSUSCMSExpirationDisplay(rsu.properties.ipv4_address),
       milepost: rsu.properties.milepost,
       primary_route: rsu.properties.primary_route,
     }
   })
 
-  const tableActions: Action<RsuErrorRowType>[] = [
-    {
-      icon: () => null,
-      iconProps: {
-        title: 'Print Full Report',
-        color: 'info',
-        itemType: 'outlined',
-      },
-      position: 'toolbar',
-      onClick: () => {
-        handlePrint()
-      },
-    },
-    {
-      icon: () => null,
-      iconProps: {
-        title: 'Print Error Report',
-        color: 'info',
-        itemType: 'outlined',
-      },
-      position: 'toolbar',
-      onClick: () => {
-        handleErrorPrint()
-      },
-    },
-  ]
+  const healthErrors = health.feeds.map(({ label, query }) => (
+    <StatusRetryAlert key={label} statusName={label} query={query} canRetry={health.canRetry} />
+  ))
+
+  const statusHeader = (
+    <SideBarHeader
+      mapHeading
+      closeButtonLabel="Close RSU Status"
+      onClick={() => dispatch(setFleetPanel(null))}
+      title={selectedRSU ? `${selectedRSU.properties.ipv4_address} Status` : 'RSU Status'}
+    >
+      <RsuHealthSummary health={health} />
+    </SideBarHeader>
+  )
 
   const containerStyle = {
     display: 'flex',
     justifyContent: 'center',
     margin: 'auto',
     TextAlign: 'center',
-    FlexDirection: 'column',
+    flexDirection: 'column' as const,
     width: '100%',
     height: '100%',
     backgroundColor: theme.palette.custom.mapLegendBackground,
@@ -207,165 +178,260 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   return (
     <div style={containerStyle}>
-      {selectedRSU !== undefined ? (
-        <Stack direction="column" spacing={2} sx={{ pl: 1, pr: 1, width: '100%' }}>
-          <SideBarHeader
-            onClick={() => {
-              setSelectedRSU(undefined)
-            }}
-            title={selectedRSU.properties.ipv4_address + ' Status'}
-          />
-          <div className="accordion">
-            <Accordion elevation={0}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>Online Status</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <div>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>RSU Online Status: </b>
-                    {getRSUOnlineStatus(selectedRSU.properties.ipv4_address)}
-                  </Typography>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>RSU Last Online: </b>
-                    {getRSULastOnline(selectedRSU.properties.ipv4_address)}
-                  </Typography>
-                </div>
-              </AccordionDetails>
-            </Accordion>
-            <Accordion elevation={0}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>SCMS Status</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <div>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>SCMS Status: </b>
-                    {getRSUSCMSStatus(selectedRSU.properties.ipv4_address) === true ? 'Healthy' : 'Unhealthy'}
-                  </Typography>
-                  <Typography fontSize="small" sx={{ color: theme.palette.text.secondary }}>
-                    <b>SCMS Expiration: </b>
-                    {getRSUSCMSExpirationDisplay(selectedRSU.properties.ipv4_address)}
-                  </Typography>
-                </div>
-              </AccordionDetails>
-            </Accordion>
-          </div>
-          <div style={{ display: 'flex', alignContent: 'center', justifyContent: 'flex-start', flexDirection: 'row' }}>
+      <Stack spacing={1} sx={{ px: 1, pb: 1 }}>
+        {statusHeader}
+        {healthErrors}
+      </Stack>
+      {selectedRSU && (
+        <Stack direction="column" spacing={1} sx={{ pl: 1, pr: 1, width: '100%' }}>
+          <Button
+            size="small"
+            color="primary"
+            startIcon={<ArrowBackIcon />}
+            ref={backButton}
+            sx={{ alignSelf: 'flex-start', textTransform: 'none', color: theme.palette.mode === 'dark' ? 'primary.light' : 'primary.main' }}
+            onClick={() => setSelectedRSU(undefined)}
+          >
+            Back to RSU list
+          </Button>
+          <Box component="dl" sx={{ px: 1, pt: 2, pb: 1, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: 1 }}>
+            {[
+              ['Online Status', getStatusLabel(getRSUOnlineStatus(selectedRsuIp))],
+              ['Last Online', getRSULastOnline()],
+              ['SCMS Status', getStatusLabel(getRSUSCMSStatus(selectedRsuIp))],
+              ['Certificate Expiration', getRSUSCMSExpirationDisplay(selectedRsuIp)],
+            ].map(([label, value]) => (
+              <Box key={label} sx={{ display: 'contents' }}>
+                <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
+                <Typography component="dd" variant="body2" sx={{ m: 0 }}>{value}</Typography>
+              </Box>
+            ))}
+          </Box>
+          <Box sx={{ px: 1, pb: 1 }}>
             <Button
-              variant="contained"
-              style={{ margin: '1rem' }}
+              variant="outlined"
+              color="info"
+              size="small"
+              fullWidth
+              disabled={health.isPending}
               onClick={() => {
                 const lastOnlineStatus =
-                  getRSUOnlineStatus(selectedRSU.properties.ipv4_address) +
-                  (getRSULastOnline(selectedRSU.properties.ipv4_address) === 'No Data'
-                    ? ' (Never Online)'
-                    : ' (Last Online ' + getRSULastOnline(selectedRSU.properties.ipv4_address) + ')')
+                  getStatusLabel(getRSUOnlineStatus(selectedRSU.properties.ipv4_address)) +
+                  ' (Last Online: ' + getRSULastOnline() + ')'
 
-                return sendRsuErrorSummaryEmail(
+                sendRsuErrorSummaryEmail(
                   selectedRSU.properties.ipv4_address,
                   lastOnlineStatus,
                   getRSUSCMSDisplay(selectedRSU.properties.ipv4_address)
                 )
               }}
-              className="museo-slab"
+              className="capital-case museo-slab"
             >
               Send Error Summary Email
             </Button>
-          </div>
-        </Stack>
-      ) : (
-        <Stack direction="column" spacing={2} sx={{ pl: 1, pr: 1 }}>
-          <SideBarHeader onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))} title="RSU Status" />
-          <AdminTable
-            actions={tableActions}
-            columns={[
-              {
-                title: 'Location',
-                field: 'milepost',
-                width: '30%',
-                render: (rowData) => (
-                  <Button
-                    onClick={() => {
-                      dispatch(setMapViewState({ latitude: rowData.lat, longitude: rowData.lon, zoom: 15 }))
-                      setSelectedRSU(rsuData.find((rsu) => rsu.properties.ipv4_address === rowData.rsu))
-                    }}
-                    variant="text"
-                    endIcon={<GpsFixedSharp />}
-                    color="info"
-                    sx={{
-                      '&:hover': {
-                        backgroundColor: 'transparent',
-                      },
-                    }}
-                  >
-                    <Typography
-                      fontSize="small"
-                      sx={{
-                        '&:hover': {
-                          textDecoration: 'underline',
-                        },
-                      }}
-                    >
-                      {rowData.primary_route} Mile {rowData.milepost}
-                    </Typography>
-                  </Button>
-                ),
-              },
-              {
-                title: 'Online Status',
-                field: 'online_status',
-                render: (rowData) => (
-                  <Box
-                    style={{
-                      color: theme.palette.text.primary,
-                      backgroundColor: rowData.online_status.toLowerCase().includes('online')
-                        ? theme.palette.success.dark
-                        : rowData.online_status.toLowerCase().includes('unstable')
-                          ? theme.palette.warning.main
-                          : theme.palette.error.dark,
-                      width: '4rem',
-                      height: '1.5rem',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      borderRadius: '1rem',
-                    }}
-                  >
-                    <Typography fontSize="medium">{rowData.online_status}</Typography>
-                  </Box>
-                ),
-              },
-              {
-                title: 'SCMS Status',
-                field: 'scms_status',
-                render: (rowData) => (
-                  <>
-                    <Typography
-                      fontSize="medium"
-                      sx={{
-                        color: rowData.scms_status === true ? theme.palette.success.light : theme.palette.error.light,
-                      }}
-                    >
-                      {rowData.scms_status === true ? 'Healthy' : 'Unhealthy'}
-                    </Typography>
-                    <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
-                      {rowData.cert_expiration}
-                    </Typography>
-                  </>
-                ),
-              },
-              { title: 'RSU IP', field: 'rsu' },
-            ]}
-            data={rsuTableData}
-            title=""
-            selection={false}
-            defaultPageSize={5}
-            tableLayout="auto"
-            pageSizeOptions={[]}
-          />
+          </Box>
         </Stack>
       )}
+      <Stack
+        direction="column"
+        spacing={1}
+        sx={{
+          px: 1,
+          display: selectedRSU ? 'none' : 'flex',
+          '& .MuiTablePagination-toolbar': { flex: '1 0 auto', pl: 2 },
+          '& .MuiTablePagination-spacer': { display: 'none' },
+          '& .MuiTablePagination-input': { mr: 'auto' },
+        }}
+      >
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1 }}>
+          {rsuLayerVisible ? (
+            <Button
+              size="small"
+              variant="outlined"
+              color="info"
+              startIcon={<FitScreenIcon />}
+              disabled={!visibleDevices.length}
+              sx={{ textTransform: 'none' }}
+              onClick={() => showRsusOnMap(visibleDevices.map(({ rsu }) => rsu))}
+            >
+              Fit to results
+            </Button>
+          ) : (
+            <Button
+              size="small"
+              variant="outlined"
+              color="info"
+              sx={{ textTransform: 'none' }}
+              onClick={() => dispatch(revealRsuLayer())}
+            >
+              Show on map
+            </Button>
+          )}
+          <Stack direction="row" gap={1} flexWrap="wrap" role="group" aria-label="Fleet reports" sx={{ ml: 'auto' }}>
+            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handlePrint()}>
+              Print Fleet Summary
+            </Button>
+            <Button size="small" variant="outlined" color="info" className="capital-case museo-slab" onClick={() => handleErrorPrint()}>
+              Print Fleet Errors
+            </Button>
+          </Stack>
+        </Stack>
+        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
+          <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" aria-label="Filter by health" role="group">
+            {counts.map(({ id, label, count }) => (
+              <Button
+                key={id}
+                size="small"
+                variant={filters.attention === id ? 'contained' : 'outlined'}
+                aria-pressed={filters.attention === id}
+                sx={{ textTransform: 'none' }}
+                onClick={() => dispatch(setFleetFilters({ attention: filters.attention === id ? '' : id }))}
+              >
+                {label} ({count})
+              </Button>
+            ))}
+            <Tooltip describeChild title="An RSU can count in more than one category.">
+              <IconButton aria-label="About health filter counts" size="small">
+                <InfoOutlinedIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          <Stack direction="row" spacing={1} sx={{ pt: 1 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Search RSUs"
+              inputRef={searchInput}
+              placeholder="Search"
+              value={filters.search}
+              onChange={(event) => dispatch(setFleetFilters({ search: event.target.value }))}
+            />
+            <TextField
+              select
+              size="small"
+              label="Vendor"
+              sx={{ minWidth: 140 }}
+              value={filters.vendor}
+              onChange={(event) => dispatch(setFleetFilters({ vendor: event.target.value }))}
+            >
+              <MenuItem value="">All Vendors</MenuItem>
+              {[...new Set([...vendors, filters.vendor].filter(Boolean))].map((vendor) => (
+                <MenuItem key={vendor} value={vendor}>{vendor}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+          <Stack direction="row" justifyContent="flex-end" sx={{ pt: 0.5 }}>
+            <Button
+              size="small"
+              sx={{ textTransform: 'none' }}
+              disabled={!hasActiveFleetFilters(filters) && !filters.search}
+              onClick={() => dispatch(setFleetFilters(emptyFleetFilters))}
+            >
+              Clear filters
+            </Button>
+          </Stack>
+        </Stack>
+        <AdminTable
+          mapPanelStyle
+          toolbar={false}
+          search={false}
+          actions={[]}
+          columns={[
+            {
+              title: 'Location',
+              field: 'milepost',
+              align: 'center',
+              width: '30%',
+              render: (rowData) => (
+                <Button
+                  onClick={() => showRsusOnMap([rowData.device], rowData.device.id)}
+                  variant="text"
+                  endIcon={<GpsFixedSharp />}
+                  color="info"
+                  title="Locate on map"
+                  aria-label={`Locate ${rowData.primary_route} Mile ${rowData.milepost} on map`}
+                  sx={{ textTransform: 'none' }}
+                >
+                  {`${rowData.primary_route} Mile ${rowData.milepost}`}
+                </Button>
+              ),
+            },
+            {
+              title: 'Online Status',
+              field: 'online_status',
+              align: 'center',
+              render: (rowData) => (
+                <Box
+                  style={{
+                    color: theme.palette.getContrastText(getStatusColor(rowData.online_status, theme)),
+                    backgroundColor: getStatusColor(rowData.online_status, theme),
+                    minWidth: '4rem',
+                    padding: '0 8px',
+                    height: '1.5rem',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderRadius: '1rem',
+                  }}
+                >
+                  <Typography fontSize="medium">{getStatusLabel(rowData.online_status)}</Typography>
+                </Box>
+              ),
+            },
+            {
+              title: 'SCMS Status',
+              field: 'scms_status',
+              align: 'center',
+              render: (rowData) => (
+                <>
+                  <Typography
+                    fontSize="medium"
+                    sx={{
+                      color: getStatusTextColor(rowData.scms_status, theme),
+                    }}
+                  >
+                    {getStatusLabel(rowData.scms_status)}
+                  </Typography>
+                  <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
+                    {(rowData.cert_expiration as string).split(', ').map((part, index) => (
+                      <Box key={part} component="span" sx={{ display: 'block', whiteSpace: index === 1 ? 'nowrap' : undefined }}>
+                        {part}
+                      </Box>
+                    ))}
+                  </Typography>
+                </>
+              ),
+            },
+            {
+              title: 'RSU IP',
+              field: 'rsu',
+              align: 'center',
+              render: (rowData) => (
+                <Stack alignItems="center">
+                  <Typography variant="body2">{rowData.rsu}</Typography>
+                  <Button
+                    size="small"
+                    aria-label={`View details for ${rowData.rsu}`}
+                    sx={{ px: 0, minWidth: 0, textTransform: 'none' }}
+                    onClick={(event) => {
+                      detailsTrigger.current = event.currentTarget
+                      setSelectedRSU(rowData.device)
+                    }}
+                  >
+                    Details
+                  </Button>
+                </Stack>
+              ),
+            },
+          ]}
+          data={rsuTableData.filter(({ rsu }) => visibleIps.has(rsu))}
+          title=""
+          selection={false}
+          defaultPageSize={5}
+          tableLayout="auto"
+          pageSizeOptions={[5, 10, 25]}
+        />
+      </Stack>
       <div style={{ display: 'none' }}>
         <div
           ref={contentRef}
@@ -376,6 +442,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           }}
         >
           <h1 style={{ textAlign: 'center', marginBottom: '10px', color: 'black' }}>RSU Summary</h1>
+          <p style={{ color: 'black' }}>{health.summary.join(' | ')}</p>
           <br />
           <p style={{ color: 'black' }}>
             Below is the generated RSU summary report for all RSUs at {new Date().toISOString()} UTC:
@@ -399,19 +466,12 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   render: (rowData) => (
                     <Typography
                       fontSize="medium"
-                      sx={
-                        rowData.online_status.toLowerCase().includes('online')
-                          ? {
-                              color: theme.palette.success.dark,
-                              fontWeight: 'bold',
-                            }
-                          : {
-                              color: theme.palette.error.dark,
-                              fontWeight: 'bold',
-                            }
-                      }
+                      sx={{
+                        color: getStatusTextColor(rowData.online_status, theme, 'print'),
+                        fontWeight: 'bold',
+                      }}
                     >
-                      {rowData.online_status}
+                      {getStatusLabel(rowData.online_status)}
                     </Typography>
                   ),
                 },
@@ -423,11 +483,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                       <Typography
                         fontSize="medium"
                         sx={{
-                          color: rowData.scms_status === true ? theme.palette.success.dark : theme.palette.error.dark,
+                          color: getStatusTextColor(rowData.scms_status, theme, 'print'),
                           fontWeight: 'bold',
                         }}
                       >
-                        {rowData.scms_status === true ? 'Healthy' : 'Unhealthy'}
+                        {getStatusLabel(rowData.scms_status)}
                       </Typography>
                       <Typography fontSize="small" sx={{ color: 'black' }}>
                         {rowData.cert_expiration}
@@ -471,9 +531,13 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           }}
         >
           <h1 style={{ textAlign: 'center', marginBottom: '10px', color: 'black' }}>RSU Error Summary</h1>
+          <p style={{ color: 'black' }}>{health.summary.join(' | ')}</p>
           <br />
           <p style={{ color: 'black' }}>
-            Below is the generated RSU Error summary report for all RSUs at {new Date().toISOString()} UTC:
+            {`Below is the generated RSU Error summary report at ${new Date().toISOString()} UTC. ` +
+              'Devices with offline, unstable, SCMS unhealthy, or unknown health statuses are included. ' +
+              'Unknown indicates missing health information, not a confirmed device failure. Loading and unavailable statuses alone do not qualify; ' +
+              'see the full report for all devices.'}
           </p>
           <div style={{ marginTop: '25px' }}>
             <MaterialTable
@@ -494,19 +558,12 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   render: (rowData) => (
                     <Typography
                       fontSize="medium"
-                      sx={
-                        rowData.online_status.toLowerCase().includes('online')
-                          ? {
-                              color: theme.palette.success.dark,
-                              fontWeight: 'bold',
-                            }
-                          : {
-                              color: theme.palette.error.dark,
-                              fontWeight: 'bold',
-                            }
-                      }
+                      sx={{
+                        color: getStatusTextColor(rowData.online_status, theme, 'print'),
+                        fontWeight: 'bold',
+                      }}
                     >
-                      {rowData.online_status}
+                      {getStatusLabel(rowData.online_status)}
                     </Typography>
                   ),
                 },
@@ -518,11 +575,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                       <Typography
                         fontSize="medium"
                         sx={{
-                          color: rowData.scms_status === true ? theme.palette.success.dark : theme.palette.error.dark,
+                          color: getStatusTextColor(rowData.scms_status, theme, 'print'),
                           fontWeight: 'bold',
                         }}
                       >
-                        {rowData.scms_status === true ? 'Healthy' : 'Unhealthy'}
+                        {getStatusLabel(rowData.scms_status)}
                       </Typography>
                       <Typography fontSize="small" sx={{ color: 'black' }}>
                         {rowData.cert_expiration}
@@ -539,7 +596,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
               actions={[]}
               data={
                 rsuTableData !== undefined
-                  ? rsuTableData.filter((row) => row.online_status.includes('Offline') || row.scms_status !== true)
+                  ? rsuTableData.filter((row) => shouldIncludeInRsuErrorReport(row.online_status, row.scms_status))
                   : []
               }
               title=""

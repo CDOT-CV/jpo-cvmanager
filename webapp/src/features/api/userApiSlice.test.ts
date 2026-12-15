@@ -1,6 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit'
-import userReducer from '../../generalSlices/userSlice'
 import { vi } from 'vitest'
+import userReducer from '../../generalSlices/userSlice'
 
 vi.doMock('../../EnvironmentVars', () => ({
   EnvironmentVars: {
@@ -64,7 +64,7 @@ describe('userApiSlice', () => {
 
     const action = store.dispatch(
       userApiSlice.endpoints.getUsers.initiate({
-        organization: 'OrgA',
+        organization: 1,
         page: 0,
         size: 100,
         sort: 'first_name,asc',
@@ -77,7 +77,7 @@ describe('userApiSlice', () => {
     expect(req.url).toBe('http://localhost:8080/users?page=0&size=100&sort=first_name%2Casc&search=')
     expect(req.method).toBe('GET')
     expect(req.headers.get('Authorization')).toBe('Bearer mock-token')
-    expect(req.headers.get('Organization')).toBe('OrgA')
+    expect(req.headers.get('Organization')).toBe('1')
     action.unsubscribe()
   })
 
@@ -149,7 +149,7 @@ describe('userApiSlice', () => {
     const req = (global.fetch as jest.Mock).mock.calls[0][0] as Request
     expect(req.url).toBe('http://localhost:8080/users/u@x.com')
     expect(req.method).toBe('PATCH')
-    expect(await req.clone().json()).toEqual({ email: 'u@x.com', first_name: 'Updated' })
+    expect(await req.clone().json()).toEqual({ first_name: 'Updated' })
   })
 
   test('deleteUser', async () => {

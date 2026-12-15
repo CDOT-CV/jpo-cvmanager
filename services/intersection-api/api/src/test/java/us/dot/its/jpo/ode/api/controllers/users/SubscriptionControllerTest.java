@@ -1,7 +1,11 @@
 package us.dot.its.jpo.ode.api.controllers.users;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import org.apache.commons.lang3.tuple.Pair;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,6 +34,7 @@ import us.dot.its.jpo.ode.api.services.PermissionService;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,10 +64,10 @@ public class SubscriptionControllerTest {
     private static final String email = "user@example.com";
 
     private static final List<UserEmailNotificationDto> validSubscriptionsList = Arrays.asList(
-            new UserEmailNotificationDto("Support Requests", "Receive support requests from users", "admin", true,
+            new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin", true,
                     false, false, false, false,
                     true, false, false, false, false),
-            new UserEmailNotificationDto("Firmware Upgrade Failures",
+            new UserEmailNotificationDto("Firmware Upgrade Failures", "Test Org", 1,
                     "Receive automated firmware upgrade failure emails",
                     "operator", true, false, false, false, false,
                     true, false, false, false, false));
@@ -69,8 +75,21 @@ public class SubscriptionControllerTest {
     private static final Organization operatorOrg = new Organization();
     private static final Organization adminOrg = new Organization();
 
-    private static final List<Organization> operatorOrgList = List.of(operatorOrg);
-    private static final List<Organization> operatorAdminList = List.of(operatorOrg, adminOrg);
+    private static Pair<Organization, UserRole> orgRole(int id, String name, UserRole role) {
+        Organization org = new Organization();
+        org.setId(id);
+        org.setName(name);
+        return Pair.of(org, role);
+    }
+
+    @SafeVarargs
+    private static Map<Integer, Pair<Organization, UserRole>> orgRoles(Pair<Organization, UserRole>... roles) {
+        Map<Integer, Pair<Organization, UserRole>> map = new HashMap<>();
+        for (Pair<Organization, UserRole> role : roles) {
+            map.put(role.getLeft().getId(), role);
+        }
+        return map;
+    }
 
     @BeforeEach
     void setUp() {
@@ -113,9 +132,10 @@ public class SubscriptionControllerTest {
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn(email);
-            when(authToken.getQualifiedOrgList(UserRole.OPERATOR)).thenReturn(List.of());
-            when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email, false, false))
+            when(emailService.isSuperUser(email)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.USER)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+                    orgRoles(orgRole(1, "Test Organization", UserRole.USER)), false))
                     .thenReturn(validSubscriptionsList);
 
             mockMvc.perform(get("/users/subscriptions/email-subscriptions"))
@@ -133,9 +153,10 @@ public class SubscriptionControllerTest {
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn(email);
-            when(authToken.getQualifiedOrgList(UserRole.OPERATOR)).thenReturn(operatorOrgList);
-            when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email, true, false))
+            when(emailService.isSuperUser(email)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+                    orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR)), false))
                     .thenReturn(validSubscriptionsList);
 
             mockMvc.perform(get("/users/subscriptions/email-subscriptions"))
@@ -154,9 +175,10 @@ public class SubscriptionControllerTest {
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn(email);
-            when(authToken.getQualifiedOrgList(UserRole.OPERATOR)).thenReturn(operatorOrgList);
-            when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(operatorAdminList);
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email, true, true))
+            when(emailService.isSuperUser(email)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR), orgRole(2, "Admin Organization", UserRole.ADMIN)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+                    orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR), orgRole(2, "Admin Organization", UserRole.ADMIN)), false))
                     .thenReturn(validSubscriptionsList);
 
             mockMvc.perform(get("/users/subscriptions/email-subscriptions"))
@@ -202,12 +224,52 @@ public class SubscriptionControllerTest {
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn(email);
-            doNothing().when(emailService).updateEmailSubscriptions(email, true, true, validSubscriptionsList);
+            when(emailService.isSuperUser(email)).thenReturn(true);
+            when(emailService.getOrgRolesForUser(email, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSubscriptionsList)))
                     .andExpect(status().isOk());
+
+            verify(emailService).updateEmailSubscriptions(email,
+                    orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)), true, validSubscriptionsList);
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("uses current database roles, not a stale token, when access was revoked")
+        void staleToken_usesDatabaseRoles() throws Exception {
+            // The token was issued while the user was a super user and an admin of
+            // Test Organization; both have since been revoked in the database
+            when(permissionService.isSuperUser()).thenReturn(true);
+            when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
+            when(authToken.getEmail()).thenReturn(email);
+            when(authToken.getOrgRoles()).thenReturn(Map.of(1, Pair.of(operatorOrg, UserRole.ADMIN)));
+            when(emailService.isSuperUser(email)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(email, false)).thenReturn(Map.of());
+
+            mockMvc.perform(post("/users/subscriptions/email-subscriptions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(validSubscriptionsList)))
+                    .andExpect(status().isOk());
+
+            verify(emailService).updateEmailSubscriptions(email, Map.of(), false, validSubscriptionsList);
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("returns 403 when the user no longer exists in the database")
+        void deletedUser_returns403() throws Exception {
+            when(permissionService.isSuperUser()).thenReturn(true);
+            when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
+            when(authToken.getEmail()).thenReturn(email);
+            when(emailService.isSuperUser(email)).thenThrow(new AccessDeniedException("User not found"));
+
+            mockMvc.perform(post("/users/subscriptions/email-subscriptions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(validSubscriptionsList)))
+                    .andExpect(status().isForbidden());
         }
 
         @Test
@@ -217,7 +279,8 @@ public class SubscriptionControllerTest {
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getEmail()).thenReturn(email);
-            doNothing().when(emailService).updateEmailSubscriptions(email, true, true, validSubscriptionsList);
+            when(emailService.isSuperUser(email)).thenReturn(true);
+            when(emailService.getOrgRolesForUser(email, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)

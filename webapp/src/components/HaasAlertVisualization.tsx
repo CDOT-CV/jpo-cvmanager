@@ -27,7 +27,6 @@ import WarningAmber from '@mui/icons-material/WarningAmber'
 import './css/HaasAlertVisualization.css'
 
 interface HaasAlertVisualizationProps {
-  menuSelection: string[]
   haasLocationData: any
   theme: any
   selectedIncident: Feature<Point, HaasLocationProperties> | null
@@ -47,19 +46,120 @@ const haasAlertLayer: SymbolLayer = {
   },
 }
 
+export const HaasAlertQueryOptions = ({ theme }: Pick<HaasAlertVisualizationProps, 'theme'>) => {
+  const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
+  const [haasActiveOnly, setHaasActiveOnly] = useState(true)
+  const [haasStartDate, setHaasStartDate] = useState(dayjs().subtract(24, 'hour'))
+  const [haasEndDate, setHaasEndDate] = useState(dayjs())
+  const [haasLimit, setHaasLimit] = useState(1000)
+
+  return (
+    <Paper
+      style={{
+        backgroundColor: theme.palette.custom.mapLegendBackground,
+        padding: '10px',
+        width: '250px',
+      }}
+    >
+      <Typography variant="h6" sx={{ fontSize: '1rem', mb: 1 }}>
+        HAAS Alert Query Options
+      </Typography>
+
+      <FormGroup>
+        <FormControlLabel
+          control={
+            <Switch checked={haasActiveOnly} onChange={(e) => setHaasActiveOnly(e.target.checked)} size="small" />
+          }
+          label={<Typography variant="body2">Active Incidents Only</Typography>}
+        />
+
+        <div style={{ marginTop: '10px' }}>
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <DateTimePicker
+              label="Start Date/Time"
+              value={haasStartDate}
+              maxDateTime={haasEndDate}
+              onChange={(newValue) => setHaasStartDate(newValue)}
+              sx={{
+                width: '100%',
+                marginBottom: '8px',
+                '& .MuiInputLabel-root': {
+                  fontSize: '0.875rem',
+                },
+                '& .MuiInputBase-input': {
+                  fontSize: '0.875rem',
+                  padding: '8px',
+                },
+              }}
+            />
+
+            <DateTimePicker
+              label="End Date/Time"
+              value={haasEndDate}
+              minDateTime={haasStartDate}
+              maxDateTime={dayjs()}
+              onChange={(newValue) => setHaasEndDate(newValue)}
+              sx={{
+                width: '100%',
+                marginBottom: '10px',
+                '& .MuiInputLabel-root': {
+                  fontSize: '0.875rem',
+                },
+                '& .MuiInputBase-input': {
+                  fontSize: '0.875rem',
+                  padding: '8px',
+                },
+              }}
+            />
+          </LocalizationProvider>
+        </div>
+
+        <TextField
+          label="Result Limit"
+          type="number"
+          value={haasLimit}
+          onChange={(e) => setHaasLimit(parseInt(e.target.value) || 1000)}
+          inputProps={{ min: 1, max: 10000 }}
+          sx={{
+            width: '100%',
+            marginBottom: '10px',
+            '& .MuiInputLabel-root': {
+              fontSize: '0.875rem',
+            },
+            '& .MuiInputBase-input': {
+              fontSize: '0.875rem',
+              padding: '8px',
+            },
+          }}
+        />
+
+        <Button
+          variant="contained"
+          size="small"
+          onClick={() => {
+            const params: HaasWebsocketLocationParams = {
+              active_only: haasActiveOnly,
+              start_time_utc_millis: haasStartDate.valueOf(),
+              end_time_utc_millis: haasEndDate.valueOf(),
+              limit: haasLimit,
+            }
+            dispatch(getHaasLocationData(params))
+          }}
+        >
+          Search
+        </Button>
+      </FormGroup>
+    </Paper>
+  )
+}
+
 export const HaasAlertVisualization: React.FC<HaasAlertVisualizationProps> = ({
-  menuSelection,
   haasLocationData,
   theme,
   selectedIncident,
   onIncidentClose,
 }) => {
   const { current: map } = useMap()
-  const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
-  const [haasActiveOnly, setHaasActiveOnly] = useState(true)
-  const [haasStartDate, setHaasStartDate] = useState(dayjs().subtract(24, 'hour'))
-  const [haasEndDate, setHaasEndDate] = useState(dayjs())
-  const [haasLimit, setHaasLimit] = useState(1000)
 
   useEffect(() => {
     if (map) {
@@ -74,115 +174,6 @@ export const HaasAlertVisualization: React.FC<HaasAlertVisualizationProps> = ({
 
   return (
     <>
-      <Paper
-        className={menuSelection.includes('Configure RSUs') ? 'expandedControl' : 'control'}
-        style={{
-          backgroundColor: theme.palette.custom.mapLegendBackground,
-          padding: '10px',
-          position: 'absolute',
-          right: '10px',
-          top:
-            menuSelection.includes('V2X Message Viewer') && menuSelection.includes('Configure RSUs')
-              ? '540px'
-              : menuSelection.includes('V2X Message Viewer')
-              ? '380px'
-              : menuSelection.includes('Configure RSUs')
-              ? '180px'
-              : '30px',
-          width: '250px',
-          zIndex: 1,
-        }}
-      >
-        <Typography variant="h6" sx={{ fontSize: '1rem', mb: 1 }}>
-          HAAS Alert Query Options
-        </Typography>
-
-        <FormGroup>
-          <FormControlLabel
-            control={
-              <Switch checked={haasActiveOnly} onChange={(e) => setHaasActiveOnly(e.target.checked)} size="small" />
-            }
-            label={<Typography variant="body2">Active Incidents Only</Typography>}
-          />
-
-          <div style={{ marginTop: '10px' }}>
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
-              <DateTimePicker
-                label="Start Date/Time"
-                value={haasStartDate}
-                maxDateTime={haasEndDate}
-                onChange={(newValue) => setHaasStartDate(newValue)}
-                sx={{
-                  width: '100%',
-                  marginBottom: '8px',
-                  '& .MuiInputLabel-root': {
-                    fontSize: '0.875rem',
-                  },
-                  '& .MuiInputBase-input': {
-                    fontSize: '0.875rem',
-                    padding: '8px',
-                  },
-                }}
-              />
-
-              <DateTimePicker
-                label="End Date/Time"
-                value={haasEndDate}
-                minDateTime={haasStartDate}
-                maxDateTime={dayjs()}
-                onChange={(newValue) => setHaasEndDate(newValue)}
-                sx={{
-                  width: '100%',
-                  marginBottom: '10px',
-                  '& .MuiInputLabel-root': {
-                    fontSize: '0.875rem',
-                  },
-                  '& .MuiInputBase-input': {
-                    fontSize: '0.875rem',
-                    padding: '8px',
-                  },
-                }}
-              />
-            </LocalizationProvider>
-          </div>
-
-          <TextField
-            label="Result Limit"
-            type="number"
-            value={haasLimit}
-            onChange={(e) => setHaasLimit(parseInt(e.target.value) || 1000)}
-            inputProps={{ min: 1, max: 10000 }}
-            sx={{
-              width: '100%',
-              marginBottom: '10px',
-              '& .MuiInputLabel-root': {
-                fontSize: '0.875rem',
-              },
-              '& .MuiInputBase-input': {
-                fontSize: '0.875rem',
-                padding: '8px',
-              },
-            }}
-          />
-
-          <Button
-            variant="contained"
-            size="small"
-            onClick={() => {
-              const params: HaasWebsocketLocationParams = {
-                active_only: haasActiveOnly,
-                start_time_utc_millis: haasStartDate.valueOf(),
-                end_time_utc_millis: haasEndDate.valueOf(),
-                limit: haasLimit,
-              }
-              dispatch(getHaasLocationData(params))
-            }}
-          >
-            Search
-          </Button>
-        </FormGroup>
-      </Paper>
-
       <Source id="haas-alert-source" type="geojson" data={haasLocationData.data}>
         <Layer {...haasAlertLayer} />
       </Source>

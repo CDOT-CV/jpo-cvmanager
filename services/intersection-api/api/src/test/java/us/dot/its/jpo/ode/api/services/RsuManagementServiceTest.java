@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
@@ -19,6 +20,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,26 +28,30 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import us.dot.its.jpo.ode.api.mappers.RsuInfoMapper;
 import us.dot.its.jpo.ode.api.mappers.RsuPatchMapper;
 import us.dot.its.jpo.ode.api.models.SimplePosition;
-import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
 import us.dot.its.jpo.ode.api.models.devices.management.ModifyRsuAllowedSelections;
 import us.dot.its.jpo.ode.api.models.devices.management.RsuPatch;
-import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
+import us.dot.its.jpo.ode.api.models.postgres.tables.Manufacturer;
+import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareImage;
+import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareUpload;
+import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareUploadStatus;
+import us.dot.its.jpo.ode.api.repositories.FirmwareImageRepository;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuCredential;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuModel;
+import us.dot.its.jpo.ode.api.models.postgres.tables.RsuOption;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuOrganization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.SnmpCredential;
 import us.dot.its.jpo.ode.api.models.postgres.tables.SnmpProtocol;
@@ -54,6 +60,7 @@ import us.dot.its.jpo.ode.api.repositories.MaxRetryLimitReachedInstanceRepositor
 import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.PingRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuCredentialRepository;
+import us.dot.its.jpo.ode.api.repositories.RsuHealthRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuIntersectionRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuModelRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuOptionRepository;
@@ -66,6 +73,110 @@ import us.dot.its.jpo.ode.api.repositories.SnmpProtocolRepository;
 
 @ExtendWith(MockitoExtension.class)
 class RsuManagementServiceTest {
+    @Mock
+    private FirmwareImageRepository firmwareImages;
+
+    @Test
+    void installedFirmwareIsRequiredForCreation() {
+        assertThrows(IllegalArgumentException.class,
+                () -> rsuManagementService.createRsu(new RsuInfoDto(), List.of()));
+        verify(rsuRepository, never()).save(any());
+    }
+
+    @Test
+    void organizationListIsRequiredForCreation() {
+        var request = new RsuInfoDto();
+        request.setFirmwareId(5);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> rsuManagementService.createRsu(request, List.of()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(rsuRepository, never()).save(any());
+    }
+
+    @Test
+    void createsRsuWithLegacyOrOriginallyVerifiedFirmwareWithoutSettingATarget() {
+        for (boolean legacy : List.of(true, false)) {
+            var image = installedImage(1, legacy);
+            var request = new RsuInfoDto();
+            request.setFirmwareId(5);
+            request.setOrganizations(List.of(1));
+            var organization = new Organization();
+            organization.setId(1);
+            var rsu = new Rsu();
+            rsu.setModel(image.getModel());
+            when(rsuMapper.toEntity(request)).thenReturn(rsu);
+            when(firmwareImages.findById(5)).thenReturn(Optional.of(image));
+            when(rsuRepository.save(rsu)).thenReturn(rsu);
+
+            var result = rsuManagementService.createRsu(request, List.of(organization));
+
+            assertEquals(image, result.getFirmwareVersion());
+            assertNull(result.getTargetFirmwareVersion());
+        }
+    }
+
+    @Test
+    void rejectsMissingWrongModelAndUnverifiedInstalledFirmware() {
+        var request = new RsuInfoDto();
+        request.setFirmwareId(5);
+        request.setOrganizations(List.of(1));
+        var rsu = new Rsu();
+        rsu.setModel(installedImage(1, true).getModel());
+        when(rsuMapper.toEntity(request)).thenReturn(rsu);
+        when(firmwareImages.findById(5)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> rsuManagementService.createRsu(request, List.of()));
+        when(firmwareImages.findById(5)).thenReturn(Optional.of(installedImage(2, true)));
+        assertThrows(IllegalArgumentException.class, () -> rsuManagementService.createRsu(request, List.of()));
+        for (var status : List.of(FirmwareUploadStatus.PENDING, FirmwareUploadStatus.FAILED, FirmwareUploadStatus.EXPIRED)) {
+            var image = installedImage(1, false);
+            image.getVerifiedUpload().setStatus(status);
+            when(firmwareImages.findById(5)).thenReturn(Optional.of(image));
+            assertThrows(IllegalArgumentException.class, () -> rsuManagementService.createRsu(request, List.of()));
+        }
+        verify(rsuRepository, never()).save(any());
+    }
+
+    @Test
+    void firmwareOptionsContainOnlyLegacyAndVerifiedImagesOfTheRequestedModel() {
+        var legacy = installedImage(1, true);
+        var verified = installedImage(1, false);
+        verified.setId(6);
+        verified.setVersion("v2");
+        var failed = installedImage(1, false);
+        failed.getVerifiedUpload().setStatus(FirmwareUploadStatus.FAILED);
+        when(rsuModelRepository.findByNameAndManufacturerName("ITS-RS4-M", "Commsignia"))
+                .thenReturn(Optional.of(legacy.getModel()));
+        when(firmwareImages.findModelImages(1)).thenReturn(List.of(legacy, verified, failed));
+
+        var result = rsuManagementService.getFirmwareOptions("Commsignia ITS-RS4-M");
+
+        assertEquals(2, result.size());
+        assertEquals(5, result.get(0).firmwareId());
+        assertTrue(result.get(0).legacy());
+        assertEquals("v2", result.get(1).version());
+        assertEquals(false, result.get(1).legacy());
+    }
+
+    private FirmwareImage installedImage(int modelId, boolean legacy) {
+        var manufacturer = new Manufacturer();
+        manufacturer.setName("Commsignia");
+        var model = new RsuModel();
+        model.setId(modelId);
+        model.setManufacturer(manufacturer);
+        var image = new FirmwareImage();
+        image.setId(5);
+        image.setModel(model);
+        image.setVersion("v1");
+        if (!legacy) {
+            var upload = new FirmwareUpload();
+            upload.setStatus(FirmwareUploadStatus.VERIFIED);
+            image.setVerifiedUpload(upload);
+        }
+        return image;
+    }
 
     @Mock
     private ConsecutiveFirmwareUpgradeFailureRepository consecutiveFirmwareUpgradeFailureRepository;
@@ -98,6 +209,9 @@ class RsuManagementServiceTest {
     private RsuRepository rsuRepository;
 
     @Mock
+    private RsuHealthRepository rsuHealthRepository;
+
+    @Mock
     private RsuOptionRepository rsuOptionRepository;
 
     @Mock
@@ -118,9 +232,6 @@ class RsuManagementServiceTest {
     @Mock
     private RsuPatchMapper rsuPatchMapper;
 
-    @Mock
-    private CvManagerAuthToken authToken;
-
     @InjectMocks
     private RsuManagementService rsuManagementService;
 
@@ -130,8 +241,11 @@ class RsuManagementServiceTest {
 
     @BeforeEach
     void setUp() {
+        testOrg.setId(1);
         testOrg.setName("Org1");
+        testOrg2.setId(2);
         testOrg2.setName("Org2");
+        testOrg3.setId(3);
         testOrg3.setName("Org3");
     }
 
@@ -144,6 +258,7 @@ class RsuManagementServiceTest {
 
         Rsu mockRsu = new Rsu();
         RsuInfoDto mockDto = new RsuInfoDto(
+                null,
                 ipAddress,
                 new SimplePosition(39.7392, -105.0844),
                 123.4,
@@ -154,8 +269,8 @@ class RsuManagementServiceTest {
                 "ssh-group",
                 "snmp-group",
                 "v3",
-                Arrays.asList("Org1", "Org2"),
-                Boolean.TRUE,
+                Arrays.asList(1, 2),
+                        Boolean.TRUE,
                 Boolean.TRUE);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(mockRsu);
@@ -199,6 +314,64 @@ class RsuManagementServiceTest {
     }
 
     @Test
+    void createRsuRejectsLegacyProtocol() {
+        var dto = new RsuInfoDto();
+        dto.setFirmwareId(5);
+        dto.setOrganizations(List.of(1));
+        dto.setSnmpVersionGroup("RSU 4.1");
+        var legacy = new SnmpProtocol();
+        legacy.setProtocolCode("41");
+        legacy.setNickname("RSU 4.1");
+        when(rsuMapper.toEntity(dto)).thenReturn(new Rsu());
+        when(snmpProtocolRepository.findByNickname("RSU 4.1")).thenReturn(Optional.of(legacy));
+
+        var failure = assertThrows(ResponseStatusException.class,
+                () -> rsuManagementService.createRsu(dto, List.of()));
+
+        assertEquals(400, failure.getStatusCode().value());
+        assertEquals("New SNMP protocol assignments require NTCIP 1218. Existing legacy assignments may be retained.",
+                failure.getReason());
+        verify(rsuRepository, never()).save(any());
+    }
+
+    @Test
+    void modifyRsuRejectsSwitchToLegacyProtocol() throws Exception {
+        var rsu = new Rsu();
+        var legacy = new SnmpProtocol();
+        legacy.setProtocolCode("41");
+        legacy.setNickname("RSU 4.1");
+        var patch = new RsuPatch();
+        patch.setSnmpVersionGroup("RSU 4.1");
+        when(rsuRepository.findByIpv4Address(InetAddress.getByName("192.0.2.1"))).thenReturn(rsu);
+        when(snmpProtocolRepository.findByNickname("RSU 4.1")).thenReturn(Optional.of(legacy));
+
+        var failure = assertThrows(ResponseStatusException.class,
+                () -> rsuManagementService.modifyRsu("192.0.2.1", patch, List.of()));
+
+        assertEquals(400, failure.getStatusCode().value());
+        verify(rsuRepository, never()).save(any());
+    }
+
+    @Test
+    void modifyRsuRetainsExistingLegacyProtocol() throws Exception {
+        var rsu = new Rsu();
+        var legacy = new SnmpProtocol();
+        legacy.setProtocolCode("41");
+        legacy.setNickname("RSU 4.1");
+        rsu.setSnmpProtocol(legacy);
+        var patch = new RsuPatch();
+        patch.setSnmpVersionGroup("RSU 4.1");
+        when(rsuRepository.findByIpv4Address(InetAddress.getByName("192.0.2.1"))).thenReturn(rsu);
+        when(snmpProtocolRepository.findByNickname("RSU 4.1")).thenReturn(Optional.of(legacy));
+        when(rsuRepository.save(rsu)).thenReturn(rsu);
+
+        rsuManagementService.modifyRsu("192.0.2.1", patch, List.of());
+
+        verify(rsuRepository).save(rsu);
+        assertEquals(legacy, rsu.getSnmpProtocol());
+    }
+
+    @Test
     void testToIpv4Address_NullIpAddress() {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
@@ -222,7 +395,6 @@ class RsuManagementServiceTest {
 
     @Test
     void testGetAllRsuInfo_Success() {
-        String orgName = "TestOrg";
         String search = "Search Term";
         Pageable pageable = PageRequest.of(0, 10);
 
@@ -232,6 +404,7 @@ class RsuManagementServiceTest {
         Page<Rsu> rsuPage = new PageImpl<>(rsuList, pageable, 2);
 
         RsuInfoDto dto1 = new RsuInfoDto(
+                null,
                 "192.168.1.100",
                 new SimplePosition(39.7392, -105.0844),
                 123.4,
@@ -242,10 +415,11 @@ class RsuManagementServiceTest {
                 "ssh1",
                 "snmp1",
                 "v3",
-                Arrays.asList("TestOrg"),
+                Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE);
         RsuInfoDto dto2 = new RsuInfoDto(
+                null,
                 "192.168.1.101",
                 new SimplePosition(39.7400, -105.0850),
                 124.5,
@@ -256,40 +430,39 @@ class RsuManagementServiceTest {
                 "ssh2",
                 "snmp2",
                 "v2c",
-                Arrays.asList("TestOrg"),
+                Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE);
 
-        when(rsuRepository.findAllByOrganization(orgName, search, pageable)).thenReturn(rsuPage);
+        when(rsuRepository.findAllByOrganization(testOrg, search, pageable)).thenReturn(rsuPage);
         when(rsuMapper.toDto(rsu1)).thenReturn(dto1);
         when(rsuMapper.toDto(rsu2)).thenReturn(dto2);
 
-        Page<RsuInfoDto> result = rsuManagementService.getAllRsuInfo(orgName, search, pageable);
+        Page<RsuInfoDto> result = rsuManagementService.getAllRsuInfo(testOrg, search, pageable);
 
         assertNotNull(result);
         assertEquals(2, result.getTotalElements());
         assertEquals(2, result.getContent().size());
         assertEquals("192.168.1.100", result.getContent().get(0).getIpv4Address());
         assertEquals("192.168.1.101", result.getContent().get(1).getIpv4Address());
-        verify(rsuRepository).findAllByOrganization(orgName, search, pageable);
+        verify(rsuRepository).findAllByOrganization(testOrg, search, pageable);
         verify(rsuMapper, times(2)).toDto(any(Rsu.class));
     }
 
     @Test
     void testGetAllRsuInfo_EmptyResult() {
-        String orgName = "EmptyOrg";
         String search = "Search Term";
         Pageable pageable = PageRequest.of(0, 10);
         Page<Rsu> emptyPage = new PageImpl<>(List.of(), pageable, 0);
 
-        when(rsuRepository.findAllByOrganization(orgName, search, pageable)).thenReturn(emptyPage);
+        when(rsuRepository.findAllByOrganization(testOrg, search, pageable)).thenReturn(emptyPage);
 
-        Page<RsuInfoDto> result = rsuManagementService.getAllRsuInfo(orgName, search, pageable);
+        Page<RsuInfoDto> result = rsuManagementService.getAllRsuInfo(testOrg, search, pageable);
 
         assertNotNull(result);
         assertEquals(0, result.getTotalElements());
         assertTrue(result.getContent().isEmpty());
-        verify(rsuRepository).findAllByOrganization(orgName, search, pageable);
+        verify(rsuRepository).findAllByOrganization(testOrg, search, pageable);
         verify(rsuMapper, never()).toDto(any());
     }
 
@@ -306,16 +479,15 @@ class RsuManagementServiceTest {
 
         List<String> sshCredentials = Arrays.asList("ssh-group-1", "ssh-group-2");
         List<String> snmpCredentials = Arrays.asList("snmp-group-1", "snmp-group-2");
-        List<String> snmpVersions = Arrays.asList("v2c", "v3");
+        List<String> snmpVersions = List.of("NTCIP 1218");
 
         when(rsuRepository.findAllPrimaryRoutes()).thenReturn(primaryRoutes);
         when(rsuRepository.findAllRsuModels()).thenReturn(rsuModels);
         when(rsuCredentialRepository.findAllNicknames()).thenReturn(sshCredentials);
         when(snmpCredentialRepository.findAllNicknames()).thenReturn(snmpCredentials);
-        when(snmpProtocolRepository.findAllNicknames()).thenReturn(snmpVersions);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(Arrays.asList(testOrg, testOrg2));
+        when(snmpProtocolRepository.findNtcip1218Nicknames()).thenReturn(snmpVersions);
 
-        ModifyRsuAllowedSelections result = rsuManagementService.getAllowedSelections(authToken);
+        ModifyRsuAllowedSelections result = rsuManagementService.getAllowedSelections(List.of(testOrg, testOrg2));
 
         assertNotNull(result);
 
@@ -332,18 +504,17 @@ class RsuManagementServiceTest {
         assertEquals(2, result.getSnmpCredentialGroups().size());
         assertTrue(result.getSnmpCredentialGroups().contains("snmp-group-1"));
 
-        assertEquals(2, result.getSnmpVersionGroups().size());
-        assertTrue(result.getSnmpVersionGroups().contains("v2c"));
+        assertEquals(List.of("NTCIP 1218"), result.getSnmpVersionGroups());
 
         assertEquals(2, result.getOrganizations().size());
-        assertTrue(result.getOrganizations().contains("Org1"));
-        assertTrue(result.getOrganizations().contains("Org2"));
+        assertTrue(result.getOrganizations().contains(1));
+        assertTrue(result.getOrganizations().contains(2));
 
         verify(rsuRepository).findAllPrimaryRoutes();
         verify(rsuRepository).findAllRsuModels();
         verify(rsuCredentialRepository).findAllNicknames();
         verify(snmpCredentialRepository).findAllNicknames();
-        verify(snmpProtocolRepository).findAllNicknames();
+        verify(snmpProtocolRepository).findNtcip1218Nicknames();
     }
 
     @Test
@@ -353,10 +524,9 @@ class RsuManagementServiceTest {
         when(rsuRepository.findAllRsuModels()).thenReturn(List.of());
         when(rsuCredentialRepository.findAllNicknames()).thenReturn(List.of());
         when(snmpCredentialRepository.findAllNicknames()).thenReturn(List.of());
-        when(snmpProtocolRepository.findAllNicknames()).thenReturn(List.of());
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
+        when(snmpProtocolRepository.findNtcip1218Nicknames()).thenReturn(List.of());
 
-        ModifyRsuAllowedSelections result = rsuManagementService.getAllowedSelections(authToken);
+        ModifyRsuAllowedSelections result = rsuManagementService.getAllowedSelections(List.of());
 
         assertNotNull(result);
         assertTrue(result.getPrimaryRoutes().isEmpty());
@@ -365,6 +535,95 @@ class RsuManagementServiceTest {
         assertTrue(result.getSnmpCredentialGroups().isEmpty());
         assertTrue(result.getSnmpVersionGroups().isEmpty());
         assertTrue(result.getOrganizations().isEmpty());
+    }
+
+    // ==================== CREATE RSU TESTS ====================
+
+    @Test
+    void testCreateRsu_SavesRsuAndRelationships() throws UnknownHostException {
+        String ipAddress = "192.168.1.100";
+        InetAddress inetAddress = InetAddress.getByName(ipAddress);
+        RsuInfoDto rsuInfoDto = new RsuInfoDto(
+                1,
+                ipAddress,
+                new SimplePosition(39.7392, -105.0844),
+                123.4,
+                "I-25",
+                "RSU123",
+                "SCMS123",
+                "Yunex RSU-2X",
+                "ssh-group",
+                "snmp-group",
+                "v3",
+                List.of(1, 2),
+                Boolean.TRUE,
+                Boolean.FALSE);
+
+        Rsu rsu = new Rsu();
+        rsu.setIpv4Address(inetAddress);
+        RsuModel model = new RsuModel();
+        RsuCredential sshCredential = new RsuCredential();
+        SnmpCredential snmpCredential = new SnmpCredential();
+        SnmpProtocol snmpProtocol = new SnmpProtocol();
+        snmpProtocol.setProtocolCode("1218");
+        model.setId(1);
+        var firmware = installedImage(1, true);
+        firmware.setId(1);
+
+        when(rsuMapper.toEntity(rsuInfoDto)).thenReturn(rsu);
+        when(firmwareImages.findById(1)).thenReturn(Optional.of(firmware));
+        when(rsuModelRepository.findByNameAndManufacturerName("RSU-2X", "Yunex"))
+                .thenReturn(Optional.of(model));
+        when(rsuCredentialRepository.findByNickname("ssh-group")).thenReturn(Optional.of(sshCredential));
+        when(snmpCredentialRepository.findByNickname("snmp-group")).thenReturn(Optional.of(snmpCredential));
+        when(snmpProtocolRepository.findByNickname("v3")).thenReturn(Optional.of(snmpProtocol));
+        when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(null);
+        when(rsuRepository.save(rsu)).thenReturn(rsu);
+
+        Rsu result = rsuManagementService.createRsu(rsuInfoDto, List.of(testOrg, testOrg2));
+
+        assertEquals(rsu, result);
+        assertEquals(model, rsu.getModel());
+        assertEquals(sshCredential, rsu.getCredential());
+        assertEquals(snmpCredential, rsu.getSnmpCredential());
+        assertEquals(snmpProtocol, rsu.getSnmpProtocol());
+        verify(rsuRepository).save(rsu);
+        verify(rsuOptionRepository).save(any(RsuOption.class));
+        verify(rsuOrganizationRepository).saveAll(anyList());
+    }
+
+    // ==================== DELETE RSU TESTS ====================
+
+    @Test
+    void testDeleteRsuByIpv4Address_RemovesRelatedRecordsAndRsu() throws UnknownHostException {
+        String ipAddress = "192.168.1.100";
+        InetAddress inetAddress = InetAddress.getByName(ipAddress);
+        when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(new Rsu());
+
+        rsuManagementService.deleteRsuByIpv4Address(ipAddress);
+
+        verify(pingRepository).removePingByIpv4Address(inetAddress);
+        verify(rsuOrganizationRepository).removeRsuOrganizationByIpv4Address(inetAddress);
+        verify(scmsHealthRepository).removeScmsHealthByIpv4Address(inetAddress);
+        verify(rsuHealthRepository).removeRsuHealthByIpv4Address(inetAddress);
+        verify(rsuRepository).removeRsuByIpv4Address(inetAddress);
+    }
+
+    @Test
+    void testDeleteMultipleRsusByIpv4Address_RemovesRelatedRecordsAndRsus() throws UnknownHostException {
+        List<String> ipAddresses = List.of("192.168.1.100", "192.168.1.101");
+        List<InetAddress> inetAddresses = List.of(
+                InetAddress.getByName(ipAddresses.get(0)),
+                InetAddress.getByName(ipAddresses.get(1)));
+        when(rsuRepository.findByIpv4AddressIn(inetAddresses)).thenReturn(List.of(new Rsu(), new Rsu()));
+
+        rsuManagementService.deleteMultipleRsusByIpv4Address(ipAddresses);
+
+        verify(pingRepository).removeMultiplePingsByIpv4Address(inetAddresses);
+        verify(rsuOrganizationRepository).removeMultipleRsuOrganizationsByIpv4Address(inetAddresses);
+        verify(scmsHealthRepository).removeMultipleScmsHealthByIpv4Address(inetAddresses);
+        verify(rsuHealthRepository).removeMultipleRsuHealthByIpv4Address(inetAddresses);
+        verify(rsuRepository).removeByIpv4AddressIn(inetAddresses);
     }
 
     // ==================== MODIFY RSU TESTS ====================
@@ -385,6 +644,7 @@ class RsuManagementServiceTest {
         existingRsu.setRsuOrganizations(new HashSet<>());
 
         RsuInfoDto expectedDto = new RsuInfoDto(
+                null,
                 rsuIp,
                 new SimplePosition(39.7392, -105.0844),
                 150.0,
@@ -395,7 +655,7 @@ class RsuManagementServiceTest {
                 "ssh-group",
                 "snmp-group",
                 "v3",
-                Arrays.asList("Org1"),
+                Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE);
 
@@ -403,9 +663,8 @@ class RsuManagementServiceTest {
         doNothing().when(rsuPatchMapper).updateRsuFromPatch(patch, existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(expectedDto);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(testOrg));
 
-        RsuInfoDto result = rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        RsuInfoDto result = rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg));
 
         assertNotNull(result);
         assertEquals(150.0, result.getMilepost());
@@ -436,9 +695,8 @@ class RsuManagementServiceTest {
                 .thenReturn(Optional.of(newModel));
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(testOrg));
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg));
 
         verify(rsuModelRepository).findByNameAndManufacturerName("RSU-2X", "Yunex");
         verify(rsuRepository).save(existingRsu);
@@ -461,6 +719,7 @@ class RsuManagementServiceTest {
         RsuCredential sshCred = new RsuCredential();
         SnmpCredential snmpCred = new SnmpCredential();
         SnmpProtocol snmpProtocol = new SnmpProtocol();
+        snmpProtocol.setProtocolCode("1218");
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuCredentialRepository.findByNickname("ssh-group-new")).thenReturn(Optional.of(sshCred));
@@ -468,9 +727,8 @@ class RsuManagementServiceTest {
         when(snmpProtocolRepository.findByNickname("v3")).thenReturn(Optional.of(snmpProtocol));
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(testOrg));
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg));
 
         verify(rsuCredentialRepository).findByNickname("ssh-group-new");
         verify(snmpCredentialRepository).findByNickname("snmp-group-new");
@@ -487,7 +745,7 @@ class RsuManagementServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg)));
 
         assertTrue(exception.getMessage().contains("RSU not found"));
         verify(rsuRepository, never()).save(any());
@@ -500,7 +758,7 @@ class RsuManagementServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> rsuManagementService.modifyRsu(invalidIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(invalidIp, patch, List.of(testOrg)));
 
         assertTrue(exception.getMessage().equals("Invalid IP address, should be like #.#.#.#, but was " + invalidIp));
         verify(rsuRepository, never()).save(any());
@@ -523,7 +781,7 @@ class RsuManagementServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg)));
 
         assertTrue(exception.getMessage().contains("Model not found"));
     }
@@ -543,7 +801,7 @@ class RsuManagementServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg)));
 
         assertTrue(exception.getMessage().contains("Invalid model format"));
     }
@@ -567,7 +825,7 @@ class RsuManagementServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, List.of(testOrg)));
 
         assertTrue(exception.getMessage().contains("RSU with IP 192.168.1.101 already exists"));
     }
@@ -580,7 +838,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("Org1", "Org2"));
+        patch.setOrganizationsToAdd(Arrays.asList(1, 2));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -591,9 +849,8 @@ class RsuManagementServiceTest {
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs);
 
         verify(rsuOrganizationRepository, times(2)).save(any(RsuOrganization.class));
     }
@@ -604,21 +861,24 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("Org1"));
+        patch.setOrganizationsToAdd(Arrays.asList(1));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
-        existingRsu.setRsuOrganizations(new HashSet<>());
+        existingRsu.setRsuOrganizations(Set.of(new RsuOrganization() {
+            {
+                setRsu(existingRsu);
+                setOrganization(testOrg);
+            }
+        }));
 
         List<Organization> authorizedOrgs = Arrays.asList(testOrg);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
-        when(rsuOrganizationRepository.save(any(RsuOrganization.class)))
-                .thenThrow(new DataIntegrityViolationException("Duplicate entry"));
 
-        assertThrows(DataIntegrityViolationException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+        rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs);
+        verify(rsuOrganizationRepository, times(1)).save(any());
+        verify(rsuOrganizationRepository, never()).delete(any());
     }
 
     @Test
@@ -627,7 +887,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("UnauthorizedOrg"));
+        patch.setOrganizationsToAdd(Arrays.asList(9));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -636,40 +896,13 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg, testOrg2);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
         AccessDeniedException exception = assertThrows(
-                AccessDeniedException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                        AccessDeniedException.class,
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs));
 
         assertTrue(
-                exception.getMessage().contains("User does not have permission to add RSU to organization(s): UnauthorizedOrg"));
-        verify(rsuOrganizationRepository, never()).save(any(RsuOrganization.class));
-    }
-
-    @Test
-    void testHandleOrganizationChanges_AddOrganizations_OrganizationNotFound() throws UnknownHostException {
-        String rsuIp = "192.168.1.100";
-        InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
-
-        RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("NonExistentOrg", "NonExistentOrg2"));
-
-        Rsu existingRsu = new Rsu();
-        existingRsu.setIpv4Address(inetAddress);
-        existingRsu.setRsuOrganizations(new HashSet<>());
-
-        List<Organization> authorizedOrgs = Arrays.asList();
-
-        when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
-
-        AccessDeniedException exception = assertThrows(
-                AccessDeniedException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
-
-        assertTrue(
-                exception.getMessage().contains("User does not have permission to add RSU to organization(s): NonExistentOrg, NonExistentOrg2"));
+                exception.getMessage().contains("User does not have permission to add RSU to organization(s): 9"));
         verify(rsuOrganizationRepository, never()).save(any(RsuOrganization.class));
     }
 
@@ -679,7 +912,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToRemove(Arrays.asList("Org1", "Org2"));
+        patch.setOrganizationsToRemove(List.of(1, 2));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -696,15 +929,14 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg, testOrg2, testOrg3);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization_Name(inetAddress, "Org1"))
+        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization(inetAddress, testOrg))
                 .thenReturn(Optional.of(rsuOrg1));
-        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization_Name(inetAddress, "Org2"))
+        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization(inetAddress, testOrg2))
                 .thenReturn(Optional.of(rsuOrg2));
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs);
 
         verify(rsuOrganizationRepository).delete(rsuOrg1);
         verify(rsuOrganizationRepository).delete(rsuOrg2);
@@ -716,7 +948,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToRemove(Arrays.asList("Org1"));
+        patch.setOrganizationsToRemove(List.of(1));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -725,13 +957,12 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization_Name(inetAddress, "Org1"))
+        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization(inetAddress, testOrg))
                 .thenReturn(Optional.empty());
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs);
 
         verify(rsuOrganizationRepository, never()).delete(any(RsuOrganization.class));
     }
@@ -742,7 +973,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToRemove(Arrays.asList("UnauthorizedOrg"));
+        patch.setOrganizationsToRemove(Arrays.asList(3));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -751,14 +982,14 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg, testOrg2);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
         AccessDeniedException exception = assertThrows(
                 AccessDeniedException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs));
 
         assertTrue(
-                exception.getMessage().contains("User does not have permission to remove RSU from organization(s): UnauthorizedOrg"));
+                exception.getMessage()
+                        .contains("User does not have permission to remove RSU from organization(s): 3"));
         verify(rsuOrganizationRepository, never()).delete(any(RsuOrganization.class));
     }
 
@@ -768,27 +999,27 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("Org1"));
-        patch.setOrganizationsToRemove(Arrays.asList("Org2"));
+        patch.setOrganizationsToAdd(Arrays.asList(1));
+        patch.setOrganizationsToRemove(Arrays.asList(2));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
-        existingRsu.setRsuOrganizations(new HashSet<>());
 
         RsuOrganization rsuOrgToRemove = new RsuOrganization();
         rsuOrgToRemove.setRsu(existingRsu);
         rsuOrgToRemove.setOrganization(testOrg2);
+
+        existingRsu.setRsuOrganizations(Set.of(rsuOrgToRemove));
 
         List<Organization> authorizedOrgs = Arrays.asList(testOrg, testOrg2);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
-        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization_Name(inetAddress, "Org2"))
+        when(rsuOrganizationRepository.findByRsuIpv4AddressAndOrganization(inetAddress, testOrg2))
                 .thenReturn(Optional.of(rsuOrgToRemove));
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs);
 
         verify(rsuOrganizationRepository).save(any(RsuOrganization.class));
         verify(rsuOrganizationRepository).delete(rsuOrgToRemove);
@@ -800,7 +1031,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToAdd(Arrays.asList("Org1", "UnauthorizedOrg1", "UnauthorizedOrg2"));
+        patch.setOrganizationsToAdd(Arrays.asList(1, 8, 9));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -809,13 +1040,13 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
-        AccessDeniedException exception = assertThrows(
-                        AccessDeniedException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+        AccessDeniedException ex = assertThrows(AccessDeniedException.class,
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs));
+        assertTrue(ex.getMessage().contains("8"));
 
-        assertTrue(exception.getMessage().contains("UnauthorizedOrg1"));
+        verify(rsuOrganizationRepository, never()).saveAll(anyList());
+        verify(rsuOrganizationRepository, never()).deleteAll(anyList());
     }
 
     @Test
@@ -824,7 +1055,7 @@ class RsuManagementServiceTest {
         InetAddress inetAddress = RsuManagementService.toIpv4Address(rsuIp);
 
         RsuPatch patch = new RsuPatch();
-        patch.setOrganizationsToRemove(Arrays.asList("Org1", "UnauthorizedOrg1", "UnauthorizedOrg2"));
+        patch.setOrganizationsToRemove(Arrays.asList(1, 2));
 
         Rsu existingRsu = new Rsu();
         existingRsu.setIpv4Address(inetAddress);
@@ -833,13 +1064,12 @@ class RsuManagementServiceTest {
         List<Organization> authorizedOrgs = Arrays.asList(testOrg);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(authorizedOrgs);
 
         AccessDeniedException exception = assertThrows(
                 AccessDeniedException.class,
-                () -> rsuManagementService.modifyRsu(rsuIp, patch, authToken));
+                () -> rsuManagementService.modifyRsu(rsuIp, patch, authorizedOrgs));
 
-        assertTrue(exception.getMessage().contains("UnauthorizedOrg1"));
+        assertTrue(exception.getMessage().contains("2"));
         verify(rsuOrganizationRepository, never()).delete(any(RsuOrganization.class));
     }
 
@@ -858,9 +1088,8 @@ class RsuManagementServiceTest {
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, List.of());
 
         verify(rsuOrganizationRepository, never()).save(any(RsuOrganization.class));
         verify(rsuOrganizationRepository, never()).delete(any(RsuOrganization.class));
@@ -881,9 +1110,8 @@ class RsuManagementServiceTest {
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, List.of());
 
         verify(rsuOrganizationRepository, never()).save(any(RsuOrganization.class));
     }
@@ -903,9 +1131,8 @@ class RsuManagementServiceTest {
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         when(rsuRepository.save(existingRsu)).thenReturn(existingRsu);
         when(rsuMapper.toDto(existingRsu)).thenReturn(null);
-        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
 
-        rsuManagementService.modifyRsu(rsuIp, patch, authToken);
+        rsuManagementService.modifyRsu(rsuIp, patch, List.of());
 
         verify(rsuOrganizationRepository, never()).delete(any(RsuOrganization.class));
     }

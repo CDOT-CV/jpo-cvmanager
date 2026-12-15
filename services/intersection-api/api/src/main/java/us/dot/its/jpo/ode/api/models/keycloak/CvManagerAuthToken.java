@@ -15,19 +15,23 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import lombok.Getter;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
+import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 
 @Getter
 public class CvManagerAuthToken extends JwtAuthenticationToken {
     private final Map<Integer, Pair<Organization, UserRole>> orgRoles; // Map<Org, Role>
     private final boolean isSuperUser;
     private final String email;
+    private final OrganizationRepository organizationRepository;
 
-    public CvManagerAuthToken(Jwt jwt, Collection<? extends GrantedAuthority> authorities, String username) {
+    public CvManagerAuthToken(Jwt jwt, Collection<? extends GrantedAuthority> authorities, String username,
+            OrganizationRepository organizationRepository) {
         super(jwt, authorities, username);
         Map<String, Object> cvmanagerClaims = Optional.ofNullable(jwt.getClaimAsMap("cvmanager_data")).orElse(Map.of());
         this.orgRoles = getOrgRolesFrom(cvmanagerClaims);
         this.isSuperUser = getIsSuperUserFrom(cvmanagerClaims);
         this.email = getEmailFrom(jwt);
+        this.organizationRepository = organizationRepository;
     }
 
     protected Boolean getIsSuperUserFrom(Map<String, Object> claims) {
@@ -102,6 +106,10 @@ public class CvManagerAuthToken extends JwtAuthenticationToken {
      * @return List of organization names where user meets the role requirement
      */
     public List<Organization> getQualifiedOrgList(UserRole requiredRole) {
+        if (isSuperUser) {
+            // Superusers are qualified for all organizations
+            return organizationRepository.findAll();
+        }
         return orgRoles.entrySet().stream()
                 .filter(entry -> entry != null && entry.getValue() != null
                         && entry.getValue().getRight().hasMinimumRole(requiredRole))
@@ -125,6 +133,28 @@ public class CvManagerAuthToken extends JwtAuthenticationToken {
             }
             Organization organization = entry.getValue().getLeft();
             if (organization != null && organization.getName().equals(orgName)) {
+                return Optional.ofNullable(entry.getValue().getRight());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Finds the user's role in a specific organization by its ID.
+     * 
+     * @param orgId ID of the organization to search for
+     * @return Optional containing the role if found, empty otherwise
+     */
+    public Optional<UserRole> findRoleInOrgById(Integer orgId) {
+        if (orgId == null) {
+            return Optional.empty();
+        }
+        for (Map.Entry<Integer, Pair<Organization, UserRole>> entry : orgRoles.entrySet()) {
+            if (entry == null) {
+                continue;
+            }
+            Organization organization = entry.getValue().getLeft();
+            if (organization != null && organization.getId().equals(orgId)) {
                 return Optional.ofNullable(entry.getValue().getRight());
             }
         }

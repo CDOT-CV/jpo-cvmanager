@@ -1,32 +1,32 @@
-import { useState, useRef, useCallback } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { confirmAlert } from 'react-confirm-alert'
+import { useSelector } from 'react-redux'
+import { Options } from '../../components/AdminDeletionOptions'
+import AdminTable, { buildAdminTableQueryParams } from '../../components/AdminTable'
+import { selectOrganizationId } from '../../generalSlices/userSlice'
 import AdminAddUser from '../adminAddUser/AdminAddUser'
 import AdminEditUser from '../adminEditUser/AdminEditUser'
-import AdminTable, { buildAdminTableQueryParams } from '../../components/AdminTable'
-import { confirmAlert } from 'react-confirm-alert'
-import { Options } from '../../components/AdminDeletionOptions'
-import { selectOrganizationName } from '../../generalSlices/userSlice'
-import { useSelector } from 'react-redux'
 
-import '../adminRsuTab/Admin.css'
 import { Action } from '@material-table/core'
-import { Route, Routes, useNavigate } from 'react-router-dom'
-import { NotFound } from '../../pages/404'
-import toast from 'react-hot-toast'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import { useTheme } from '@mui/material'
+import toast from 'react-hot-toast'
+import { Route, Routes, useNavigate } from 'react-router-dom'
+import { useAdminTableQuerySync } from '../../hooks/useAdminTableQuerySync'
+import { NotFound } from '../../pages/404'
+import '../adminRsuTab/Admin.css'
 import {
   useDeleteMultipleUsersMutation,
   useDeleteUserMutation,
   useGetUsersQuery,
   useLazyGetUsersQuery,
 } from '../api/userApiSlice'
-import { useAdminTableQuerySync } from '../../hooks/useAdminTableQuerySync'
 
 const AdminUserTab = () => {
   const navigate = useNavigate()
   const theme = useTheme()
-  const organization = useSelector(selectOrganizationName)
+  const organization = useSelector(selectOrganizationId)
 
   const tableRef = useRef<any>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -35,7 +35,7 @@ const AdminUserTab = () => {
     size: 20,
     sort: 'first_name,asc',
     search: '',
-    organization: organization || '',
+    organization: organization || -1,
   })
 
   const [trigger] = useLazyGetUsersQuery()
@@ -49,48 +49,6 @@ const AdminUserTab = () => {
     currentPage: currentParams.page,
     subscribedData,
   })
-
-  const handleQueryChange = useCallback(
-    async (query) => {
-      setIsRefreshing(true)
-
-      try {
-        const params = buildAdminTableQueryParams(query, columns, organization, 'first_name', 'asc')
-
-        // Check if organization changed - if so, reset to page 0
-        if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
-          params.page = 0
-          query.page = 0
-        }
-
-        // Store current query for comparison
-        currentQueryRef.current = params
-        setCurrentParams(params)
-
-        // Trigger the query and await the result
-        const result = await trigger(params).unwrap()
-
-        markTableRenderedData(params, result)
-
-        return {
-          data: result.content || [],
-          page: params.page,
-          totalCount: result.totalElements || 0,
-        }
-      } catch (error) {
-        console.error('Failed to fetch users:', error)
-        toast.error('Failed to fetch Users')
-        return {
-          data: [],
-          page: query.page,
-          totalCount: 0,
-        }
-      } finally {
-        setIsRefreshing(false)
-      }
-    },
-    [trigger, organization, markTableRenderedData]
-  )
 
   const [deleteUserApi] = useDeleteUserMutation()
   const [deleteMultipleUsersApi] = useDeleteMultipleUsersMutation()
@@ -139,7 +97,7 @@ const AdminUserTab = () => {
     },
     {
       tooltip: 'Remove All Selected Users',
-      icon: 'delete',
+      icon: () => <DeleteOutline sx={{ color: theme.palette.custom.rowActionIcon }} />,
       position: 'toolbarOnSelect',
       iconProps: {
         itemType: 'rowAction',
@@ -186,6 +144,48 @@ const AdminUserTab = () => {
       },
     },
   ]
+
+  const handleQueryChange = useCallback(
+    async (query) => {
+      setIsRefreshing(true)
+
+      try {
+        const params = buildAdminTableQueryParams(query, columns, organization, 'first_name', 'asc')
+
+        // Check if organization changed - if so, reset to page 0
+        if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
+          params.page = 0
+          query.page = 0
+        }
+
+        // Store current query for comparison
+        currentQueryRef.current = params
+        setCurrentParams(params)
+
+        // Trigger the query and await the result
+        const result = await trigger(params).unwrap()
+
+        markTableRenderedData(params, result)
+
+        return {
+          data: result.content || [],
+          page: params.page,
+          totalCount: result.totalElements || 0,
+        }
+      } catch (error) {
+        console.error('Failed to fetch users:', error)
+        toast.error('Failed to fetch Users')
+        return {
+          data: [],
+          page: query.page,
+          totalCount: 0,
+        }
+      } finally {
+        setIsRefreshing(false)
+      }
+    },
+    [columns, trigger, organization, currentQueryRef, markTableRenderedData]
+  )
 
   const onDelete = async (row: AdminUserWithId) => {
     const loadingToast = toast.loading(`Deleting User ${row.email}...`)

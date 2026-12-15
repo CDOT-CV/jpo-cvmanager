@@ -1,0 +1,13 @@
+# Build with services as the context; all credentials in this image are disposable fixtures.
+FROM maven:3.10.2-eclipse-temurin-25-noble
+# Refresh inherited packages and remove Git, which the fixture does not use.
+RUN apt-get update \
+    && apt-get purge -y --auto-remove git git-man \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends snmp snmpd \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY intersection-api/snmp/pom.xml ./intersection-api/snmp/pom.xml
+COPY intersection-api/snmp/src ./intersection-api/snmp/src
+COPY resources/mibs ./resources/mibs
+ENTRYPOINT ["sh", "/workspace/intersection-api/snmp/src/test/resources/agent/run-integration.sh"]

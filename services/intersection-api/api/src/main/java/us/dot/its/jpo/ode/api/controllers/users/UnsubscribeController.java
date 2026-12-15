@@ -19,10 +19,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import us.dot.its.jpo.ode.api.emails.UnsubscribeTokenGenerator;
 import us.dot.its.jpo.ode.api.models.emails.UserEmailNotificationDto;
-import us.dot.its.jpo.ode.api.models.postgres.tables.UserOrganization;
-import us.dot.its.jpo.ode.api.repositories.UserOrganizationRepository;
-import us.dot.its.jpo.ode.api.repositories.UserRepository;
-import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailSubscriptionGetResponse;
 import us.dot.its.jpo.ode.api.services.EmailService;
 
@@ -39,8 +35,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 @RequiredArgsConstructor
 public class UnsubscribeController {
     private final EmailService emailService;
-    private final UserOrganizationRepository userOrganizationRepository;
-    private final UserRepository userRepository;
     private final UnsubscribeTokenGenerator unsubscribeTokenGenerator;
 
     @GetMapping(value = "/email-subscriptions", produces = "application/json")
@@ -56,15 +50,9 @@ public class UnsubscribeController {
             throw new AccessDeniedException("Invalid or expired token");
         }
 
-        boolean isSuperUser = userRepository.findByEmail(userEmail).getSuperUser();
-        List<UserOrganization> userOrganizations = userOrganizationRepository.findAllByEmail(userEmail);
-        boolean isOperator = isSuperUser || userOrganizations.stream()
-                .anyMatch(org -> UserRole.OPERATOR.equals(UserRole.fromString(org.getRole().getName())));
-        boolean isAdmin = isSuperUser || userOrganizations.stream()
-                .anyMatch(org -> UserRole.ADMIN.equals(UserRole.fromString(org.getRole().getName())));
-
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
         List<UserEmailNotificationDto> subscriptions = emailService.getAllEmailSubscriptionOptionsForUser(userEmail,
-                isOperator, isAdmin);
+                emailService.getOrgRolesForUser(userEmail, isSuperUser), isSuperUser);
         return new EmailSubscriptionGetResponse(subscriptions, userEmail);
     }
 
@@ -83,15 +71,9 @@ public class UnsubscribeController {
             throw new AccessDeniedException("Invalid or expired token");
         }
 
-        boolean isSuperUser = userRepository.findByEmail(userEmail).getSuperUser();
-        List<UserOrganization> userOrganizations = userOrganizationRepository.findAllByEmail(userEmail);
-        boolean isOperator = isSuperUser || userOrganizations.stream()
-                .anyMatch(org -> UserRole.OPERATOR.equals(UserRole.fromString(org.getRole().getName())));
-        boolean isAdmin = isSuperUser || userOrganizations.stream()
-                .anyMatch(org -> UserRole.ADMIN.equals(UserRole.fromString(org.getRole().getName())));
-        emailService.updateEmailSubscriptions(userEmail, isOperator, isAdmin, requestedSubscriptions);
-
-        return;
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
+        emailService.updateEmailSubscriptions(userEmail, emailService.getOrgRolesForUser(userEmail, isSuperUser),
+                isSuperUser, requestedSubscriptions);
     }
 
     private String extractToken(String authorization) {

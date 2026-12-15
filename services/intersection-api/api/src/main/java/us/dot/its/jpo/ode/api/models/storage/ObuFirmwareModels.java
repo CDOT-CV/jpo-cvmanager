@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareUploadStatus;
+import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareDeviceType;
 
 /** Request and response bodies for the OBU firmware admin API. */
 public final class ObuFirmwareModels {
@@ -75,9 +76,61 @@ public final class ObuFirmwareModels {
         }
     }
 
+    /**
+     * What the API reads from an OBU firmware file name, once the name passes the
+     * same checks as an upload request.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @Schema(description = "OBU firmware details read from an accepted file name")
+    public record FileNameCheck(String manufacturer, String fileName, ObuFirmwareDeviceType deviceType,
+            String variant, String releaseVersion, Boolean writableSystemPartition, Boolean secureBoot) {}
+
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @Schema(description = "Verified state of an OBU firmware upload and its catalog entry")
     public record UploadVerification(UUID uploadId, FirmwareUploadStatus status, String objectName,
             Long contentLength, String checksumAlgorithm, String checksum, String providerObjectVersion,
             @JsonFormat(shape = JsonFormat.Shape.STRING) Instant verifiedAt, Integer obuFirmwareId) {}
+
+    /**
+     * One page of OBU firmware files and catalog entries. {@code storageAvailable} is
+     * false when object storage could not be listed, in which case only catalog
+     * entries are returned and cloud files report {@code UNKNOWN}.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ObjectPage(String provider, boolean storageAvailable, List<Item> objects, long totalElements) {}
+
+    /**
+     * An OBU firmware file in storage, its catalog entry, or both. Parsed metadata
+     * comes from the catalog, the upload, or for untracked files the file name.
+     * {@code unsupportedReason} says why the API would refuse to publish the firmware,
+     * such as RSU firmware or an unsupported OBU build, and is null when its build is
+     * supported.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Item(String objectId, String objectName, String storageProvider, String providerObjectVersion,
+            String manufacturer, String fileName, ObuFirmwareDeviceType deviceType, String variant,
+            String releaseVersion, Boolean writableSystemPartition, Boolean secureBoot, Long contentLength,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) Instant updatedAt,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) Instant registeredAt,
+            UUID uploadId, String uploadStatus, Integer obuFirmwareId, boolean published,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) Instant publishedAt, String publishedBy,
+            String verificationStatus, String unsupportedReason) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @Schema(description = "Whether the OBU OTA server should offer this firmware to OBUs")
+    public record PublicationRequest(@NotNull Boolean published) {}
+
+    /**
+     * Publish state of a catalog entry. {@code replaced} lists the releases of the
+     * same build that publishing it withdrew, since only one release per build is
+     * published at a time.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @Schema(description = "Publish state of an OBU firmware catalog entry")
+    public record Publication(Integer obuFirmwareId, boolean published,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) Instant publishedAt, String publishedBy,
+            List<ReplacedFirmware> replaced) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ReplacedFirmware(Integer obuFirmwareId, String fileName) {}
 }

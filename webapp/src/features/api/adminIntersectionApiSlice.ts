@@ -1,10 +1,13 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import EnvironmentVars from '../../EnvironmentVars'
-import { RootState } from '../../store'
 import { selectToken } from '../../generalSlices/userSlice'
-import { AdminIntersection } from '../../models/Intersection'
-import { AdminIntersectionCreationInfo, AdminIntersectionCreationBody } from '../adminAddIntersection/adminAddIntersectionSlice'
-import { AdminEditIntersectionBody, adminEditIntersectionData } from '../adminEditIntersection/adminEditIntersectionSlice'
+import {
+  AdminIntersection,
+  AdminIntersectionCreationBody,
+  AdminIntersectionCreationInfo,
+  AdminIntersectionPatch,
+} from '../../models/Intersection'
+import { RootState } from '../../store'
 
 // Tag type constants
 export const ADMIN_INTERSECTION_TAG = 'AdminIntersection' as const
@@ -30,12 +33,12 @@ export const adminIntersectionApiSlice = createApi({
   }),
   tagTypes: [ADMIN_INTERSECTION_TAG],
   endpoints: (builder) => ({
-    getIntersections: builder.query<{ intersection_data: AdminIntersection[] }, string>({
+    getIntersections: builder.query<{ intersection_data: AdminIntersection[] }, number>({
       query: (organization) => {
         return {
           url: '',
           headers: {
-            Organization: organization,
+            Organization: organization.toString(),
           },
         }
       },
@@ -50,18 +53,18 @@ export const adminIntersectionApiSlice = createApi({
             ]
           : [{ type: ADMIN_INTERSECTION_TAG, id: ADMIN_INTERSECTION_LIST_ID }],
     }),
-    getIntersectionsNotInOrganization: builder.query<{ intersection_data: AdminIntersection[] }, string>({
+    getIntersectionsNotInOrganization: builder.query<{ intersection_data: AdminIntersection[] }, number>({
       query: (organization) => {
         return {
           url: 'available',
           headers: {
-            Organization: organization,
+            Organization: organization?.toString(),
           },
         }
       },
       providesTags: [{ type: ADMIN_INTERSECTION_TAG, id: ADMIN_INTERSECTION_AVAILABLE_LIST_ID }],
     }),
-    getIntersection: builder.query<adminEditIntersectionData, string>({
+    getIntersection: builder.query<AdminIntersection, string>({
       query: (intersectionId) => {
         return {
           url: `${intersectionId}`,
@@ -87,9 +90,12 @@ export const adminIntersectionApiSlice = createApi({
         { type: ADMIN_INTERSECTION_TAG, id: ADMIN_INTERSECTION_AVAILABLE_LIST_ID },
       ],
     }),
-    patchIntersection: builder.mutation<{ success: boolean; message: string }, AdminEditIntersectionBody>({
-      query: (body) => ({
-        url: '',
+    patchIntersection: builder.mutation<
+      { success: boolean; message: string },
+      { intersection_id: string; patch: AdminIntersectionPatch }
+    >({
+      query: ({ intersection_id, patch: body }) => ({
+        url: `/${intersection_id}`,
         method: 'PATCH',
         body,
       }),

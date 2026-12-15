@@ -1,5 +1,12 @@
 package us.dot.its.jpo.ode.api.services;
 
+import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,17 +21,12 @@ import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.repositories.IntersectionRepository;
-import us.dot.its.jpo.ode.api.repositories.RsuRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuCredentialRepository;
+import us.dot.its.jpo.ode.api.repositories.RsuRepository;
 import us.dot.its.jpo.ode.api.repositories.SnmpCredentialRepository;
 import us.dot.its.jpo.ode.api.repositories.UserRepository;
 
-import java.net.InetAddress;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 @Slf4j
 @Service("PermissionService")
@@ -42,8 +44,8 @@ public class PermissionService {
                 .collect(Collectors.toList());
     }
 
-    public List<Integer> getAllowedIntersectionIdsByOrganization(String email) {
-        return intersectionRepository.findIntersectionsByOrganization(email).stream().map(Integer::parseInt)
+    public List<Integer> getAllowedIntersectionIdsByOrganization(Integer orgId) {
+        return intersectionRepository.findIntersectionsByOrganizationId(orgId).stream().map(Integer::parseInt)
                 .collect(Collectors.toList());
     }
 
@@ -74,6 +76,14 @@ public class PermissionService {
         return authToken.isSuperUser();
     }
 
+    public Organization getOrganizationById(Integer orgId) {
+        CvManagerAuthToken authToken = getCvManagerAuthToken();
+        return authToken.getQualifiedOrgList(UserRole.USER).stream()
+                .filter(org -> org.getId().equals(orgId))
+                .findFirst()
+                .orElseThrow(() -> new AccessDeniedException("User does not belong to the specified organization"));
+    }
+
     /**
      * Runs an organization-based permission check for the current user.
      * Invalid authentication returns false. Super users are always allowed.
@@ -92,16 +102,34 @@ public class PermissionService {
             return true;
         }
 
-        List<Organization> qualifiedOrgs = authToken.getQualifiedOrgList(UserRole.fromString(role));
+        var qualifiedOrgs = scopedOrganizations(authToken, UserRole.fromString(role));
+        return !qualifiedOrgs.isEmpty() && qualifiedOrgCheck.test(qualifiedOrgs);
+    }
+
+    private List<Organization> scopedOrganizations(CvManagerAuthToken authToken, UserRole role) {
+        List<Organization> qualifiedOrgs = authToken.getQualifiedOrgList(role);
 
         if (qualifiedOrgs == null || qualifiedOrgs.isEmpty()) {
             // No qualified organizations: deny access without hitting the repository
-            return false;
+            return List.of();
         }
 
         // Verify that organization header matches qualified orgs, if specified
         String organization = getOrganizationFromHeader();
-        if (organization != null) {
+        Integer orgId = tryGetOrgIdFromString(organization);
+        if (orgId != null) {
+            Organization matchingOrg = qualifiedOrgs.stream()
+                    .filter(org -> org.getId().equals(orgId))
+                    .findFirst()
+                    .orElse(null);
+            if (matchingOrg == null) {
+                // If an organization is specified in the header, ensure it's in the qualified
+                // orgs list
+                return List.of();
+            } else {
+                return List.of(matchingOrg);
+            }
+        } else if (organization != null) {
             Organization matchingOrg = qualifiedOrgs.stream()
                     .filter(org -> org.getName().equals(organization))
                     .findFirst()
@@ -109,13 +137,25 @@ public class PermissionService {
             if (matchingOrg == null) {
                 // If an organization is specified in the header, ensure it's in the qualified
                 // orgs list
-                return false;
+                return List.of();
             } else {
-                return qualifiedOrgCheck.test(List.of(matchingOrg));
+                return List.of(matchingOrg);
             }
         } else {
-            return qualifiedOrgCheck.test(qualifiedOrgs);
+            return qualifiedOrgs;
         }
+    }
+
+    public Set<String> visibleRsuIps(Set<String> ips, UserRole role) {
+        var token = getCvManagerAuthToken();
+        if (token.isSuperUser()) return ips;
+        var organizations = scopedOrganizations(token, role);
+        if (organizations.isEmpty() || ips.isEmpty()) return Set.of();
+        var addresses = ips.stream().map(RsuManagementService::toIpv4Address).toList();
+        return rsuRepository.findOwnedRsuIpsInOrganizations(organizations, addresses).stream()
+                .map(InetAddress::getHostAddress)
+                .filter(ips::contains)
+                .collect(Collectors.toSet());
     }
 
     /**
@@ -137,8 +177,12 @@ public class PermissionService {
         }
 
         String organization = getOrganizationFromHeader();
+        Integer orgId = tryGetOrgIdFromString(organization);
 
-        if (organization != null) {
+        if (orgId != null) {
+            Optional<UserRole> userRole = authToken.findRoleInOrgById(orgId);
+            return userRole.map(roleValue -> roleValue.hasMinimumRole(role)).orElse(false);
+        } else if (organization != null) {
             Optional<UserRole> userRole = authToken.findRoleInOrg(organization);
             return userRole.map(roleValue -> roleValue.hasMinimumRole(role)).orElse(false);
         }
@@ -157,6 +201,33 @@ public class PermissionService {
             return false;
         }
         return qualifiedOrgs.containsAll(organizations);
+    }
+
+    public boolean hasRoleInOrgIds(String role, List<Integer> organizations) {
+        return hasRoleInOrgIds(UserRole.fromString(role), organizations);
+    }
+
+    public boolean hasRoleInOrgIds(UserRole role, List<Integer> orgIds) {
+        if (orgIds == null || orgIds.isEmpty()) {
+            return true;
+        }
+
+        CvManagerAuthToken authToken = getCvManagerAuthToken();
+        if (authToken.isSuperUser()) {
+            return true;
+        }
+
+        List<Organization> qualifiedOrgs = authToken.getQualifiedOrgList(role);
+        if (qualifiedOrgs == null || qualifiedOrgs.isEmpty()) {
+            // No qualified organizations: deny access without hitting the repository
+            return false;
+        }
+        return qualifiedOrgs.stream().map(Organization::getId).collect(Collectors.toList())
+                .containsAll(orgIds);
+    }
+
+    public boolean hasRoleInOrgNames(String role, List<String> organizations) {
+        return hasRoleInOrgNames(UserRole.fromString(role), organizations);
     }
 
     // TODO: Remove when all are transitioned to hasRoleInOrgs
@@ -196,6 +267,27 @@ public class PermissionService {
         return userRole.map(roleValue -> roleValue.hasMinimumRole(UserRole.fromString(role))).orElse(false);
     }
 
+    /**
+     * Determines if the authenticated user has a specific role in the given
+     * organization.
+     *
+     * @param organization the ID of the organization to check the user's role in
+     * @param role         the role to be validated within the specified
+     *                     organization
+     * @return true if the user has the specified role or a role above it in the
+     *         organization,
+     *         or if the user is a superuser; false otherwise
+     */
+    public boolean hasRoleInOrgById(Integer organization, String role) {
+        CvManagerAuthToken authToken = getCvManagerAuthToken();
+        if (authToken.isSuperUser()) {
+            return true;
+        }
+
+        Optional<UserRole> userRole = authToken.findRoleInOrgById(organization);
+        return userRole.map(roleValue -> roleValue.hasMinimumRole(UserRole.fromString(role))).orElse(false);
+    }
+
     // Allow Connection if the users organization controls the specified
     // intersection
     public boolean hasIntersection(Integer intersectionID, String role) {
@@ -228,6 +320,10 @@ public class PermissionService {
 
     // Allow Connection if the users organization controls the specified RSU unit
     public boolean hasRsus(List<String> rsuIP, String role) {
+        if (rsuIP == null || rsuIP.isEmpty()) {
+            return true;
+        }
+
         List<InetAddress> ipv4Addresses = new ArrayList<>();
         for (String ip : rsuIP) {
             ipv4Addresses.add(RsuManagementService.toIpv4Address(ip));
@@ -237,7 +333,15 @@ public class PermissionService {
                 .containsAll(ipv4Addresses));
     }
 
-    // Allow Connection if the user's organization owns the specified RSU unit
+    /**
+     * Checks the minimum role in the owning organization. Ownership currently means
+     * ownership of the RSU's SSH credential, not membership in its viewing
+     * organizations. Controllers should use these shared ownership helpers rather
+     * than query credentials.
+     *
+     * @see #findUnauthorizedRsus(List, String)
+     */
+    // TODO: Use direct RSU ownership when that data model is available.
     public boolean isRsuOwner(String rsuIP, String role) {
         InetAddress ipv4Address = RsuManagementService.toIpv4Address(rsuIP);
 
@@ -250,7 +354,9 @@ public class PermissionService {
      * Computes which of the given RSU IPs the current user's organization does
      * NOT own. Used by multi-RSU operations that need to report every
      * inaccessible RSU (not just a blanket 403) and stop the whole request if any
-     * RSU is not owned.
+     * RSU is not owned. Uses the same SSH-credential ownership rule as
+     * {@link #isRsuOwner(String, String)}; a viewing association alone is
+     * insufficient.
      *
      * @param rsuIPs the RSU IP addresses to check
      * @param role   required minimum role
@@ -274,8 +380,19 @@ public class PermissionService {
         }
 
         String organization = getOrganizationFromHeader();
+        Integer orgId = tryGetOrgIdFromString(organization);
         List<Organization> orgsToCheck = qualifiedOrgs;
-        if (organization != null) {
+
+        if (orgId != null) {
+            Organization matchingOrg = qualifiedOrgs.stream()
+                    .filter(org -> org.getId().equals(orgId))
+                    .findFirst()
+                    .orElse(null);
+            if (matchingOrg == null) {
+                return rsuIPs;
+            }
+            orgsToCheck = List.of(matchingOrg);
+        } else if (organization != null) {
             Organization matchingOrg = qualifiedOrgs.stream()
                     .filter(org -> org.getName().equals(organization))
                     .findFirst()
@@ -401,5 +518,13 @@ public class PermissionService {
             organization = attributes.getRequest().getHeader("Organization");
         }
         return organization;
+    }
+
+    public static Integer tryGetOrgIdFromString(String str) {
+        try {
+            return Integer.parseInt(str);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }
