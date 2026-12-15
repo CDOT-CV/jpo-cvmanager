@@ -7,7 +7,7 @@ const page = (ips: string[], number: number, totalPages: number) =>
     content: ips.map((ip) => ({ ip, owner_organization: 'Org' })),
     totalElements: 0,
     totalPages,
-    size: 1000,
+    size: 100,
     number,
   })
 
@@ -31,6 +31,8 @@ describe('getAllOrgRsus', () => {
     const requests = fetchMock.mock.calls.map(([request]) => request as Request)
     expect(requests.map((request) => new URL(request.url).searchParams.get('page'))).toEqual(['0', '1'])
     expect(requests.every((request) => request.headers.get('Organization') === '7')).toBe(true)
+    // The server's default page size applies; the client does not pick one
+    expect(requests.every((request) => new URL(request.url).searchParams.get('size') === null)).toBe(true)
   })
 
   it('names the page and organization when a page is missing its RSU list', async () => {
