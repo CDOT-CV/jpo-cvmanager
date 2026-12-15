@@ -16,9 +16,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import us.dot.its.jpo.ode.api.models.emails.UserEmailNotificationDto;
-import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
-import us.dot.its.jpo.ode.api.models.postgres.tables.UserOrganization;
-import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailSubscriptionGetResponse;
 import us.dot.its.jpo.ode.api.services.EmailService;
 import us.dot.its.jpo.ode.api.services.PermissionService;
@@ -49,14 +46,11 @@ public class SubscriptionController {
     })
     public EmailSubscriptionGetResponse getEmailSubscriptions() {
 
-        CvManagerAuthToken authToken = permissionService.getCvManagerAuthToken();
-        boolean isSuperUser = permissionService.isSuperUser();
-        boolean isOperator = isSuperUser || !authToken.getQualifiedOrgList(UserRole.OPERATOR).isEmpty();
-        boolean isAdmin = isSuperUser || !authToken.getQualifiedOrgList(UserRole.ADMIN).isEmpty();
+        String userEmail = permissionService.getCvManagerAuthToken().getEmail();
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
         List<UserEmailNotificationDto> subscriptions = emailService.getAllEmailSubscriptionOptionsForUser(
-                authToken.getEmail(),
-                isOperator, isAdmin);
-        return new EmailSubscriptionGetResponse(subscriptions, authToken.getEmail());
+                userEmail, emailService.getOrgRolesForUser(userEmail, isSuperUser), isSuperUser);
+        return new EmailSubscriptionGetResponse(subscriptions, userEmail);
     }
 
     @Operation(summary = "Update email subscription preferences", description = "Update the user's email subscription preferences")
@@ -70,12 +64,9 @@ public class SubscriptionController {
     public void updateEmailSubscriptions(
             @Valid @RequestBody List<UserEmailNotificationDto> requestedSubscriptions) {
 
-        CvManagerAuthToken authToken = permissionService.getCvManagerAuthToken();
-        boolean isSuperUser = permissionService.isSuperUser();
-        boolean isOperator = isSuperUser || !authToken.getQualifiedOrgList(UserRole.OPERATOR).isEmpty();
-        boolean isAdmin = isSuperUser || !authToken.getQualifiedOrgList(UserRole.ADMIN).isEmpty();
-        emailService.updateEmailSubscriptions(authToken.getEmail(), isOperator, isAdmin, requestedSubscriptions);
-
-        return;
+        String userEmail = permissionService.getCvManagerAuthToken().getEmail();
+        boolean isSuperUser = emailService.isSuperUser(userEmail);
+        emailService.updateEmailSubscriptions(userEmail, emailService.getOrgRolesForUser(userEmail, isSuperUser),
+                isSuperUser, requestedSubscriptions);
     }
 }

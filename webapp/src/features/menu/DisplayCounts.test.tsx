@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import DisplayCounts from './DisplayCounts'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -23,7 +23,7 @@ const mockQueryResult = <T,>(result: T): ReturnType<typeof useGetRsuCountsQuery>
   result as unknown as ReturnType<typeof useGetRsuCountsQuery>
 
 const successCountsQuery = {
-  data: [
+  currentData: [
     {
       message_type: 'BSM',
       rsu_ip: '10.0.0.11',
@@ -90,14 +90,12 @@ it('should take a snapshot', () => {
               countsStartDate: new Date('2024-04-09T00:00:00Z'),
               countsEndDate: new Date('2024-04-10T00:00:00Z'),
               countsMsgType: 'BSM' as MessageType,
-              display: 'displayCounts',
-              mapMenuSelection: ['Display Message Counts'],
             },
           },
           user: {
             value: {
               organization: {
-                organization: 'Test Org',
+                name: 'Test Org',
               },
             },
           },
@@ -133,14 +131,12 @@ it('shows the Intersection API ProblemDetail when message counts fail', () => {
               countsStartDate: new Date('2024-04-09T00:00:00Z'),
               countsEndDate: new Date('2024-04-10T00:00:00Z'),
               countsMsgType: 'BSM' as MessageType,
-              display: 'displayCounts',
-              mapMenuSelection: ['Display Message Counts'],
             },
           },
           user: {
             value: {
               organization: {
-                organization: 'Test Org',
+                name: 'Test Org',
               },
             },
           },
@@ -154,4 +150,51 @@ it('shows the Intersection API ProblemDetail when message counts fail', () => {
   expect(screen.getByRole('alert')).toHaveTextContent(
     'The message counts query ran out of memory. Please select a shorter time range.'
   )
+})
+
+const renderCounts = (organizationName?: string) => render(
+  <ThemeProvider theme={testTheme}>
+    <Provider store={setupStore({ user: { value: { organization: { name: organizationName } } } })}>
+      <DisplayCounts />
+    </Provider>
+  </ThemeProvider>
+)
+
+it('sorts RSU addresses and ingest counts in both directions', () => {
+  const first = successCountsQuery.currentData[0]
+  mockUseGetRsuCountsQuery.mockReturnValue(mockQueryResult({
+    ...successCountsQuery,
+    currentData: [
+      { ...first, rsu_ip: '10.0.0.10', ode_input_count: 2 },
+      { ...first, rsu_ip: '10.0.0.2', ode_input_count: 100 },
+    ],
+  }))
+  renderCounts('Test Org')
+  const table = within(screen.getByRole('table', { name: 'Fleet message counts' }))
+  const rowIps = () => table.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
+
+  const rsu = table.getByRole('button', { name: 'RSU' })
+  fireEvent.click(rsu)
+  expect(rowIps()).toEqual(['10.0.0.2', '10.0.0.10'])
+  fireEvent.click(rsu)
+  expect(rowIps()).toEqual(['10.0.0.10', '10.0.0.2'])
+
+  const ingested = table.getByRole('button', { name: 'Ingested' })
+  fireEvent.click(ingested)
+  expect(rowIps()).toEqual(['10.0.0.10', '10.0.0.2'])
+  fireEvent.click(ingested)
+  expect(rowIps()).toEqual(['10.0.0.2', '10.0.0.10'])
+})
+
+it('keeps current counts visible while refreshing the same query', () => {
+  mockUseGetRsuCountsQuery.mockReturnValue(mockQueryResult({ ...successCountsQuery, isFetching: true }))
+  renderCounts('Test Org')
+  expect(screen.getByText('10.0.0.11')).toBeVisible()
+  expect(screen.queryByText('Loading message counts')).not.toBeInTheDocument()
+})
+
+it('prompts for an organization before showing counts', () => {
+  mockUseGetRsuCountsQuery.mockReturnValue(mockQueryResult({}))
+  renderCounts()
+  expect(screen.getByText('Select an organization to view counts')).toBeVisible()
 })

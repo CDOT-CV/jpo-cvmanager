@@ -1,4 +1,3 @@
-import React from 'react'
 import MaterialTable, {
   Action,
   Column,
@@ -9,13 +8,15 @@ import MaterialTable, {
   QueryResult,
 } from '@material-table/core'
 import { makeStyles } from '@mui/styles'
+import React from 'react'
 
+import { alpha, Box, Button, Tooltip, Typography, useTheme } from '@mui/material'
 import '../features/adminRsuTab/Admin.css'
-import { alpha, Tooltip, useTheme, Button, Typography, Box } from '@mui/material'
 import AddCircleOutline from '@mui/icons-material/AddCircleOutline'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import Refresh from '@mui/icons-material/Refresh'
+import { mapPanelTableFrameSx, mapPanelTableSortSx, mapPanelTableSx } from '../styles/map-panel-table'
 
 interface AdminTableProps {
   actions: (Action<any> | ((row: any) => Action<any>))[]
@@ -26,6 +27,7 @@ interface AdminTableProps {
   editable?: any
   selection?: boolean
   tableLayout?: 'auto' | 'fixed'
+  mapPanelStyle?: boolean
   pageSizeOptions?: any
   search?: boolean
   toolbar?: boolean
@@ -91,7 +93,7 @@ const getActionIcon = (title: string) => {
 export const buildAdminTableQueryParams = (
   query,
   columns,
-  organization: string | undefined,
+  organization: number | undefined,
   orderByDefault: string,
   orderDirectionDefault: string = 'asc'
 ) => {
@@ -116,7 +118,7 @@ export const buildAdminTableQueryParams = (
     size: query.pageSize,
     sort: `${orderBy},${orderDirection}`,
     search: query.search || '',
-    organization: organization || '', // Add organization parameter
+    organization: organization || -1, // Add organization parameter
   }
   return params
 }
@@ -226,6 +228,18 @@ const AdminTable = (props: AdminTableProps) => {
         '& .MuiTableRow-root:empty': {
           display: 'none',
         },
+        ...(props.mapPanelStyle && {
+          // Material Table renders pagination in its own table outside the frame.
+          '& .MuiTable-root:has(thead)': {
+            ...mapPanelTableSx,
+            ...mapPanelTableFrameSx,
+            ...mapPanelTableSortSx,
+            borderCollapse: 'separate',
+            borderSpacing: 0,
+            overflow: 'hidden',
+            '& .MuiTableSortLabel-root + span:empty': { display: 'none' },
+          },
+        }),
       }}
       className="admin-table"
     >
@@ -242,16 +256,17 @@ const AdminTable = (props: AdminTableProps) => {
         tableRef={props.tableRef}
         options={{
           selection: props.selection === undefined ? true : props.selection,
+          ...(props.mapPanelStyle && { draggable: false }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
           tableLayout: props.tableLayout === undefined ? 'fixed' : props.tableLayout,
           rowStyle: (rowData) => ({
             overflowWrap: 'break-word',
-            border: `1px solid ${alpha(theme.palette.divider, 0.1)}`,
+            ...(props.mapPanelStyle ? {} : { border: `1px solid ${alpha(theme.palette.divider, 0.1)}` }),
             backgroundColor: isMissingOrganizations(rowData) ? theme.palette.custom.tableErrorBackground : 'inherit',
           }),
           headerStyle: {
-            backgroundColor: theme.palette.background.paper,
+            backgroundColor: props.mapPanelStyle ? theme.palette.custom.tableHeaderBackground : theme.palette.background.paper,
           },
           pageSize: props.defaultPageSize ?? 25,
           pageSizeOptions: props.pageSizeOptions === undefined ? [5, 25, 50, 100] : props.pageSizeOptions,

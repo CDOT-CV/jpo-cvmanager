@@ -1,6 +1,9 @@
-fastapi==0.110.0
-pydantic==2.6.2
-uvicorn==0.27.1
+fastapi==0.165.0
+# OpenTelemetry 1.46.0 broke FastAPI's positional get_logger arguments.
+opentelemetry-api==1.46.1
+pydantic==2.14.4
+starlette==1.10.0
+uvicorn==0.55.0
 aiofiles==24.1.0
 google-cloud-storage==2.14.0
 python-dateutil==2.8.2

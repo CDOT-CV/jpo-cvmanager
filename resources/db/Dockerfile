@@ -1,4 +1,4 @@
-FROM flyway/flyway:10-alpine
+FROM flyway/flyway:13.13.0-alpine
 
 # Create a non-root user to run Flyway migrations
 RUN addgroup -S flyway && adduser -S -G flyway flyway \

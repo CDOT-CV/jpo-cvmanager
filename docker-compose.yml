@@ -27,9 +27,6 @@ services:
       MONGO_DB_URI: ${MONGO_DB_URI:-mongodb://${MONGO_READ_WRITE_USER:-ode}:${MONGO_READ_WRITE_PASS:-replace_me}@${DB_HOST_IP:-mongo}:${DB_HOST_PORT:-27017}/?directConnection=true&authSource=admin}
       MONGO_DB_NAME: ${CM_DATABASE_NAME:-CV}
 
-      WZDX_API_KEY: ${WZDX_API_KEY}
-      WZDX_ENDPOINT: ${WZDX_ENDPOINT}
-
       ENABLE_ERROR_EMAILS: ${ENABLE_ERROR_EMAILS:-false}
       IAPI_ENDPOINT: ${IAPI_ENDPOINT:-http://localhost:8089}
       KC_SA_CLIENT_ID: ${KEYCLOAK_SA_PYTHON_API_CLIENT_ID:-sa_cvmanager_python_api}
@@ -189,7 +186,7 @@ services:
     profiles:
       - basic
       - cvmanager_postgres
-    image: flyway/flyway:10-alpine
+    image: flyway/flyway:13.13.0-alpine
     command: migrate
     volumes:
       - ./resources/db/migration:/flyway/sql

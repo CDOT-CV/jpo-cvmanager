@@ -26,7 +26,7 @@ import { RootState } from '../store'
 import toast from 'react-hot-toast'
 import { RsuDsrcFwdConfigs, RsuMsgFwdConfigSingle } from '../models/RsuApi'
 
-const SnmpwalkMenu = () => {
+const SnmpwalkMenu = ({ rsuIp: retainedRsuIp }: { rsuIp?: string }) => {
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
   const store = useStore<RootState>()
 
@@ -43,7 +43,8 @@ const SnmpwalkMenu = () => {
   const transmitRows = msgFwdConfig.rsuXmitMsgFwdingTable ?? {}
   const isConfigEmpty = [legacyRows, receiveRows, transmitRows].every((rows) => Object.keys(rows).length === 0)
 
-  const rsuIp = useSelector(selectRsuIpv4)
+  const liveRsuIp = useSelector(selectRsuIpv4)
+  const rsuIp = retainedRsuIp ?? liveRsuIp
   const writeUnavailable = useSelector((state: RootState) => forwardingUnavailableReason(state, [rsuIp], 'write'))
   const refreshUnavailable = useSelector((state: RootState) => forwardingUnavailableReason(state, [rsuIp], 'live'))
 

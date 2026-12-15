@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,23 +15,28 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import us.dot.its.jpo.geojsonconverter.DateJsonMapper;
 import us.dot.its.jpo.ode.api.models.CountType;
 import us.dot.its.jpo.ode.api.models.MessageCount;
 import us.dot.its.jpo.ode.api.models.PrometheusResponse;
 import us.dot.its.jpo.ode.api.models.PrometheusResponse.PrometheusResult;
+import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
+import us.dot.its.jpo.ode.api.repositories.OrganizationRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuRepository;
 import us.dot.its.jpo.ode.api.services.PrometheusService;
 import us.dot.its.jpo.ode.api.services.RsuManagementService;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class CountsRepositoryImpl implements CountsRepository {
 
     private final PrometheusService prometheusService;
     private final RsuRepository rsuRepository;
+    private final OrganizationRepository organizationRepository;
     private final ObjectMapper jsonMapper = DateJsonMapper.getInstance()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
@@ -40,10 +46,6 @@ public class CountsRepositoryImpl implements CountsRepository {
     private static final String METRIC_LABEL_TOPIC = "topic";
     private static final String METRIC_LABEL_RSU_IP = "rsu_ip";
 
-    public CountsRepositoryImpl(PrometheusService prometheusService, RsuRepository rsuRepository) {
-        this.prometheusService = prometheusService;
-        this.rsuRepository = rsuRepository;
-    }
 
     @Override
     public List<MessageCount> getRsuMessageCounts(String rsuIp, List<String> messages, Long startTime, Long endTime) {
@@ -88,7 +90,7 @@ public class CountsRepositoryImpl implements CountsRepository {
             String requestedType = messageType == null ? "" : messageType.toUpperCase();
             Map<String, MessageCount> rsuCountsMap = new HashMap<>();
 
-            queryOrganizationCounts(organization, requestedType, startTime, endTime, rsuIpToRoadMap, rsuCountsMap);
+            queryOrganizationCounts(requestedType, startTime, endTime, rsuIpToRoadMap, rsuCountsMap);
 
             for (Map.Entry<String, String> entry : rsuIpToRoadMap.entrySet()) {
                 String key = entry.getKey() + "_" + requestedType;
@@ -105,7 +107,7 @@ public class CountsRepositoryImpl implements CountsRepository {
         return allCounts;
     }
 
-    private void queryOrganizationCounts(String organization, String requestedType, Long startTime, Long endTime,
+    private void queryOrganizationCounts(String requestedType, Long startTime, Long endTime,
             Map<String, String> rsuIpToRoadMap, Map<String, MessageCount> rsuCountsMap) {
         try {
             String rsuIps = String.join("|", rsuIpToRoadMap.keySet());
@@ -116,7 +118,7 @@ public class CountsRepositoryImpl implements CountsRepository {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error querying Prometheus for organization {}: {}", organization, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to load message counts from Prometheus.", e);
         }
     }
 
@@ -209,7 +211,7 @@ public class CountsRepositoryImpl implements CountsRepository {
     private List<PrometheusResult> prometheusResults(String response) throws JsonProcessingException {
         PrometheusResponse prometheusResponse = jsonMapper.readValue(response, PrometheusResponse.class);
         if (!prometheusResponse.isSuccess()) {
-            return List.of();
+            throw new IllegalStateException("Prometheus returned an unsuccessful query response");
         }
         return prometheusResponse.getResults();
     }
@@ -223,8 +225,10 @@ public class CountsRepositoryImpl implements CountsRepository {
     }
 
     Map<String, String> getOrganizationRsuIps(String organization) {
+        Organization org = organizationRepository.findByName(organization)
+                .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + organization));
         Map<String, String> rsuIpToRoadMap = new HashMap<>();
-        List<Rsu> rsus = rsuRepository.findAllByOrganization(organization, null, Pageable.unpaged()).getContent();
+        List<Rsu> rsus = rsuRepository.findAllByOrganization(org, null, Pageable.unpaged()).getContent();
         for (Rsu rsu : rsus) {
             if (rsu.getIpv4Address() != null) {
                 String road = rsu.getPrimaryRoute() != null ? rsu.getPrimaryRoute() : "Unknown";

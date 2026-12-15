@@ -174,5 +174,5 @@ mvn -f services/intersection-api/snmp/pom.xml clean verify
 
 - Use `install` for a separate local application build.
 - Tests use local SNMPv3 agents; no physical device is required.
-- Docker interoperability tests use a Net-SNMP agent.
+- Docker interoperability tests use a Net-SNMP agent on JDK 25, compiling with the same Java 22 release target.
 - CI includes SonarCloud analysis and coverage.
