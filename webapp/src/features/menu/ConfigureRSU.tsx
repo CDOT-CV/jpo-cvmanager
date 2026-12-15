@@ -87,14 +87,17 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   }
   const liveRsu = useSelector(selectSelectedRsu)
   const liveConfigList = useSelector(selectConfigList)
-  const lastSelection = useRef({ rsu: liveRsu, configList: liveConfigList })
+  const liveExcludedConfigList = useSelector(selectExcludedConfigList)
+  const lastSelection = useRef({ rsu: liveRsu, configList: liveConfigList, excludedConfigList: liveExcludedConfigList })
 
   useLayoutEffect(() => {
-    if (!exiting) lastSelection.current = { rsu: liveRsu, configList: liveConfigList }
-  }, [exiting, liveRsu, liveConfigList])
+    if (!exiting)
+      lastSelection.current = { rsu: liveRsu, configList: liveConfigList, excludedConfigList: liveExcludedConfigList }
+  }, [exiting, liveRsu, liveConfigList, liveExcludedConfigList])
 
   const selectedRsu = exiting ? lastSelection.current.rsu : liveRsu
   const selectedConfigList = exiting ? lastSelection.current.configList : liveConfigList
+  const excludedConfigList = (exiting ? lastSelection.current.excludedConfigList : liveExcludedConfigList) ?? []
   const countsStartDate = useSelector(selectCountsStartDate)
   const countsEndDate = useSelector(selectCountsEndDate)
   const rsuIp = selectedRsu?.properties?.ipv4_address
@@ -136,7 +139,6 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   } = useGetAllOrgRsusQuery(organizationId ?? -1, {
     skip: selectedConfigList.length === 0 || organizationId == null || isSuperUser,
   })
-  const excludedConfigList = useSelector(selectExcludedConfigList) ?? []
   const singleOwnershipLoading = !isSuperUser && singleOwnershipFetching
   const multiOwnershipLoading = !isSuperUser && multiOwnershipFetching
   const multiOwnershipFailed = !isSuperUser && multiOwnershipError

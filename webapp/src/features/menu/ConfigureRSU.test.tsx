@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { clearConfig } from '../../generalSlices/configSlice'
 import ConfigureRSU from './ConfigureRSU'
 import SnmpsetMenu from '../../components/SnmpsetMenu'
 import { Provider } from 'react-redux'
@@ -402,6 +403,40 @@ describe('ConfigureRSU multi-RSU ownership', () => {
     expect(excluded).toHaveTextContent('Not selected: owned by other organizations (2)')
     expect(excluded).toHaveTextContent('10.0.0.2 (Other Org)')
     expect(excluded).toHaveTextContent('10.0.0.3')
+  })
+
+  it('keeps the excluded list while the panel closes after the selection is cleared', () => {
+    vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
+      currentData: [{ ip: '10.0.0.1', owner_organization: ORG, owner_organization_id: 1 }],
+      isFetching: false,
+      isError: false,
+    } as any)
+    const store = setupStore({
+      user: {
+        value: {
+          authLoginData: { data: { super_user: false } },
+          organization: { name: ORG, organization: 1, role: 'OPERATOR' },
+        },
+      },
+      config: {
+        value: { configList: ['10.0.0.1'], excludedConfigList: [{ ip: '10.0.0.2', owner_organization: 'Other Org' }] },
+      },
+      rsu: { value: { selectedRsu: null, rsuData: [] } },
+    })
+    const ui = (exiting: boolean) => (
+      <ThemeProvider theme={testTheme}>
+        <Provider store={store}>
+          <ConfigureRSU exiting={exiting} />
+        </Provider>
+      </ThemeProvider>
+    )
+    const { rerender } = render(ui(false))
+    // Menu marks the panel as exiting in the same render that the selection is cleared
+    act(() => {
+      store.dispatch(clearConfig())
+      rerender(ui(true))
+    })
+    expect(screen.getByTestId('excluded-rsus')).toHaveTextContent('10.0.0.2 (Other Org)')
   })
 
   it('does not show the excluded list when nothing was left out', () => {
