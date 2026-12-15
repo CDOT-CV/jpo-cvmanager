@@ -15,6 +15,7 @@ import reducer, {
   setMsgType,
   toggleConfigPointSelect,
 } from './configSlice'
+import { changeOrganization } from './userSlice'
 import RsuApi from '../apis/rsu-api'
 import toast from 'react-hot-toast'
 import RsuFirmwareApi from '../apis/intersections/rsu-firmware-api'
@@ -693,6 +694,62 @@ describe('async thunks', () => {
       expect(selected.value.excludedConfigList).toEqual([{ ip: '10.0.0.2', owner_organization: 'Org 2' }])
       const cleared = reducer(selected, clearConfig())
       expect(cleared.value.excludedConfigList).toEqual([])
+    })
+
+    it('clears the selection and drops an in-flight area lookup when the organization changes', () => {
+      const base = reducer(undefined, { type: 'init' })
+      const pending = reducer(
+        {
+          ...base,
+          value: {
+            ...base.value,
+            configCoordinates: ring,
+            configList: ['10.0.0.9'],
+            excludedConfigList: [{ ip: '10.0.0.8' }],
+          },
+        },
+        geoRsuQuery.pending('req-1', {})
+      )
+      const switched = reducer(pending, changeOrganization(2))
+      expect(switched.loading).toBe(false)
+      expect(switched.value.geometryRequestId).toBeUndefined()
+      expect(switched.value.configCoordinates).toEqual([])
+      expect(switched.value.configList).toEqual([])
+      expect(switched.value.excludedConfigList).toEqual([])
+      // The response for the previous organization arrives after the switch and must not open the bulk panel
+      const late = reducer(
+        switched,
+        geoRsuQuery.fulfilled({ status: 200, body: ['10.0.0.1'], excluded: [] } as any, 'req-1', {})
+      )
+      expect(late.value.configList).toEqual([])
+    })
+
+    it('blames ownership, not the filters, when filtered RSUs belong to another organization', async () => {
+      const api = jest
+        .spyOn(RsuApi, 'postRsuGeo')
+        .mockResolvedValue({ status: 200, body: ['10.0.0.1', '10.0.0.2'] } as any)
+      const { dispatch, getState } = setup(ownership(['10.0.0.1', 'Org 1'], ['10.0.0.2', 'Org 2']))
+      try {
+        await geoRsuQuery({ visibleIps: ['10.0.0.2'] })(dispatch, getState, undefined)
+        expect(toastError).toHaveBeenCalledWith('No RSUs owned by your organization were found in the selected area.', {
+          id: 'rsu-geometry-empty',
+        })
+      } finally {
+        api.mockRestore()
+      }
+    })
+
+    it('says the filters matched nothing when no RSU in the area passes them', async () => {
+      const api = jest.spyOn(RsuApi, 'postRsuGeo').mockResolvedValue({ status: 200, body: ['10.0.0.1'] } as any)
+      const { dispatch, getState } = setup(ownership(['10.0.0.1', 'Org 1']))
+      try {
+        await geoRsuQuery({ visibleIps: ['10.0.0.5'] })(dispatch, getState, undefined)
+        expect(toastError).toHaveBeenCalledWith('No RSUs in the selected area match the current filters.', {
+          id: 'rsu-geometry-empty',
+        })
+      } finally {
+        api.mockRestore()
+      }
     })
 
     it('rejects and tells the user when RSU ownership cannot be verified', async () => {

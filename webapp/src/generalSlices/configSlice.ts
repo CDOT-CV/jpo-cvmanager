@@ -10,7 +10,15 @@ import {
   MessageForwardingResult,
 } from '../models/RsuMessageForwarding'
 import RsuRebootApi from '../apis/intersections/rsu-reboot-api'
-import { selectToken, selectOrganizationName, selectOrganizationId, selectIsSuperUser } from './userSlice'
+import {
+  selectToken,
+  selectOrganizationName,
+  selectOrganizationId,
+  selectIsSuperUser,
+  changeOrganization,
+  changeOrganizationName,
+  logout,
+} from './userSlice'
 import { RootState } from '../store'
 import { rsuApiSlice } from '../features/api/rsuApiSlice'
 import {
@@ -436,11 +444,10 @@ export const geoRsuQuery = createAsyncThunk(
       .filter((ip) => !isOwned(ip))
       .map((ip) => ({ ip, owner_organization: ownerByIp?.get(ip)?.name }))
     if (matches.length === 0 && isLatestRequest()) {
-      const message = visibleIps
-        ? 'No RSUs in the selected area match the current filters.'
-        : ownerByIp
-          ? 'No RSUs owned by your organization were found in the selected area.'
-          : 'No RSUs found in the selected area.'
+      // Ownership comes first: RSUs that matched the filters but belong to another organization are the real reason
+      let message = 'No RSUs found in the selected area.'
+      if (excluded.length > 0) message = 'No RSUs owned by your organization were found in the selected area.'
+      else if (visibleIps) message = 'No RSUs in the selected area match the current filters.'
       toast.error(message, { id: 'rsu-geometry-empty' })
     }
     const result: typeof response & { body: string[]; excluded?: ExcludedConfigRsu[] } = { ...response, body: matches, excluded }
@@ -457,6 +464,15 @@ export const geoRsuQuery = createAsyncThunk(
     },
   }
 )
+
+// Clearing geometryRequestId also invalidates any area lookup still in flight, so its response is ignored
+const clearSelection = (state: { loading: boolean; value: typeof initialState }) => {
+  state.value.geometryRequestId = undefined
+  state.value.configCoordinates = []
+  state.value.configList = []
+  state.value.excludedConfigList = []
+  state.loading = false
+}
 
 export const configSlice = createSlice({
   name: 'config',
@@ -483,11 +499,7 @@ export const configSlice = createSlice({
       state.value.geometryRequestId = undefined
     },
     clearConfig: (state) => {
-      state.value.geometryRequestId = undefined
-      state.value.configCoordinates = []
-      state.value.configList = []
-      state.value.excludedConfigList = []
-      state.loading = false
+      clearSelection(state)
     },
     clearFirmware: (state) => {
       state.value.firmwareUpgradeAvailable = false
@@ -635,6 +647,10 @@ export const configSlice = createSlice({
         if (state.value.geometryRequestId !== action.meta.requestId) return
         state.value.geometryRequestId = undefined
         state.loading = false
+      })
+      // A bulk selection belongs to the organization that made it
+      .addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
+        clearSelection(state)
       })
       .addMatcher(isAnyOf(deleteSnmpSet.pending, deleteSnmpRow.pending), (state) => {
         state.loading = true
