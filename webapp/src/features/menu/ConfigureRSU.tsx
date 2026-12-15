@@ -142,8 +142,8 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
                 {selectedRsu.properties.primary_route} Milepost {selectedRsu.properties.milepost}
               </Typography>
             </Grid2>
-            <Grid2 size={4} justifyContent="flex-start" sx={{ ml: '16px' }}>
-              <Typography fontSize="medium">IPv4: {selectedRsu.properties.ipv4_address}</Typography>
+            <Grid2 size={12} justifyContent="flex-start" sx={{ px: 2 }}>
+              <Typography fontSize="medium" sx={{ whiteSpace: 'nowrap' }}>IPv4: {selectedRsu.properties.ipv4_address}</Typography>
             </Grid2>
           </Grid2>
         </div>

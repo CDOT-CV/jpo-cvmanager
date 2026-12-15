@@ -1573,7 +1573,7 @@ function MapPage() {
                   >
                     <Typography fontSize="medium">{getStatusLabel(selectedOnlineStatus)}</Typography>
                   </Box>
-                  <Typography fontSize="small" sx={{ gridColumn: '1 / -1' }}>{rsuIpv4}</Typography>
+                  <Typography fontSize="small" sx={{ gridColumn: '1 / -1', whiteSpace: 'nowrap' }}>{rsuIpv4}</Typography>
                 </Box>
 
                 {/* Body Section */}
