@@ -52,7 +52,15 @@ const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) }
 const fail = (err: any = 'boom') => ({ unwrap: () => Promise.reject(err) })
 const orgsResult = (n: number) => ok(Array.from({ length: n }, (_, i) => ({ id: i })))
 const rsu = (ip: string, tim = true, snmp = true) => ({ ip, tim_deposit: tim, snmp_monitoring: snmp }) as any
-const ownedRsu = (ip: string, owner = 'Org') => ({ ip, primary_route: 'I-25', milepost: 1, owner_organization: owner })
+// Ownership is decided by id; the name is only shown to the user
+const orgIds: Record<string, number> = { Org: 1, 'Other Org': 3 }
+const ownedRsu = (ip: string, owner = 'Org') => ({
+  ip,
+  primary_route: 'I-25',
+  milepost: 1,
+  owner_organization: owner,
+  owner_organization_id: orgIds[owner],
+})
 const orgRsusResult = (rsus: any[]) => ok(rsus)
 
 const renderComponent = () =>

@@ -84,4 +84,7 @@ public class RsuInfoDto implements Serializable {
 
     @JsonProperty("owner_organization")
     String ownerOrganization;
+
+    @JsonProperty("owner_organization_id")
+    Integer ownerOrganizationId;
 }

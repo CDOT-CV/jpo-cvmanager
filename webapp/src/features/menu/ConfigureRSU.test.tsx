@@ -304,7 +304,11 @@ const renderMultiRsu = (
     currentData:
       isFetching || isError
         ? undefined
-        : Object.entries(owners).map(([ip, owner_organization]) => ({ ip, owner_organization })),
+        : Object.entries(owners).map(([ip, owner_organization]) => ({
+            ip,
+            owner_organization,
+            owner_organization_id: owner_organization === ORG ? 1 : 2,
+          })),
     isFetching,
     isError,
   } as any)
@@ -369,7 +373,7 @@ describe('ConfigureRSU multi-RSU ownership', () => {
 
   it('lists RSUs in the selected area that were not selected because another organization owns them', () => {
     vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
-      currentData: [{ ip: '10.0.0.1', owner_organization: ORG }],
+      currentData: [{ ip: '10.0.0.1', owner_organization: ORG, owner_organization_id: 1 }],
       isFetching: false,
       isError: false,
     } as any)
@@ -424,7 +428,7 @@ it.each([
   vi.mocked(SnmpsetMenu).mockClear()
   // Both RSUs belong to the user's organization, so only develop's role/protocol gate decides
   vi.mocked(useGetAllOrgRsusQuery).mockReturnValue({
-    currentData: ['192.0.2.10', '192.0.2.11'].map((ip) => ({ ip, owner_organization: 'Test Org' })),
+    currentData: ['192.0.2.10', '192.0.2.11'].map((ip) => ({ ip, owner_organization: 'Test Org', owner_organization_id: 1 })),
     isFetching: false,
     isError: false,
   } as any)

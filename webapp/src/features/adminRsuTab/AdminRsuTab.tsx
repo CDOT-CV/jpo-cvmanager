@@ -2,12 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { confirmAlert } from 'react-confirm-alert'
 import { Options } from '../../components/AdminDeletionOptions'
 import AdminTable, { AdminTableAction, buildAdminTableQueryParams, rowAction } from '../../components/AdminTable'
-import {
-  selectIsSuperUser,
-  selectOrganizationId,
-  selectOrganizationName,
-  selectToken,
-} from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId, selectToken } from '../../generalSlices/userSlice'
 import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
 import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
 import RsuStatusDialog from './RsuStatusDialog'
@@ -37,7 +32,6 @@ const AdminRsuTab = () => {
 
   const token = useSelector(selectToken)
   const organizationId = useSelector(selectOrganizationId)
-  const organization = useSelector(selectOrganizationName)
   const isSuperUser = useSelector(selectIsSuperUser)
 
   const tableRef = useRef<any>(null)
@@ -69,8 +63,8 @@ const AdminRsuTab = () => {
   const [selectedRsuIp, setSelectedRsuIp] = useState<string | null>(null)
 
   const isViewerRsu = useCallback(
-    (row: AdminEditRsuFormType) => !isSuperUser && row.owner_organization !== organization,
-    [isSuperUser, organization]
+    (row: AdminEditRsuFormType) => !isSuperUser && row.owner_organization_id !== organizationId,
+    [isSuperUser, organizationId]
   )
 
   const columns = useMemo(

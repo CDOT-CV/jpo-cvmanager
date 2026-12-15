@@ -106,6 +106,7 @@ class RsuControllerTest {
                     Arrays.asList(1),
                     Boolean.TRUE,
                     Boolean.TRUE,
+                    null,
                     null);
 
             RsuInfoDto rsu2 = new RsuInfoDto(
@@ -123,6 +124,7 @@ class RsuControllerTest {
                     Arrays.asList(1),
                     Boolean.TRUE,
                     Boolean.TRUE,
+                    null,
                     null);
 
             List<RsuInfoDto> rsuList = Arrays.asList(rsu1, rsu2);
@@ -218,6 +220,7 @@ class RsuControllerTest {
                     Arrays.asList(1),
                     Boolean.TRUE,
                     Boolean.TRUE,
+                    null,
                     null);
 
             Page<RsuInfoDto> rsuPage = new PageImpl<>(List.of(rsu1), pageable, 1);
@@ -257,6 +260,7 @@ class RsuControllerTest {
                     Arrays.asList(1),
                     Boolean.TRUE,
                     Boolean.TRUE,
+                    null,
                     null);
 
             when(rsuManagementService.getRsuInfo(rsuIp)).thenReturn(rsuInfo);
@@ -632,6 +636,7 @@ class RsuControllerTest {
                         orgsToAdd,
                         true,
                         true,
+                        null,
                         null);
 
                 Rsu mockRsu = new Rsu();
@@ -668,6 +673,7 @@ class RsuControllerTest {
                         orgsToAdd,
                         true,
                         true,
+                        null,
                         null);
 
                 when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
@@ -704,6 +710,7 @@ class RsuControllerTest {
                     orgsToAdd,
                     true,
                     true,
+                    null,
                     null);
 
             assertThrows(
@@ -730,6 +737,7 @@ class RsuControllerTest {
                     orgsToAdd,
                     true,
                     true,
+                    null,
                     null);
 
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
@@ -761,6 +769,7 @@ class RsuControllerTest {
                     null,
                     true,
                     true,
+                    null,
                     null);
 
             ResponseStatusException exception = assertThrows(

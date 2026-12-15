@@ -346,8 +346,8 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
       return
     }
 
-    const ownedRsus = orgRsus.filter((rsu) => rsu.owner_organization === selectedOrgName)
-    const nonOwnedRsus = orgRsus.filter((rsu) => rsu.owner_organization !== selectedOrgName)
+    const ownedRsus = orgRsus.filter((rsu) => rsu.owner_organization_id === selectedOrgId)
+    const nonOwnedRsus = orgRsus.filter((rsu) => rsu.owner_organization_id !== selectedOrgId)
     const details = () => <OrgRsuChangeDetails ownedRsus={ownedRsus} nonOwnedRsus={nonOwnedRsus} />
 
     if (ownedRsus.length === 0) {
@@ -396,7 +396,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const handleOrgTimDepositChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    return confirmOrgRsuOptionChange(
+    confirmOrgRsuOptionChange(
       `${actionLabel} TIM Deposit`,
       { tim_deposit: newValue },
       `${newValue ? 'Enabling' : 'Disabling'} TIM Deposit...`,
@@ -407,7 +407,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const handleOrgSnmpMonitoringChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    return confirmOrgRsuOptionChange(
+    confirmOrgRsuOptionChange(
       `${actionLabel} SNMP Monitoring`,
       { snmp_monitoring: newValue },
       `${newValue ? 'Enabling' : 'Disabling'} SNMP Monitoring...`,
@@ -483,7 +483,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgTimDepositChange(true).catch(() => toast.error('Failed to update RSUs'))
+                handleOrgTimDepositChange(true)
               }}
             >
               Enable TIM Deposit
@@ -494,7 +494,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgTimDepositChange(false).catch(() => toast.error('Failed to update RSUs'))
+                handleOrgTimDepositChange(false)
               }}
             >
               Disable TIM Deposit
@@ -505,7 +505,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgSnmpMonitoringChange(true).catch(() => toast.error('Failed to update RSUs'))
+                handleOrgSnmpMonitoringChange(true)
               }}
             >
               Enable SNMP Monitoring
@@ -516,7 +516,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
               size="small"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOrgSnmpMonitoringChange(false).catch(() => toast.error('Failed to update RSUs'))
+                handleOrgSnmpMonitoringChange(false)
               }}
             >
               Disable SNMP Monitoring

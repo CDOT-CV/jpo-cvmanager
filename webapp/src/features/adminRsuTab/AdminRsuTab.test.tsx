@@ -31,8 +31,9 @@ vi.mock('../../components/AdminTable', async (importOriginal) => {
 })
 
 const ORG = 'Owner Org'
-const ownedRow = { ip: '10.0.0.1', owner_organization: ORG } as any
-const viewerRow = { ip: '10.0.0.2', owner_organization: 'Other Org' } as any
+const ORG_ID = 1
+const ownedRow = { ip: '10.0.0.1', owner_organization: ORG, owner_organization_id: ORG_ID } as any
+const viewerRow = { ip: '10.0.0.2', owner_organization: 'Other Org', owner_organization_id: 2 } as any
 
 const renderTab = (superUser = false) =>
   render(
@@ -42,7 +43,7 @@ const renderTab = (superUser = false) =>
           user: {
             value: {
               authLoginData: { token: 'testToken', data: { super_user: superUser } },
-              organization: { name: ORG },
+              organization: { name: ORG, organization: ORG_ID },
             },
           },
         })}
@@ -90,6 +91,12 @@ describe('AdminRsuTab owner-only row actions', () => {
     expect(resolveRowAction('Edit RSU', viewerRow).hidden).toBe(true)
     expect(resolveRowAction('Delete RSU', viewerRow).hidden).toBe(true)
     expect(tableProps.selectionProps(viewerRow)).toEqual({ disabled: true })
+  })
+
+  it('decides ownership by organization id, not by name', () => {
+    const sameNameOtherOrg = { ip: '10.0.0.3', owner_organization: ORG, owner_organization_id: 99 } as any
+    expect(resolveRowAction('Edit RSU', sameNameOtherOrg).hidden).toBe(true)
+    expect(tableProps.selectionProps(sameNameOtherOrg)).toEqual({ disabled: true })
   })
 
   it('shows edit and delete for RSUs owned by the current organization', () => {

@@ -272,6 +272,7 @@ class RsuManagementServiceTest {
                 Arrays.asList(1, 2),
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(mockRsu);
@@ -419,6 +420,7 @@ class RsuManagementServiceTest {
                 Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null);
         RsuInfoDto dto2 = new RsuInfoDto(
                 null,
@@ -435,6 +437,7 @@ class RsuManagementServiceTest {
                 Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null);
 
         when(rsuRepository.findAllByOrganization(testOrg, search, pageable)).thenReturn(rsuPage);
@@ -561,6 +564,7 @@ class RsuManagementServiceTest {
                 List.of(1, 2),
                 Boolean.TRUE,
                 Boolean.FALSE,
+                null,
                 null);
 
         Rsu rsu = new Rsu();
@@ -662,6 +666,7 @@ class RsuManagementServiceTest {
                 Arrays.asList(1),
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);

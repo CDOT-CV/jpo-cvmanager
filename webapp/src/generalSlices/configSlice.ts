@@ -412,13 +412,15 @@ export const geoRsuQuery = createAsyncThunk(
     }
 
     // Superusers can see every RSU, so only other users need the ownership check
-    let ownerByIp: Map<string, string> | undefined
+    let ownerByIp: Map<string, { id: number; name: string }> | undefined
+    const organizationId = selectOrganizationId(currentState)
     if (!selectIsSuperUser(currentState)) {
-      const organizationId = selectOrganizationId(currentState) ?? -1
-      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllOrgRsus.initiate(organizationId))
+      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllOrgRsus.initiate(organizationId ?? -1))
       try {
         const orgRsus = await ownershipQuery.unwrap()
-        ownerByIp = new Map(orgRsus.map((rsu) => [rsu.ip, rsu.owner_organization]))
+        ownerByIp = new Map(
+          orgRsus.map((rsu) => [rsu.ip, { id: rsu.owner_organization_id, name: rsu.owner_organization }])
+        )
       } catch {
         return reject('Failed to verify RSU ownership')
       } finally {
@@ -428,11 +430,11 @@ export const geoRsuQuery = createAsyncThunk(
 
     const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
     const inArea = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
-    const isOwned = (ip: string) => !ownerByIp || ownerByIp.get(ip) === organization
+    const isOwned = (ip: string) => !ownerByIp || ownerByIp.get(ip)?.id === organizationId
     const matches = inArea.filter(isOwned)
     const excluded: ExcludedConfigRsu[] = inArea
       .filter((ip) => !isOwned(ip))
-      .map((ip) => ({ ip, owner_organization: ownerByIp?.get(ip) }))
+      .map((ip) => ({ ip, owner_organization: ownerByIp?.get(ip)?.name }))
     if (matches.length === 0 && isLatestRequest()) {
       const message = visibleIps
         ? 'No RSUs in the selected area match the current filters.'

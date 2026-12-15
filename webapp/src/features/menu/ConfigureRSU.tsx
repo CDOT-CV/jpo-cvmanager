@@ -14,7 +14,7 @@ import Typography from '@mui/material/Typography'
 import { selectSelectedRsu, selectRsu, forwardingUnavailableReason, legacyForwardingIps } from '../../generalSlices/rsuSlice'
 import { clearConfig, selectConfigList, selectExcludedConfigList } from '../../generalSlices/configSlice'
 import { selectCountsEndDate, selectCountsStartDate } from './menuSlice'
-import { selectIsSuperUser, selectOrganizationId, selectOrganizationName } from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
 import { useGetRsuQuery, useGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../../components/css/SnmpwalkMenu.css'
 import { RootState } from '../../store'
@@ -121,7 +121,6 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
     () => buildRsuCountTableRows(messageTypes, rsuMessageCounts),
     [messageTypes, rsuMessageCounts]
   )
-  const organization = useSelector(selectOrganizationName)
   const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = !!useSelector(selectIsSuperUser)
 
@@ -142,20 +141,24 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   const multiOwnershipLoading = !isSuperUser && multiOwnershipFetching
   const multiOwnershipFailed = !isSuperUser && multiOwnershipError
 
-  const singleRsuIsOwnerOrg = isSuperUser || (!!rsuDetail && rsuDetail.owner_organization === organization)
-  const multiRsuIsOwnerOrg =
-    isSuperUser ||
-    (!!orgRsus &&
-      selectedConfigList.every((ip) => orgRsus.find((r) => r.ip === ip)?.owner_organization === organization))
-  const multiRsuOwnerOrgs = orgRsus
-    ? [
-        ...new Set(
-          selectedConfigList
-            .map((ip) => orgRsus.find((r) => r.ip === ip)?.owner_organization)
-            .filter((org): org is string => !!org && org !== organization)
-        ),
-      ].join(', ') || undefined
-    : undefined
+  const singleRsuIsOwnerOrg =
+    isSuperUser || (!!rsuDetail && rsuDetail.owner_organization_id === organizationId)
+  const orgRsuByIp = useMemo(() => new Map(orgRsus?.map((rsu) => [rsu.ip, rsu])), [orgRsus])
+  const { multiRsuIsOwnerOrg, multiRsuOwnerOrgs } = useMemo(() => {
+    if (isSuperUser) return { multiRsuIsOwnerOrg: true, multiRsuOwnerOrgs: undefined }
+    if (!orgRsus) return { multiRsuIsOwnerOrg: false, multiRsuOwnerOrgs: undefined }
+    const selected = selectedConfigList.map((ip) => orgRsuByIp.get(ip))
+    const otherOwners = new Set(
+      selected
+        .filter((rsu) => !!rsu && rsu.owner_organization_id !== organizationId)
+        .map((rsu) => rsu!.owner_organization)
+        .filter((name) => !!name)
+    )
+    return {
+      multiRsuIsOwnerOrg: selected.every((rsu) => rsu?.owner_organization_id === organizationId),
+      multiRsuOwnerOrgs: [...otherOwners].join(', ') || undefined,
+    }
+  }, [isSuperUser, orgRsus, orgRsuByIp, selectedConfigList, organizationId])
 
   return (
     <Paper

@@ -110,7 +110,12 @@ describe('AdminEditRsu', () => {
 describe('AdminEditRsu ownership guard', () => {
   const renderEditPage = (ownerOrganization: string, superUser = false) => {
     mocks.loading = false
-    mocks.rsu = { ...rsuInfo, owner_organization: ownerOrganization }
+    const ownerIds: Record<string, number> = { 'Org One': 101, 'Org Two': 202 }
+    mocks.rsu = {
+      ...rsuInfo,
+      owner_organization: ownerOrganization,
+      owner_organization_id: ownerIds[ownerOrganization],
+    }
     mocks.allowed = allowedSelections
     render(
       <ThemeProvider theme={testTheme}>

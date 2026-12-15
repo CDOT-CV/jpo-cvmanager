@@ -647,7 +647,13 @@ describe('async thunks', () => {
     const ownership =
       (...owners: [string, string][]) =>
       () =>
-        Promise.resolve(owners.map(([ip, owner_organization]) => ({ ip, owner_organization })))
+        Promise.resolve(
+          owners.map(([ip, owner_organization]) => ({
+            ip,
+            owner_organization,
+            owner_organization_id: owner_organization === 'Org 1' ? 1 : 2,
+          }))
+        )
     let toastError: jest.SpyInstance
 
     beforeEach(() => {

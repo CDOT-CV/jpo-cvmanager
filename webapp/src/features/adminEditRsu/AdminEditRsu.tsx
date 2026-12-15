@@ -28,7 +28,7 @@ import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
 import { useOrganizationNameOptions } from '../../hooks/useOrganizationNameOptions'
-import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
 
 export type AdminEditRsuFormType = {
   orig_ip: string
@@ -50,6 +50,7 @@ export type AdminEditRsuFormType = {
   tim_deposit: boolean
   snmp_monitoring: boolean
   owner_organization: string
+  owner_organization_id: number
 }
 
 const AdminEditRsu = () => {
@@ -61,7 +62,7 @@ const AdminEditRsu = () => {
   const [patchRsu, { isLoading: isPatchingRsu }] = usePatchRsuMutation()
   const allowedOrganizations = useOrganizationNameOptions(rsuAllowedSelections?.organizations ?? [])
 
-  const organization = useSelector(selectOrganizationName)
+  const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = useSelector(selectIsSuperUser)
 
   const [open, setOpen] = useState(true)
@@ -95,6 +96,7 @@ const AdminEditRsu = () => {
           tim_deposit: rsuInfo.tim_deposit ?? false,
           snmp_monitoring: rsuInfo.snmp_monitoring ?? false,
           owner_organization: rsuInfo.owner_organization,
+          owner_organization_id: rsuInfo.owner_organization_id,
         }
       : undefined,
   })
@@ -193,7 +195,7 @@ const AdminEditRsu = () => {
     }
   }
 
-  const canEdit = isSuperUser || rsuInfo?.owner_organization === organization
+  const canEdit = isSuperUser || rsuInfo?.owner_organization_id === organizationId
   const isLoading = isLoadingRsu || (canEdit && isLoadingAllowedSelections)
 
   return (
