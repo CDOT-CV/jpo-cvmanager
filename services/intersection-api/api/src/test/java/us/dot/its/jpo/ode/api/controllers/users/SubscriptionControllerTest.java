@@ -106,11 +106,11 @@ public class SubscriptionControllerTest {
     class GetAllSubscriptions {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             // Spring Security filter runs before argument binding; unauthenticated → 403
             mockMvc.perform(get("/users/subscriptions/email-subscriptions"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -195,13 +195,13 @@ public class SubscriptionControllerTest {
     class UpdateAllSubscriptions {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
-            // Spring Security filter runs before argument binding; unauthenticated → 403
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
+            // Spring Security filter runs before argument binding; unauthenticated → 401
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSubscriptionsList)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test

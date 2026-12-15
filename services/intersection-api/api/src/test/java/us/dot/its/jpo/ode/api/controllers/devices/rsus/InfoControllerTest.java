@@ -149,9 +149,9 @@ class InfoControllerTest {
     }
 
     @Test
-    void getRsuInfo_Unauthenticated_ReturnsForbidden() throws Exception {
+    void getRsuInfo_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/devices/rsus/info")
                 .header("Organization", "TestOrg"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 }

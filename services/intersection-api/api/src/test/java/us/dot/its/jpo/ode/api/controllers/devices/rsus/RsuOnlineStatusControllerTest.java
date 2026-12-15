@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import us.dot.its.jpo.ode.api.TestcontainersConfiguration;
 import us.dot.its.jpo.ode.api.models.rsu.LastOnlineDto;
@@ -31,6 +32,7 @@ import us.dot.its.jpo.ode.api.services.RsuOnlineStatusService;
 @ActiveProfiles("integration-test")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@WithMockUser
 class RsuOnlineStatusControllerTest {
     @Autowired
     private MockMvc mockMvc;
