@@ -396,7 +396,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const handleOrgTimDepositChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    confirmOrgRsuOptionChange(
+    void confirmOrgRsuOptionChange(
       `${actionLabel} TIM Deposit`,
       { tim_deposit: newValue },
       `${newValue ? 'Enabling' : 'Disabling'} TIM Deposit...`,
@@ -407,7 +407,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const handleOrgSnmpMonitoringChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    confirmOrgRsuOptionChange(
+    void confirmOrgRsuOptionChange(
       `${actionLabel} SNMP Monitoring`,
       { snmp_monitoring: newValue },
       `${newValue ? 'Enabling' : 'Disabling'} SNMP Monitoring...`,
