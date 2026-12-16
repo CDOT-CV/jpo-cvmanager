@@ -150,7 +150,7 @@ const DisplayCounts = () => {
         {!errorMessage && longRange && (
           <Alert severity="warning">Time ranges longer than seven days may take longer to load.</Alert>
         )}
-        <TableContainer sx={{ ...mapPanelTableFrameSx, overflow: 'auto', minHeight: 0 }}>
+        <TableContainer sx={{ ...mapPanelTableFrameSx, overflowX: 'hidden', overflowY: 'auto', minHeight: 0 }}>
           <Table
             size="small"
             stickyHeader
@@ -158,6 +158,8 @@ const DisplayCounts = () => {
             sx={{
               ...mapPanelTableSx,
               ...mapPanelTableSortSx,
+              tableLayout: 'auto',
+              '& .MuiTableSortLabel-icon': { ...mapPanelTableSortSx['& .MuiTableSortLabel-icon'], position: 'static' },
             }}
           >
             <TableHead>
@@ -178,7 +180,7 @@ const DisplayCounts = () => {
             <TableBody>
               {sortedCountList.map(({ key, rsu, road, odeInputCount, odeOutputCount }) => (
                 <TableRow key={key} hover>
-                  <TableCell align="center">{rsu}</TableCell>
+                  <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>{rsu}</TableCell>
                   <TableCell align="center">{road}</TableCell>
                   <TableCell align="center" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatCount(odeInputCount)}</TableCell>
                   <TableCell align="center" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatCount(odeOutputCount)}</TableCell>
