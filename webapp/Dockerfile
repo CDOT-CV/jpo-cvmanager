@@ -1,8 +1,6 @@
 # Build React App With Node 
 FROM node:24-alpine3.23 AS builder
 
-RUN apk upgrade --no-cache
-
 # Set working directory
 WORKDIR /app
 
@@ -89,10 +87,12 @@ FROM nginxinc/nginx-unprivileged:1.30.5-alpine3.24-slim
 
 USER root
 
+# Upgrade OS packages for musl CVE-2026-107891 and zlib CVE-2026-85091.
+RUN apk upgrade --no-cache
+
 # Upgrade nginx to 1.30.7 for CVE-2026-121810, CVE-2026-123007 and CVE-2026-123633.
-# Remove the nginx install once the base image ships 1.30.7 or later.
-# apk upgrade picks up fixes for the other OS packages (musl, zlib, busybox, openssl).
-RUN apk add --no-cache 'nginx>=1.30.7' && apk upgrade --no-cache && rm -f /etc/nginx/nginx.conf.apk-new
+# Remove once the base image ships 1.30.7 or later.
+RUN apk add --no-cache 'nginx>=1.30.7' && rm -f /etc/nginx/nginx.conf.apk-new
 
 # Set working directory
 WORKDIR /usr/share/nginx/html
