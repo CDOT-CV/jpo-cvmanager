@@ -11,10 +11,15 @@ import { useTheme } from '@mui/material'
 import { MapPanelTransition } from './MapPanelTransition'
 import { selectIsOperatorOrAbove } from '../../generalSlices/userSlice'
 
-const tablePanelSx = { display: 'flex', flexDirection: 'column', overflow: 'hidden' } as const
-
 const Menu = () => {
   const theme = useTheme()
+  const tablePanelSx = {
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    scrollbarColor: `${theme.palette.text.primary} ${theme.palette.background.paper}`,
+  } as const
+
   const selectedRsu = useSelector(selectSelectedRsu)
   const selectedRsuList = useSelector(selectConfigList)
   const fleetPanel = useSelector(selectVisibleFleetPanel)
@@ -32,7 +37,6 @@ const Menu = () => {
           backgroundColor: theme.palette.custom.mapLegendBackground,
           width: 400,
           maxWidth: 'calc(100% - 50px)',
-          scrollbarColor: `${theme.palette.text.primary} ${theme.palette.background.paper}`,
         }}
       >
         <DisplayCounts />
