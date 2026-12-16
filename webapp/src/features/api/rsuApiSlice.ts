@@ -1,14 +1,14 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import EnvironmentVars from '../../EnvironmentVars'
-import { RootState } from '../../store'
 import { selectToken } from '../../generalSlices/userSlice'
-import { getQueryString } from './intersectionConfigSlice'
 import { AdminRsu, AdminRsuAllowedSelections, AdminRsuPatch } from '../../models/Rsu'
 import { PaginatedQueryParams, PaginatedResponse } from '../../models/pagination'
+import { RootState } from '../../store'
 import { AdminRsuCreationBody } from '../adminAddRsu/AdminAddRsu'
+import { getQueryString } from './intersectionConfigSlice'
 
 export interface GetAllRsusParams extends PaginatedQueryParams {
-  organization: string
+  organization: number
 }
 
 // Tag type constants
@@ -35,6 +35,9 @@ export const rsuApiSlice = createApi({
   }),
   tagTypes: [RSU_API_RSU_TAG, RSU_API_RSU_ALLOWED_SELECTIONS_TAG],
   endpoints: (builder) => ({
+    getRsuFirmwareOptions: builder.query<{ firmware_id: number; version: string; legacy: boolean }[], string>({
+      query: (model) => ({ url: 'firmware-options', params: { model } }),
+    }),
     getAllRsus: builder.query<PaginatedResponse<AdminRsu>, GetAllRsusParams>({
       query: ({ organization, page = 0, size = 100, sort = 'ip,asc', search = '' }) => {
         return {
@@ -45,7 +48,7 @@ export const rsuApiSlice = createApi({
             search: search,
           })}`,
           headers: {
-            Organization: organization,
+            Organization: organization.toString(),
           },
         }
       },
@@ -130,6 +133,7 @@ export const {
   useGetRsuAllowedSelectionsQuery,
   useLazyGetRsuAllowedSelectionsQuery,
   useCreateRsuMutation,
+  useGetRsuFirmwareOptionsQuery,
   usePatchRsuMutation,
   useDeleteRsuMutation,
   useDeleteMultipleRsusMutation,

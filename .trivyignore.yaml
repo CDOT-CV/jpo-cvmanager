@@ -1,0 +1,11 @@
+# Trivy vulnerability suppressions for the CVE scan gate. See docs/cve-scanning.md.
+# Every entry needs an id, a purls (or paths) scope, a statement giving the reason,
+# owner and tracking issue, and an expired_at no more than 180 days out.
+# purls omit the version and qualifiers, so an entry keeps applying when the
+# package moves to another still-vulnerable version (for example, a refreshed
+# base image ships a newer release that has a fix available).
+#
+# The gate currently blocks on CRITICAL only; HIGH will be added later (see
+# docs/cve-scanning.md).
+# Comments list severity, fixed version(s) and affected scan targets.
+vulnerabilities: []

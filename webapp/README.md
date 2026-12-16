@@ -109,7 +109,7 @@ Re-factoring RSU manager to utilize Redux Toolkit for state management
      - Map.js - read organization
      - configSlice.js - read access token and organization for requests
      - rsuSlice.js - read access token and organization for requests
-     - wzdxSlice.js - read access token and organization for requests
+     - wzdxFeedApi.ts - read access token for requests
 2. rsuSlice
    - Main CV data - RSU, BSM, SSM, SRM
    - References
@@ -129,10 +129,10 @@ Re-factoring RSU manager to utilize Redux Toolkit for state management
      - RsuRebootMenu.js - Reboot RSU
      - SnmpsetMenu.js - read/write SNMP Set data
      - SnmpwalkMenu.js - read/refresh SNMP Forward data
-4. wzdxSlice
-   - WZDx data
+4. wzdxFeedApi (RTK Query, `features/api/wzdxFeedApi.ts`)
+   - WZDx data, fetched from the intersection-api `/wzdx-feed` endpoint
    - References
-     - Map.js - read and load WZDx data
+     - Map.tsx - load WZDx data while the WZDx layer is active
 
 ## Feature Flags
 
@@ -185,6 +185,13 @@ If you would like to re-run all tests, simply press 'a' after the previous set o
 Many of the UI components are being tested using Snapshots. These snapshots are saved versions of the rendered HTML (and are tracked in GIT). Each time one of these tests is run, it generated a current snapshot of what the page looks like now, and compares it to the saved snapshot. If there are any discrepencies, those are shown in the terminal. These tests are incredibly useful for catching and identifying unintended changes.
 
 If you would like to update all snapshots to the current values, simply press 'u' after running the desired tests.
+
+## Test performance
+
+Import MUI icons from their individual module paths, for example
+`import CloseIcon from '@mui/icons-material/Close'`. Importing from
+`@mui/icons-material` loads the full icon index in isolated tests and increases
+module evaluation time. ESLint enforces individual icon imports.
 
 ### Coverage
 
