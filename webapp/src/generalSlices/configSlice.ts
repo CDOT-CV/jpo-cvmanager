@@ -10,8 +10,17 @@ import {
   MessageForwardingResult,
 } from '../models/RsuMessageForwarding'
 import RsuRebootApi from '../apis/intersections/rsu-reboot-api'
-import { selectToken, selectOrganizationName } from './userSlice'
+import {
+  selectToken,
+  selectOrganizationName,
+  selectOrganizationId,
+  selectIsSuperUser,
+  changeOrganization,
+  changeOrganizationName,
+  logout,
+} from './userSlice'
 import { RootState } from '../store'
+import { rsuApiSlice } from '../features/api/rsuApiSlice'
 import {
   ApiMsgRespWithCodes,
   RsuDsrcFwdConfigs,
@@ -39,6 +48,8 @@ const initialState = {
   addConfigPoint: false,
   configCoordinates: [] as number[][],
   configList: [] as string[],
+  // RSUs in the selected area left out because another organization owns them
+  excludedConfigList: [] as ExcludedConfigRsu[],
   msgFwdConfigType: 'database' as 'database' | 'rsu',
   // Shared by cache and live reads so late replies cannot replace a newer selection.
   forwardingReadRequestId: undefined as string | undefined,
@@ -383,9 +394,11 @@ export const startFirmwareUpgrade = createAsyncThunk(
   }
 )
 
+export type ExcludedConfigRsu = { ip: string; owner_organization?: string }
+
 export const geoRsuQuery = createAsyncThunk(
   'config/geoRsuQuery',
-  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, rejectWithValue, requestId }) => {
+  async ({ vendor, visibleIps }: { vendor?: string; visibleIps?: string[] }, { getState, dispatch, rejectWithValue, requestId }) => {
     const currentState = getState() as RootState
     const token = selectToken(currentState)
     const organization = selectOrganizationName(currentState)
@@ -395,18 +408,50 @@ export const geoRsuQuery = createAsyncThunk(
       geometry: configCoordinates,
       vendor,
     })
-    if (response?.status !== 200) {
-      return rejectWithValue(response?.message || 'Failed to query RSUs by geometry')
+
+    const isLatestRequest = () => (getState() as RootState).config.value.geometryRequestId === requestId
+    const reject = (message: string) => {
+      if (isLatestRequest()) toast.error(message, { id: 'rsu-geometry-error' })
+      return rejectWithValue(message)
     }
+
+    if (response?.status !== 200) {
+      return reject(response?.message || 'Failed to query RSUs by geometry')
+    }
+
+    // Superusers can see every RSU, so only other users need the ownership check
+    let ownerByIp: Map<string, { id: number; name: string }> | undefined
+    const organizationId = selectOrganizationId(currentState)
+    if (!selectIsSuperUser(currentState)) {
+      const ownershipQuery = dispatch(rsuApiSlice.endpoints.getAllOrgRsus.initiate(organizationId ?? -1))
+      try {
+        const orgRsus = await ownershipQuery.unwrap()
+        ownerByIp = new Map(
+          orgRsus.map((rsu) => [rsu.ip, { id: rsu.owner_organization_id, name: rsu.owner_organization }])
+        )
+      } catch {
+        return reject('Failed to verify RSU ownership')
+      } finally {
+        ownershipQuery.unsubscribe()
+      }
+    }
+
     const visibleIpSet = visibleIps ? new Set(visibleIps) : undefined
-    const matches = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
-    if (matches.length === 0 && (getState() as RootState).config.value.geometryRequestId === requestId) {
-      const message = visibleIps
-        ? 'No RSUs in the selected area match the current filters.'
-        : 'No RSUs found in the selected area.'
+    const inArea = (response.body ?? []).filter((ip) => !visibleIpSet || visibleIpSet.has(ip))
+    const isOwned = (ip: string) => !ownerByIp || ownerByIp.get(ip)?.id === organizationId
+    const matches = inArea.filter(isOwned)
+    const excluded: ExcludedConfigRsu[] = inArea
+      .filter((ip) => !isOwned(ip))
+      .map((ip) => ({ ip, owner_organization: ownerByIp?.get(ip)?.name }))
+    if (matches.length === 0 && isLatestRequest()) {
+      // Ownership comes first: RSUs that matched the filters but belong to another organization are the real reason
+      let message = 'No RSUs found in the selected area.'
+      if (excluded.length > 0) message = 'No RSUs owned by your organization were found in the selected area.'
+      else if (visibleIps) message = 'No RSUs in the selected area match the current filters.'
       toast.error(message, { id: 'rsu-geometry-empty' })
     }
-    return { ...response, body: matches }
+    const result: typeof response & { body: string[]; excluded?: ExcludedConfigRsu[] } = { ...response, body: matches, excluded }
+    return result
   },
   {
     // Will guard thunk from being executed
@@ -419,6 +464,15 @@ export const geoRsuQuery = createAsyncThunk(
     },
   }
 )
+
+// Clearing geometryRequestId also invalidates any area lookup still in flight, so its response is ignored
+const clearSelection = (state: { loading: boolean; value: typeof initialState }) => {
+  state.value.geometryRequestId = undefined
+  state.value.configCoordinates = []
+  state.value.configList = []
+  state.value.excludedConfigList = []
+  state.loading = false
+}
 
 export const configSlice = createSlice({
   name: 'config',
@@ -445,10 +499,7 @@ export const configSlice = createSlice({
       state.value.geometryRequestId = undefined
     },
     clearConfig: (state) => {
-      state.value.geometryRequestId = undefined
-      state.value.configCoordinates = []
-      state.value.configList = []
-      state.loading = false
+      clearSelection(state)
     },
     clearFirmware: (state) => {
       state.value.firmwareUpgradeAvailable = false
@@ -588,6 +639,7 @@ export const configSlice = createSlice({
         if (state.value.geometryRequestId !== action.meta.requestId) return
         state.value.geometryRequestId = undefined
         state.value.configList = action.payload.body ?? []
+        state.value.excludedConfigList = action.payload.excluded ?? []
         state.value.addConfigPoint = false
         state.loading = false
       })
@@ -595,6 +647,10 @@ export const configSlice = createSlice({
         if (state.value.geometryRequestId !== action.meta.requestId) return
         state.value.geometryRequestId = undefined
         state.loading = false
+      })
+      // A bulk selection belongs to the organization that made it
+      .addMatcher(isAnyOf(changeOrganization, changeOrganizationName, logout), (state) => {
+        clearSelection(state)
       })
       .addMatcher(isAnyOf(deleteSnmpSet.pending, deleteSnmpRow.pending), (state) => {
         state.loading = true
@@ -630,6 +686,7 @@ export const selectLoading = (state: RootState) => state.config.loading
 export const selectAddConfigPoint = (state: RootState) => state.config.value.addConfigPoint
 export const selectConfigCoordinates = (state: RootState) => state.config.value.configCoordinates
 export const selectConfigList = (state: RootState) => state.config.value.configList
+export const selectExcludedConfigList = (state: RootState) => state.config.value.excludedConfigList
 export const selectMsgFwdConfigType = (state: RootState) => state.config.value.msgFwdConfigType
 
 export const {

@@ -366,7 +366,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -408,7 +408,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -450,7 +450,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -492,7 +492,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -534,7 +534,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -576,7 +576,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -618,7 +618,7 @@ exports[`snapshot rsu 1`] = `
                           <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                             scope="col"
-                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.14285714285714285 * (100% - 0px));"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
                           >
                             <div
                               aria-describedby="rfd-hidden-text-0-hidden-text-0"
@@ -658,6 +658,25 @@ exports[`snapshot rsu 1`] = `
                             </div>
                           </th>
                           <th
+                            class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignLeft MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                            scope="col"
+                            style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.125 * (100% - 0px));"
+                          >
+                            <div
+                              aria-describedby="rfd-hidden-text-0-hidden-text-0"
+                              data-rfd-drag-handle-context-id="0"
+                              data-rfd-drag-handle-draggable-id="7"
+                              data-rfd-draggable-context-id="0"
+                              data-rfd-draggable-id="7"
+                              draggable="false"
+                              role="button"
+                              style="position: relative; min-width: 0; display: flex;"
+                              tabindex="0"
+                            >
+                              Owner Organization
+                            </div>
+                          </th>
+                          <th
                             class="MuiTableCell-root MuiTableCell-head MuiTableCell-paddingCheckbox MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
                             scope="col"
                             style="text-align: center; background-color: rgb(255, 255, 255); width: 144px; box-sizing: border-box;"
@@ -682,7 +701,7 @@ exports[`snapshot rsu 1`] = `
                         >
                           <td
                             class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeMedium css-mocked-MuiTableCell-root"
-                            colspan="9"
+                            colspan="10"
                             style="padding-top: 0px; padding-bottom: 0px; text-align: center;"
                           >
                             No records to display
@@ -1128,7 +1147,7 @@ exports[`snapshot user 1`] = `
                             style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-1-hidden-text-9"
+                              aria-describedby="rfd-hidden-text-1-hidden-text-10"
                               data-rfd-drag-handle-context-id="1"
                               data-rfd-drag-handle-draggable-id="0"
                               data-rfd-draggable-context-id="1"
@@ -1170,7 +1189,7 @@ exports[`snapshot user 1`] = `
                             style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-1-hidden-text-9"
+                              aria-describedby="rfd-hidden-text-1-hidden-text-10"
                               data-rfd-drag-handle-context-id="1"
                               data-rfd-drag-handle-draggable-id="1"
                               data-rfd-draggable-context-id="1"
@@ -1212,7 +1231,7 @@ exports[`snapshot user 1`] = `
                             style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-1-hidden-text-9"
+                              aria-describedby="rfd-hidden-text-1-hidden-text-10"
                               data-rfd-drag-handle-context-id="1"
                               data-rfd-drag-handle-draggable-id="2"
                               data-rfd-draggable-context-id="1"
@@ -1254,7 +1273,7 @@ exports[`snapshot user 1`] = `
                             style="background-color: rgb(255, 255, 255); box-sizing: border-box; width: calc(0.25 * (100% - 0px));"
                           >
                             <div
-                              aria-describedby="rfd-hidden-text-1-hidden-text-9"
+                              aria-describedby="rfd-hidden-text-1-hidden-text-10"
                               data-rfd-drag-handle-context-id="1"
                               data-rfd-drag-handle-draggable-id="3"
                               data-rfd-draggable-context-id="1"
