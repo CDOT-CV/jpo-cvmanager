@@ -61,6 +61,8 @@ Default Username: test@gmail.com
 Default Password: tester
 ```
 
+To test the access-request form locally, sign in as `no-org@example.test` with password `tester`.
+
 If you have any issues, try the following steps:
 
 1. Ensure that the following required services are healthy in Docker (docker ps):
