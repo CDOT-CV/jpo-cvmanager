@@ -28,7 +28,7 @@ import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
 import { useOrganizationNameOptions } from '../../hooks/useOrganizationNameOptions'
-import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId, selectOrganizationName } from '../../generalSlices/userSlice'
 import { CredentialSummary, useListCredentialsQuery } from '../api/credentialApiSlice'
 
 export type AdminEditRsuFormType = {
@@ -65,7 +65,7 @@ const CredentialNote = ({ credential, canManage }: { credential?: CredentialSumm
       {canManage && (
         <>
           {' · '}
-          <Link to="/dashboard/admin/organizations">Manage credentials</Link>
+          <Link to="/dashboard/admin/credentials">Manage credentials</Link>
         </>
       )}
     </Typography>
@@ -80,6 +80,7 @@ const AdminEditRsu = () => {
   const [patchRsu, { isLoading: isPatchingRsu }] = usePatchRsuMutation()
   const allowedOrganizations = useOrganizationNameOptions(rsuAllowedSelections?.organizations ?? [])
 
+  const organization = useSelector(selectOrganizationName)
   const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = useSelector(selectIsSuperUser)
 

@@ -9,6 +9,7 @@ import VerticalTabs from '../components/VerticalTabs'
 import { headerTabHeight } from '../styles/index'
 import AdminIntersectionTab from '../features/adminIntersectionTab/AdminIntersectionTab'
 import FirmwareTabs from '../features/adminFirmwareTab/FirmwareTabs'
+import AdminCredentialTab from '../features/adminCredentialTab/AdminCredentialTab'
 
 function Admin() {
   const isAdmin = useSelector(selectIsAdminOrAbove)
@@ -36,6 +37,12 @@ function Admin() {
                 path: 'rsus',
                 title: 'RSUs',
                 child: <AdminRsuTab />,
+                tag: 'rsu',
+              },
+              {
+                path: 'credentials',
+                title: 'RSU Credentials',
+                child: <AdminCredentialTab />,
                 tag: 'rsu',
               },
               {

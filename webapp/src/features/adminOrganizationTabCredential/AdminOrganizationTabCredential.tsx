@@ -158,19 +158,54 @@ const CredentialTable = ({ type, selectedOrg, onAdd, onEdit }: CredentialTablePr
   )
 }
 
+const CREDENTIAL_TYPES: CredentialType[] = ['rsu', 'snmp']
+
+interface CredentialTablesProps {
+  selectedOrg: string
+}
+
+/**
+ * The SSH and SNMP credential tables of one organization, with the add/edit dialog. Shared by the
+ * Organizations tab panel and the top-level RSU Credentials admin tab; callers check permissions.
+ */
+export const CredentialTables = ({ selectedOrg }: CredentialTablesProps) => {
+  const [dialog, setDialog] = useState<CredentialDialogState | null>(null)
+
+  return (
+    <>
+      {CREDENTIAL_TYPES.map((type) => (
+        <div key={type}>
+          <CredentialTable
+            type={type}
+            selectedOrg={selectedOrg}
+            onAdd={() => setDialog({ type })}
+            onEdit={(credential) => setDialog({ type, credential })}
+          />
+        </div>
+      ))}
+      {dialog && (
+        <CredentialFormDialog
+          type={dialog.type}
+          typeLabel={CREDENTIAL_TYPE_LABELS[dialog.type]}
+          organization={selectedOrg}
+          credential={dialog.credential}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  )
+}
+
 interface AdminOrganizationTabCredentialProps {
   selectedOrg: string
 }
 
 const AdminOrganizationTabCredential = ({ selectedOrg }: AdminOrganizationTabCredentialProps) => {
   const authLoginData = useSelector(selectAuthLoginData)
-  const [dialog, setDialog] = useState<CredentialDialogState | null>(null)
 
   if (!canViewOrganizationCredentials(authLoginData, selectedOrg)) {
     return null
   }
-
-  const credentialTypes: CredentialType[] = ['rsu', 'snmp']
 
   return (
     <div className="accordion">
@@ -184,27 +219,9 @@ const AdminOrganizationTabCredential = ({ selectedOrg }: AdminOrganizationTabCre
           <Typography variant="h6">RSU Credentials</Typography>
         </AccordionSummary>
         <AccordionDetails sx={{ padding: '8px 0px' }}>
-          {credentialTypes.map((type) => (
-            <div key={type}>
-              <CredentialTable
-                type={type}
-                selectedOrg={selectedOrg}
-                onAdd={() => setDialog({ type })}
-                onEdit={(credential) => setDialog({ type, credential })}
-              />
-            </div>
-          ))}
+          <CredentialTables selectedOrg={selectedOrg} />
         </AccordionDetails>
       </Accordion>
-      {dialog && (
-        <CredentialFormDialog
-          type={dialog.type}
-          typeLabel={CREDENTIAL_TYPE_LABELS[dialog.type]}
-          organization={selectedOrg}
-          credential={dialog.credential}
-          onClose={() => setDialog(null)}
-        />
-      )}
     </div>
   )
 }
