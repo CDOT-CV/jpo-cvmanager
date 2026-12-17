@@ -3,6 +3,7 @@ package us.dot.its.jpo.ode.api.services;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,11 +84,35 @@ public class RecaptchaVerificationService {
 
         var properties = assessment.tokenProperties();
         var risk = assessment.riskAnalysis();
-        if (properties == null || !properties.valid() || !ACTION.equals(properties.action())
-                || !settings.hostname().equalsIgnoreCase(properties.hostname())
-                || risk == null || !(risk.score() >= settings.minimumScore() && risk.score() <= 1)) {
+        var rejectionReason = rejectionReason(properties, risk);
+        if (rejectionReason != null) {
+            log.info("reCAPTCHA assessment rejected: reason={}, invalidReason={}, score={}, minimumScore={}, riskReasons={}",
+                    rejectionReason, properties == null ? null : properties.invalidReason(),
+                    risk == null ? null : risk.score(), settings.minimumScore(), risk == null ? null : risk.reasons());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Human verification failed");
         }
+    }
+
+    private String rejectionReason(TokenProperties properties, RiskAnalysis risk) {
+        if (properties == null) {
+            return "missing_token_properties";
+        }
+        if (!properties.valid()) {
+            return "invalid_token";
+        }
+        if (!ACTION.equals(properties.action())) {
+            return "action_mismatch";
+        }
+        if (!settings.hostname().equalsIgnoreCase(properties.hostname())) {
+            return "hostname_mismatch";
+        }
+        if (risk == null) {
+            return "missing_risk_analysis";
+        }
+        if (!(risk.score() >= settings.minimumScore() && risk.score() <= 1)) {
+            return "score_outside_allowed_range";
+        }
+        return null;
     }
 
     private static RestClient createClient() {
@@ -108,10 +133,10 @@ public class RecaptchaVerificationService {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record TokenProperties(boolean valid, String hostname, String action) {
+    private record TokenProperties(boolean valid, String hostname, String action, String invalidReason) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record RiskAnalysis(double score) {
+    private record RiskAnalysis(double score, List<String> reasons) {
     }
 }

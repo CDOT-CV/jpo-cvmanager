@@ -20,10 +20,13 @@ import java.util.Date;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -131,6 +134,29 @@ class RecaptchaVerificationServiceTest {
 
         assertRejected("test-token", HttpStatus.FORBIDDEN);
 
+        server.verify();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void logsRejectionReasonsWithoutLoggingTokensOrAssessmentPayload(CapturedOutput output) {
+        server.expect(requestTo(ASSESSMENTS)).andRespond(withSuccess("""
+                {"tokenProperties":{"valid":false,"invalidReason":"EXPIRED"}}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ASSESSMENTS)).andRespond(withSuccess("""
+                {"event":{"token":"response-token","siteKey":"response-site-key"},
+                 "tokenProperties":{"valid":true,"hostname":"localhost","action":"access_request"},
+                 "riskAnalysis":{"score":0.3,"reasons":["AUTOMATION"]}}
+                """, MediaType.APPLICATION_JSON));
+
+        assertRejected("test-token", HttpStatus.FORBIDDEN);
+        assertRejected("test-token", HttpStatus.FORBIDDEN);
+
+        assertThat(output)
+                .contains("reason=invalid_token, invalidReason=EXPIRED")
+                .contains("reason=score_outside_allowed_range")
+                .contains("score=0.3, minimumScore=0.5, riskReasons=[AUTOMATION]")
+                .doesNotContain("test-token", "test-access-token", "response-token", "response-site-key");
         server.verify();
     }
 

@@ -203,6 +203,10 @@ recaptcha:
   hostname: ${RECAPTCHA_HOSTNAME:}
   minimum-score: ${RECAPTCHA_MINIMUM_SCORE:0.5}
 
+logging:
+  level:
+    us.dot.its.jpo.ode.api.services.RecaptchaVerificationService: INFO
+
 bucket4j:
   enabled: true
   filters:
