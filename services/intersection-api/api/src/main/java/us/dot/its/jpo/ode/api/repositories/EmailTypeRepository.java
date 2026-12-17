@@ -10,6 +10,4 @@ import java.util.List;
 @Repository
 public interface EmailTypeRepository extends JpaRepository<EmailType, Integer> {
     List<EmailType> findAll();
-
-    EmailType findByEmailType(String emailType);
 }
