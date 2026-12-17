@@ -12,8 +12,10 @@ import { Alert, Box, CircularProgress, useTheme, Paper, Grid2, IconButton, Divid
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import Typography from '@mui/material/Typography'
 import { selectSelectedRsu, selectRsu, forwardingUnavailableReason, legacyForwardingIps } from '../../generalSlices/rsuSlice'
-import { clearConfig, selectConfigList } from '../../generalSlices/configSlice'
+import { clearConfig, selectConfigList, selectExcludedConfigList } from '../../generalSlices/configSlice'
 import { selectCountsEndDate, selectCountsStartDate } from './menuSlice'
+import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
+import { useGetRsuQuery, useGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../../components/css/SnmpwalkMenu.css'
 import { RootState } from '../../store'
 import { AnyAction, ThunkDispatch } from '@reduxjs/toolkit'
@@ -25,7 +27,27 @@ import EnvironmentVars from '../../EnvironmentVars'
 import { buildRsuCountTableRows } from './rsuCountTable'
 import { RsuMessageCountsTable } from './RsuMessageCountsTable'
 
-const ConfigMenu = ({ children }) => {
+const ConfigMenu = ({
+  children,
+  loading = false,
+  error = false,
+}: {
+  children: React.ReactNode
+  loading?: boolean
+  error?: boolean
+}) => {
+  // Owner-only menus wait for the ownership lookup so owners never see the "owner only" notice while it loads,
+  // and a failed lookup is reported as an error rather than as an ownership restriction
+  if (loading) {
+    return (
+      <Box>
+        <CircularProgress size={24} aria-label="Checking RSU ownership" />
+      </Box>
+    )
+  }
+  if (error) {
+    return <Alert severity="error">Failed to verify RSU ownership. Please try again.</Alert>
+  }
   return <Box>{children}</Box>
 }
 
@@ -65,14 +87,17 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
   }
   const liveRsu = useSelector(selectSelectedRsu)
   const liveConfigList = useSelector(selectConfigList)
-  const lastSelection = useRef({ rsu: liveRsu, configList: liveConfigList })
+  const liveExcludedConfigList = useSelector(selectExcludedConfigList)
+  const lastSelection = useRef({ rsu: liveRsu, configList: liveConfigList, excludedConfigList: liveExcludedConfigList })
 
   useLayoutEffect(() => {
-    if (!exiting) lastSelection.current = { rsu: liveRsu, configList: liveConfigList }
-  }, [exiting, liveRsu, liveConfigList])
+    if (!exiting)
+      lastSelection.current = { rsu: liveRsu, configList: liveConfigList, excludedConfigList: liveExcludedConfigList }
+  }, [exiting, liveRsu, liveConfigList, liveExcludedConfigList])
 
   const selectedRsu = exiting ? lastSelection.current.rsu : liveRsu
   const selectedConfigList = exiting ? lastSelection.current.configList : liveConfigList
+  const excludedConfigList = (exiting ? lastSelection.current.excludedConfigList : liveExcludedConfigList) ?? []
   const countsStartDate = useSelector(selectCountsStartDate)
   const countsEndDate = useSelector(selectCountsEndDate)
   const rsuIp = selectedRsu?.properties?.ipv4_address
@@ -99,6 +124,43 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
     () => buildRsuCountTableRows(messageTypes, rsuMessageCounts),
     [messageTypes, rsuMessageCounts]
   )
+  const organizationId = useSelector(selectOrganizationId)
+  const isSuperUser = !!useSelector(selectIsSuperUser)
+
+  const {
+    currentData: rsuDetail,
+    isFetching: singleOwnershipFetching,
+    isError: singleOwnershipError,
+  } = useGetRsuQuery(rsuIp!, { skip: !rsuIp || isSuperUser })
+  const {
+    currentData: orgRsus,
+    isFetching: multiOwnershipFetching,
+    isError: multiOwnershipError,
+  } = useGetAllOrgRsusQuery(organizationId ?? -1, {
+    skip: selectedConfigList.length === 0 || organizationId == null || isSuperUser,
+  })
+  const singleOwnershipLoading = !isSuperUser && singleOwnershipFetching
+  const multiOwnershipLoading = !isSuperUser && multiOwnershipFetching
+  const multiOwnershipFailed = !isSuperUser && multiOwnershipError
+
+  const singleRsuIsOwnerOrg =
+    isSuperUser || (!!rsuDetail && rsuDetail.owner_organization_id === organizationId)
+  const orgRsuByIp = useMemo(() => new Map(orgRsus?.map((rsu) => [rsu.ip, rsu])), [orgRsus])
+  const { multiRsuIsOwnerOrg, multiRsuOwnerOrgs } = useMemo(() => {
+    if (isSuperUser) return { multiRsuIsOwnerOrg: true, multiRsuOwnerOrgs: undefined }
+    if (!orgRsus) return { multiRsuIsOwnerOrg: false, multiRsuOwnerOrgs: undefined }
+    const selected = selectedConfigList.map((ip) => orgRsuByIp.get(ip))
+    const otherOwners = new Set(
+      selected
+        .filter((rsu) => !!rsu && rsu.owner_organization_id !== organizationId)
+        .map((rsu) => rsu!.owner_organization)
+        .filter((name) => !!name)
+    )
+    return {
+      multiRsuIsOwnerOrg: selected.every((rsu) => rsu?.owner_organization_id === organizationId),
+      multiRsuOwnerOrgs: [...otherOwners].join(', ') || undefined,
+    }
+  }, [isSuperUser, orgRsus, orgRsuByIp, selectedConfigList, organizationId])
 
   return (
     <Paper
@@ -182,23 +244,23 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
           <RsuMenuAccordion id="selected-rsu-current-config" title="View Forwarding" help={forwardingHelp}
             expanded={expanded === 'selected-rsu-current-config'} onChange={handleChange('selected-rsu-current-config')}>
             <ConfigMenu>
-              <SnmpwalkMenu rsuIp={rsuIp} />
+              <SnmpwalkMenu rsuIp={rsuIp} isOwnerOrg={singleRsuIsOwnerOrg} />
             </ConfigMenu>
           </RsuMenuAccordion>
           {!forwardingReason && <Divider sx={{ borderColor: 'divider' }} />}
           {!forwardingReason && (
             <RsuMenuAccordion id="selected-rsu-add-msg-forwarding" title="Configure Forwarding"
               expanded={expanded === 'selected-rsu-add-msg-forwarding'} onChange={handleChange('selected-rsu-add-msg-forwarding')}>
-              <ConfigMenu>
-                <SnmpsetMenu type="single_rsu" rsuIpList={[selectedRsu.properties.ipv4_address]} />
+              <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
+                <SnmpsetMenu isOwnerOrg={singleRsuIsOwnerOrg} ownerOrganization={rsuDetail?.owner_organization} type="single_rsu" rsuIpList={[selectedRsu.properties.ipv4_address]} />
               </ConfigMenu>
             </RsuMenuAccordion>
           )}
           <Divider />
           <RsuMenuAccordion id="selected-rsu-firmware" title="Firmware" help={singleFirmwareHelp}
             expanded={expanded === 'selected-rsu-firmware'} onChange={handleChange('selected-rsu-firmware')}>
-            <ConfigMenu>
-              <RsuFirmwareMenu type="single_rsu" rsuIpList={[selectedRsu.properties.ipv4_address]} />
+            <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
+              <RsuFirmwareMenu type="single_rsu" rsuIpList={[selectedRsu.properties.ipv4_address]} isOwnerOrg={singleRsuIsOwnerOrg} ownerOrganization={rsuDetail?.owner_organization} />
             </ConfigMenu>
           </RsuMenuAccordion>
           {selectedRsu.properties.manufacturer_name?.toLowerCase() === 'commsignia' && (
@@ -206,8 +268,8 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
               <Divider />
               <RsuMenuAccordion id="selected-rsu-reboot" title="Reboot" help={rebootHelp}
                 expanded={expanded === 'selected-rsu-reboot'} onChange={handleChange('selected-rsu-reboot')}>
-                <ConfigMenu>
-                  <RsuRebootMenu />
+                <ConfigMenu loading={singleOwnershipLoading} error={!isSuperUser && singleOwnershipError}>
+                  <RsuRebootMenu isOwnerOrg={singleRsuIsOwnerOrg} ownerOrganization={rsuDetail?.owner_organization} />
                 </ConfigMenu>
               </RsuMenuAccordion>
             </>
@@ -237,6 +299,27 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
                 </Box>
               ))}
             </Box>
+            {!isSuperUser && (
+              <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
+                Only RSUs owned by your organization will be selected.
+              </Typography>
+            )}
+            {excludedConfigList.length > 0 && (
+              <Box data-testid="excluded-rsus" sx={{ mt: 1, maxHeight: 120, overflowY: 'auto' }}>
+                <Typography variant="subtitle2">
+                  Not selected: owned by other organizations ({excludedConfigList.length})
+                </Typography>
+                <Box component="ul" aria-label="RSUs not selected" sx={{ mt: 0.5, mb: 0, pl: 3 }}>
+                  {excludedConfigList.map(({ ip, owner_organization }) => (
+                    <li key={ip}>
+                      <Typography variant="caption">
+                        {owner_organization ? `${ip} (${owner_organization})` : ip}
+                      </Typography>
+                    </li>
+                  ))}
+                </Box>
+              </Box>
+            )}
           </Box>
           <Box
             sx={{
@@ -252,16 +335,21 @@ const ConfigureRSU = ({ exiting = false }: { exiting?: boolean }) => {
             ) : (
               <RsuMenuAccordion id="multiple-rsu-add-msg-forwarding" title="Configure Forwarding" help={forwardingHelp}
                 expanded={expanded === 'multiple-rsu-add-msg-forwarding'} onChange={handleChange('multiple-rsu-add-msg-forwarding')}>
-                <ConfigMenu>
-                  <SnmpsetMenu type="multi_rsu" rsuIpList={forwardingIps} skippedIps={skippedIps} />
+                <ConfigMenu loading={multiOwnershipLoading} error={multiOwnershipFailed}>
+                  <SnmpsetMenu type="multi_rsu" rsuIpList={forwardingIps} skippedIps={skippedIps} isOwnerOrg={multiRsuIsOwnerOrg} ownerOrganization={multiRsuOwnerOrgs} />
                 </ConfigMenu>
               </RsuMenuAccordion>
             )}
             <Divider />
             <RsuMenuAccordion id="multiple-rsu-firmware" title="Firmware" help={batchFirmwareHelp}
               expanded={expanded === 'multiple-rsu-firmware'} onChange={handleChange('multiple-rsu-firmware')}>
-              <ConfigMenu>
-                <RsuFirmwareMenu type="multi_rsu" rsuIpList={selectedConfigList} />
+              <ConfigMenu loading={multiOwnershipLoading} error={multiOwnershipFailed}>
+                <RsuFirmwareMenu
+                  type="multi_rsu"
+                  rsuIpList={selectedConfigList}
+                  isOwnerOrg={multiRsuIsOwnerOrg}
+                  ownerOrganization={multiRsuOwnerOrgs}
+                />
               </ConfigMenu>
             </RsuMenuAccordion>
           </Box>

@@ -19,6 +19,7 @@ import {
 
 import { RootState } from '../store'
 
+import { selectIsSuperUser } from '../generalSlices/userSlice'
 import './css/SnmpwalkMenu.css'
 import toast from 'react-hot-toast'
 import {
@@ -46,15 +47,18 @@ export type SnmpsetMenuProps = {
   type: string
   rsuIpList: string[]
   skippedIps?: string[]
+  isOwnerOrg?: boolean
+  ownerOrganization?: string
 }
 
 const SnmpsetMenu = (props: SnmpsetMenuProps) => {
-  const { type, rsuIpList, skippedIps = [] } = props
+  const { type, rsuIpList, skippedIps = [], isOwnerOrg = true, ownerOrganization } = props
   const dispatch: ThunkDispatch<RootState, void, AnyAction> = useDispatch()
 
   const destIp = useSelector(selectDestIp)
   const snmpMsgType = useSelector(selectSnmpMsgType)
   const includeSecurity = useSelector(selectIncludeSecurityHeader)
+  const isSuperUser = useSelector(selectIsSuperUser)
   const validDestination = /^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(destIp)
     && destIp.split('.').every((octet) => Number(octet) <= 255)
   const canSubmit = Boolean(rsuIpList?.length) && validDestination && messageTypes.includes(snmpMsgType)
@@ -93,6 +97,17 @@ const SnmpsetMenu = (props: SnmpsetMenuProps) => {
     } finally {
       setPending(false)
     }
+  }
+
+  if (!isOwnerOrg && !isSuperUser) {
+    const prefix = type === 'single_rsu' ? 'This RSU is owned by' : 'Some selected RSUs are owned by'
+    return (
+      <Alert severity="info">
+        {ownerOrganization
+          ? `${prefix} "${ownerOrganization}". Only the owner organization can perform this action.`
+          : 'Only the owner organization can perform this action.'}
+      </Alert>
+    )
   }
 
   return (

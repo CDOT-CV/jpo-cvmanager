@@ -2,6 +2,7 @@ import { ErrorMessage } from '@hookform/error-message'
 import { useState } from 'react'
 import { Form } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
+import { useSelector } from 'react-redux'
 
 import {
   Button,
@@ -27,9 +28,8 @@ import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
 import { useOrganizationNameOptions } from '../../hooks/useOrganizationNameOptions'
+import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
 import { CredentialSummary, useListCredentialsQuery } from '../api/credentialApiSlice'
-import { useSelector } from 'react-redux'
-import { selectIsSuperUser, selectOrganizationName } from '../../generalSlices/userSlice'
 
 export type AdminEditRsuFormType = {
   orig_ip: string
@@ -50,6 +50,8 @@ export type AdminEditRsuFormType = {
   organizations: number[]
   tim_deposit: boolean
   snmp_monitoring: boolean
+  owner_organization: string
+  owner_organization_id: number
 }
 
 /**
@@ -78,8 +80,9 @@ const AdminEditRsu = () => {
   const [patchRsu, { isLoading: isPatchingRsu }] = usePatchRsuMutation()
   const allowedOrganizations = useOrganizationNameOptions(rsuAllowedSelections?.organizations ?? [])
 
-  const organization = useSelector(selectOrganizationName)
-  const isSuperUser = useSelector(selectIsSuperUser) === true
+  const organizationId = useSelector(selectOrganizationId)
+  const isSuperUser = useSelector(selectIsSuperUser)
+
   // Credentials the current organization owns or uses. If the list cannot be loaded the notes are simply omitted.
   const credentialQueryOptions = { skip: !organization, refetchOnMountOrArgChange: true }
   const { data: sshCredentials } = useListCredentialsQuery(
@@ -123,6 +126,8 @@ const AdminEditRsu = () => {
           organizations: rsuInfo.organizations,
           tim_deposit: rsuInfo.tim_deposit ?? false,
           snmp_monitoring: rsuInfo.snmp_monitoring ?? false,
+          owner_organization: rsuInfo.owner_organization,
+          owner_organization_id: rsuInfo.owner_organization_id,
         }
       : undefined,
   })
@@ -221,11 +226,12 @@ const AdminEditRsu = () => {
     }
   }
 
-  const isLoading = isLoadingRsu || isLoadingAllowedSelections
+  const canEdit = isSuperUser || rsuInfo?.owner_organization_id === organizationId
+  const isLoading = isLoadingRsu || (canEdit && isLoadingAllowedSelections)
 
   return (
     <Dialog open={open}>
-      {!isLoading && rsuInfo && rsuAllowedSelections ? (
+      {!isLoading && rsuInfo && rsuAllowedSelections && canEdit ? (
         <>
           <DialogContent sx={{ width: '600px', padding: '5px 10px' }}>
             <SideBarHeader

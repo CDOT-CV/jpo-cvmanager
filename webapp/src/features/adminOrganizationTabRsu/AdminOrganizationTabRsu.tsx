@@ -1,5 +1,5 @@
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import { Button, Typography, useTheme } from '@mui/material'
+import { Box, Button, Typography, useTheme } from '@mui/material'
 import Accordion from '@mui/material/Accordion'
 import AccordionDetails from '@mui/material/AccordionDetails'
 import AccordionSummary from '@mui/material/AccordionSummary'
@@ -22,13 +22,49 @@ import {
   useLazyGetRsuOrganizationsQuery,
   usePatchOrganizationMutation,
 } from '../api/organizationApiSlice'
-import { useGetAllRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllRsusQuery, useLazyGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../css/multiselect.css'
 
 interface AdminOrganizationTabRsuProps {
   selectedOrgId: number
   selectedOrgName: string
 }
+
+// Lists which RSUs an org-wide option change will and will not touch, shown under the confirmation message
+export const OrgRsuChangeDetails = ({
+  ownedRsus,
+  nonOwnedRsus,
+}: {
+  ownedRsus: AdminRsu[]
+  nonOwnedRsus: AdminRsu[]
+}) => (
+  <Box sx={{ mt: 2, maxHeight: 240, overflowY: 'auto', textAlign: 'left' }}>
+    {ownedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-updated">
+        <Typography variant="subtitle2">Will be updated ({ownedRsus.length})</Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {ownedRsus.map((rsu) => (
+            <li key={rsu.ip}>{rsu.ip}</li>
+          ))}
+        </Box>
+      </Box>
+    )}
+    {nonOwnedRsus.length > 0 && (
+      <Box data-testid="org-rsu-change-skipped">
+        <Typography variant="subtitle2">
+          Owned by other organizations, will not change ({nonOwnedRsus.length})
+        </Typography>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+          {nonOwnedRsus.map((rsu) => (
+            <li key={rsu.ip}>
+              {rsu.ip} ({rsu.owner_organization})
+            </li>
+          ))}
+        </Box>
+      </Box>
+    )}
+  </Box>
+)
 
 const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   const { selectedOrgId, selectedOrgName } = props
@@ -39,6 +75,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
 
   const [patchOrganization] = usePatchOrganizationMutation()
   const [getRsuOrganizations] = useLazyGetRsuOrganizationsQuery()
+  const [fetchOrgRsus] = useLazyGetAllOrgRsusQuery()
   const [selectedRsuList, setSelectedRsuList] = useState<AdminRsu[]>([])
   const loadingGlobal = useSelector(selectLoadingGlobal)
   const [rsuColumns] = useState<Column<any>[]>([
@@ -293,67 +330,90 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     }
   }
 
+  // Re-fetches the organization's RSUs and confirms an org-wide option change, which only applies to owned RSUs
+  const confirmOrgRsuOptionChange = async (
+    title: string,
+    patchBody: { tim_deposit?: boolean; snmp_monitoring?: boolean },
+    loadingMessage: string,
+    successMessage: string,
+    errorPrefix: string
+  ) => {
+    let orgRsus: AdminRsu[]
+    try {
+      orgRsus = await fetchOrgRsus(selectedOrgId).unwrap()
+    } catch {
+      toast.error('Failed to verify RSU ownership; no RSUs were updated')
+      return
+    }
+
+    const ownedRsus = orgRsus.filter((rsu) => rsu.owner_organization_id === selectedOrgId)
+    const nonOwnedRsus = orgRsus.filter((rsu) => rsu.owner_organization_id !== selectedOrgId)
+    const details = () => <OrgRsuChangeDetails ownedRsus={ownedRsus} nonOwnedRsus={nonOwnedRsus} />
+
+    if (ownedRsus.length === 0) {
+      confirmAlert(
+        Options(
+          title,
+          nonOwnedRsus.length === 0
+            ? 'This organization has no RSUs to update.'
+            : `None of the RSUs in this organization are owned by ${selectedOrgName}, so no RSUs will be updated. Only the owner organization can change these settings.`,
+          [{ label: 'OK', onClick: () => {} }],
+          details
+        )
+      )
+      return
+    }
+
+    const message =
+      nonOwnedRsus.length === 0
+        ? 'Are you sure? This will change the value on every RSU in this organization and overwrite any previous settings.'
+        : `Only the RSUs owned by ${selectedOrgName} will be updated; RSUs owned by other organizations will not be changed. ` +
+          'Are you sure you want to overwrite the previous settings on the owned RSUs?'
+
+    confirmAlert(
+      Options(
+        title,
+        message,
+        [
+          {
+            label: 'Yes',
+            onClick: async () => {
+              const loadingToast = toast.loading(loadingMessage)
+              try {
+                await patchOrganization({ id: selectedOrgId, ...patchBody }).unwrap()
+                toast.success(successMessage, { id: loadingToast })
+              } catch (error) {
+                toast.error(`${errorPrefix}: ${error}`, { id: loadingToast })
+              }
+            },
+          },
+          { label: 'No', onClick: () => {} },
+        ],
+        details
+      )
+    )
+  }
+
   const handleOrgTimDepositChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    const buttons = [
-      {
-        label: 'Yes',
-        onClick: async () => {
-          const loadingToast = toast.loading(`${newValue ? 'Enabling' : 'Disabling'} TIM Deposit...`)
-          try {
-            await patchOrganization({
-              id: selectedOrgId,
-              tim_deposit: newValue,
-            }).unwrap()
-            toast.success(`Successfully ${actionLabel.toLowerCase()}d TIM Deposit for all RSUs in ${selectedOrgName}`, {
-              id: loadingToast,
-            })
-          } catch (error) {
-            toast.error('Failed to update TIM Deposit: ' + error, { id: loadingToast })
-          }
-        },
-      },
-      { label: 'No', onClick: () => {} },
-    ]
-    const alertOptions = Options(
+    void confirmOrgRsuOptionChange(
       `${actionLabel} TIM Deposit`,
-      'Are you sure this will change all RSU values under this organization and overwrite any previous settings?',
-      buttons
+      { tim_deposit: newValue },
+      `${newValue ? 'Enabling' : 'Disabling'} TIM Deposit...`,
+      `Successfully ${actionLabel.toLowerCase()}d TIM Deposit for all RSUs owned by ${selectedOrgName}`,
+      'Failed to update TIM Deposit'
     )
-    confirmAlert(alertOptions)
   }
 
   const handleOrgSnmpMonitoringChange = (newValue: boolean) => {
     const actionLabel = newValue ? 'Enable' : 'Disable'
-    const buttons = [
-      {
-        label: 'Yes',
-        onClick: async () => {
-          const loadingToast = toast.loading(`${newValue ? 'Enabling' : 'Disabling'} SNMP Monitoring...`)
-          try {
-            await patchOrganization({
-              id: selectedOrgId,
-              snmp_monitoring: newValue,
-            }).unwrap()
-            toast.success(
-              `Successfully ${actionLabel.toLowerCase()}d SNMP Monitoring for all RSUs in ${selectedOrgName}`,
-              {
-                id: loadingToast,
-              }
-            )
-          } catch (error) {
-            toast.error('Failed to update SNMP Monitoring: ' + error, { id: loadingToast })
-          }
-        },
-      },
-      { label: 'No', onClick: () => {} },
-    ]
-    const alertOptions = Options(
+    void confirmOrgRsuOptionChange(
       `${actionLabel} SNMP Monitoring`,
-      'Are you sure this will change all RSU values under this organization and overwrite any previous settings?',
-      buttons
+      { snmp_monitoring: newValue },
+      `${newValue ? 'Enabling' : 'Disabling'} SNMP Monitoring...`,
+      `Successfully ${actionLabel.toLowerCase()}d SNMP Monitoring for all RSUs owned by ${selectedOrgName}`,
+      'Failed to update SNMP Monitoring'
     )
-    confirmAlert(alertOptions)
   }
 
   return (

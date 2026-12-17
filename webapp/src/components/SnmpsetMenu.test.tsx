@@ -175,11 +175,14 @@ describe('forwarding actions', () => {
         },
       },
     })
+    // Spy inside the test: afterEach's restoreAllMocks unwraps spies created by earlier tests
+    const success = jest.spyOn(toast, 'success').mockReturnValue('fixture-toast')
+    const error = jest.spyOn(toast, 'error').mockReturnValue('fixture-toast')
     renderMenu('single_rsu', ['192.0.2.10'])
     fireEvent.click(screen.getByRole('button', { name: 'Add Forwarding' }))
     await waitFor(() => expect(toast).toHaveBeenCalledWith('This forwarding configuration already exists.'))
-    expect(toast.success).not.toHaveBeenCalled()
-    expect(toast.error).not.toHaveBeenCalled()
+    expect(success).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
   })
 
   it.each(['single_rsu', 'bulk'])('requires a valid destination and message type in %s mode', (type) => {
@@ -211,4 +214,32 @@ describe('forwarding actions', () => {
     fireEvent.click(add)
     expect(api).not.toHaveBeenCalled()
   })
+})
+
+it('shows the owner-only notice instead of the SNMP set form for a viewer organization', () => {
+  render(
+    <ThemeProvider theme={testTheme}>
+      <Provider store={setupStore({})}>
+        <SnmpsetMenu type="single_rsu" rsuIpList={['192.0.2.10']} isOwnerOrg={false} ownerOrganization="Owner Org" />
+      </Provider>
+    </ThemeProvider>
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('This RSU is owned by "Owner Org"')
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+it('shows the SNMP set form to a super user even when another organization owns the RSU', () => {
+  render(
+    <ThemeProvider theme={testTheme}>
+      <Provider
+        store={setupStore({
+          user: { value: { authLoginData: { data: { super_user: true } }, organization: { name: 'Some Other Org' } } },
+        })}
+      >
+        <SnmpsetMenu type="single_rsu" rsuIpList={['192.0.2.10']} isOwnerOrg={false} ownerOrganization="Owner Org" />
+      </Provider>
+    </ThemeProvider>
+  )
+  expect(screen.queryByText(/Only the owner organization can perform this action/)).not.toBeInTheDocument()
+  expect(screen.getAllByRole('button').length).toBeGreaterThan(0)
 })
