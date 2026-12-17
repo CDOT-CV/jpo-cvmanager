@@ -121,7 +121,7 @@ class ProcessedGeoMessageHttpIntegrationTest {
     @Test
     void absentOrInvalidBearerTokenUsesSharedSecurityResponse() throws Exception {
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(post(URL)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + INVALID_TOKEN)
