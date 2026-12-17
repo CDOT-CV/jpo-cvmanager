@@ -78,16 +78,18 @@ public class AdminIntersectionController {
     private static final String NUMERIC_INTERSECTION_NUMBER_SORT = "CAST(i.intersectionNumber AS integer)";
 
     /**
-     * Returns all intersections for the specified organization.
+     * Returns one page of intersections for the specified organization.
      * The Organization header is required for all users, including super users.
      * Authorization (outer check) runs before query parameter validation.
      */
-    @Operation(summary = "List all intersections", description = """
-            Returns all intersections for the specified organization.
+    @Operation(summary = "List a page of intersections", description = """
+            Returns matching intersections in content with totalElements and totalPages.
+            The zero-based page defaults to 0, size to 25, and sort to intersection_id,asc (numeric).
+            Search matches intersection ID, name, origin IP, or linked RSU IP.
             The Organization header is required for all users, including super users.
             """)
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Success (empty list when no intersections exist for the organization)"),
+            @ApiResponse(responseCode = "200", description = "Success (empty content when no intersections match)"),
             @ApiResponse(responseCode = "400", description = "Missing Organization header"),
             @ApiResponse(responseCode = "403", description = "Forbidden - Requires USER role"),
     })
@@ -102,10 +104,6 @@ public class AdminIntersectionController {
     }
 
     private Pageable mapSortFields(Pageable pageable) {
-        if (!pageable.getSort().isSorted()) {
-            return pageable;
-        }
-
         Sort mappedSort = Sort.unsorted();
         for (Sort.Order order : pageable.getSort()) {
             if ("intersection_id".equals(order.getProperty())) {
@@ -114,6 +112,10 @@ public class AdminIntersectionController {
                 String property = SORT_FIELD_MAPPING.getOrDefault(order.getProperty(), order.getProperty());
                 mappedSort = mappedSort.and(Sort.by(order.getDirection(), property));
             }
+        }
+        // Keep ties in a stable order across page boundaries.
+        if (mappedSort.getOrderFor("id") == null) {
+            mappedSort = mappedSort.and(Sort.by("id"));
         }
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), mappedSort);
     }

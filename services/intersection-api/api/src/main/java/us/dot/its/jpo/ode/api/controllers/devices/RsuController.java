@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
 import us.dot.its.jpo.ode.api.models.devices.management.ModifyRsuAllowedSelections;
@@ -78,6 +79,13 @@ public class RsuController {
         Organization organization = permissionService.getOrganizationById(orgId);
         Page<RsuInfoDto> allRsuInfo = rsuManagementService.getAllRsuInfo(organization, search, mappedPageable);
         return allRsuInfo;
+    }
+
+    @Operation(summary = "Summarize TIM deposit and SNMP monitoring across all RSUs in the organization")
+    @GetMapping(value = "/option-summary", produces = "application/json")
+    @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('USER')")
+    public RsuOptionSummary getOptionSummary(@RequestHeader("Organization") Integer orgId) {
+        return rsuManagementService.getOptionSummary(permissionService.getOrganizationById(orgId));
     }
 
     @Operation(summary = "Get Single RSU Management Data", description = "Get RSU data required for RSU modification page. "

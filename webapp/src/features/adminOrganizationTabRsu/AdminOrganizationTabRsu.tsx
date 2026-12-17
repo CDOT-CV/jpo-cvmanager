@@ -3,7 +3,7 @@ import { Button, Typography, useTheme } from '@mui/material'
 import Accordion from '@mui/material/Accordion'
 import AccordionDetails from '@mui/material/AccordionDetails'
 import AccordionSummary from '@mui/material/AccordionSummary'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { confirmAlert } from 'react-confirm-alert'
 import { useSelector } from 'react-redux'
 import { Options } from '../../components/AdminDeletionOptions'
@@ -22,7 +22,7 @@ import {
   useLazyGetRsuOrganizationsQuery,
   usePatchOrganizationMutation,
 } from '../api/organizationApiSlice'
-import { useGetAllRsusQuery, useLazyGetAllRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllRsusQuery, useGetRsuOptionSummaryQuery, useLazyGetAllRsusQuery } from '../api/rsuApiSlice'
 import '../css/multiselect.css'
 import { useServerPagedAdminTable } from '../../hooks/useServerPagedAdminTable'
 
@@ -36,7 +36,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   const theme = useTheme()
 
   const { currentData: availableRsuList } = useGetAllRsusNotInOrganizationQuery(selectedOrgId)
-  const { currentData: rsuTableData } = useGetAllRsusQuery({ organization: selectedOrgId, size: 100 })
+  const { currentData: summary, isError } = useGetRsuOptionSummaryQuery(selectedOrgId)
 
   const [patchOrganization] = usePatchOrganizationMutation()
   const [getRsuOrganizations] = useLazyGetRsuOrganizationsQuery()
@@ -91,36 +91,9 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     useLazyQuery: useLazyGetAllRsusQuery,
   })
 
-  const timDepositStatus = useMemo(() => {
-    const rsuList = rsuTableData?.content ?? []
-    if (Array.isArray(rsuList) && rsuList.length > 0) {
-      const allTimEnabled = rsuList.every((rsu) => rsu.tim_deposit === true)
-      const allTimDisabled = rsuList.every((rsu) => rsu.tim_deposit === false)
-      if (allTimEnabled) {
-        return 'Enabled'
-      } else if (allTimDisabled) {
-        return 'Disabled'
-      } else {
-        return 'Mixed'
-      }
-    }
-    return 'Disabled'
-  }, [rsuTableData])
-  const snmpMonitoringStatus = useMemo(() => {
-    const rsuList = rsuTableData?.content ?? []
-    if (Array.isArray(rsuList) && rsuList.length > 0) {
-      const allSnmpEnabled = rsuList.every((rsu) => rsu.snmp_monitoring === true)
-      const allSnmpDisabled = rsuList.every((rsu) => rsu.snmp_monitoring === false)
-      if (allSnmpEnabled) {
-        return 'Enabled'
-      } else if (allSnmpDisabled) {
-        return 'Disabled'
-      } else {
-        return 'Mixed'
-      }
-    }
-    return 'Disabled'
-  }, [rsuTableData])
+  const fallback = isError ? 'Unavailable' : 'Loading...'
+  const timDepositStatus = summary?.tim_deposit ?? fallback
+  const snmpMonitoringStatus = summary?.snmp_monitoring ?? fallback
 
   const rsuActions: Action<AdminRsu>[] = [
     {

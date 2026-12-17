@@ -19,6 +19,10 @@ type TableQueryResult = {
   totalCount: number
 }
 
+// Material Table commits the captured query on success and clears loading on rejection.
+// Leave only the superseded callback unsettled. Nothing retains it after the fetch finishes.
+const ignoreSupersededQuery = () => new Promise<never>(() => {})
+
 /**
  * Shared server-side paging wiring for AdminTable: query params, lazy fetching,
  * and keeping the table in sync with the RTK Query cache.
@@ -34,7 +38,6 @@ export const useServerPagedAdminTable = ({
 }: UseServerPagedAdminTableArgs) => {
   const tableRef = useRef<any>(null)
   const requestIdRef = useRef(0)
-  const latestRequestRef = useRef<Promise<TableQueryResult | null> | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [currentParams, setCurrentParams] = useState({
     page: 0,
@@ -58,62 +61,49 @@ export const useServerPagedAdminTable = ({
   })
 
   const handleQueryChange = useCallback(
-    async (query) => {
+    async (query): Promise<TableQueryResult> => {
       const requestId = ++requestIdRef.current
       setIsRefreshing(true)
 
-      const request = (async (): Promise<TableQueryResult | null> => {
-        let params
-        try {
-          params = buildAdminTableQueryParams(query, columns, organization, defaultSortField, 'asc')
+      let params
+      try {
+        params = buildAdminTableQueryParams(query, columns, organization, defaultSortField, 'asc')
 
-          // Reset to the first page when the organization changes
-          if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
-            params.page = 0
-            query.page = 0
-          }
-
-          currentQueryRef.current = params
-          setCurrentParams(params)
-
-          const result = await trigger(params).unwrap()
-          if (requestId !== requestIdRef.current) return null
-
-          markTableRenderedData(params, result)
-
-          const content = result.content || []
-          return {
-            data: mapRows ? mapRows(content) : content,
-            page: params.page,
-            totalCount: result.totalElements || 0,
-          }
-        } catch (error) {
-          if (requestId !== requestIdRef.current) return null
-
-          console.error(`Failed to fetch ${entityName}:`, error)
-          toast.error(`Failed to fetch ${entityName}`)
-          return {
-            data: [],
-            page: params?.page ?? query.page,
-            totalCount: 0,
-          }
-        } finally {
-          if (requestId === requestIdRef.current) {
-            setIsRefreshing(false)
-          }
+        // Reset to the first page when the organization changes
+        if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
+          params.page = 0
+          query.page = 0
         }
-      })()
-      latestRequestRef.current = request
 
-      let result = await request
-      while (!result) {
-        const latestRequest = latestRequestRef.current
-        if (!latestRequest) {
-          return { data: [], page: query.page, totalCount: 0 }
+        currentQueryRef.current = params
+        setCurrentParams(params)
+
+        const result = await trigger(params).unwrap()
+        if (requestId !== requestIdRef.current) return ignoreSupersededQuery()
+
+        markTableRenderedData(params, result)
+
+        const content = result.content || []
+        return {
+          data: mapRows ? mapRows(content) : content,
+          page: params.page,
+          totalCount: result.totalElements || 0,
         }
-        result = await latestRequest
+      } catch (error) {
+        if (requestId !== requestIdRef.current) return ignoreSupersededQuery()
+
+        console.error(`Failed to fetch ${entityName}:`, error)
+        toast.error(`Failed to fetch ${entityName}`)
+        return {
+          data: [],
+          page: params?.page ?? query.page,
+          totalCount: 0,
+        }
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setIsRefreshing(false)
+        }
       }
-      return result
     },
     [columns, trigger, organization, currentQueryRef, markTableRenderedData, defaultSortField, entityName, mapRows]
   )

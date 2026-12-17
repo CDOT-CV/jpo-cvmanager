@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   getRsuOrgs: vi.fn(),
   fetchRsus: vi.fn(),
+  summary: vi.fn(),
   confirmAlert: vi.fn(),
   loadingGlobal: { value: false },
   rsus: { value: [] as any[] },
@@ -46,6 +47,7 @@ vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
   useGetAllRsusQuery: () => ({ currentData: { content: mocks.rsus.value } }),
+  useGetRsuOptionSummaryQuery: mocks.summary,
   useLazyGetAllRsusQuery: () => [mocks.fetchRsus],
 }))
 
@@ -103,6 +105,7 @@ describe('AdminOrganizationTabRsu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.loadingGlobal.value = false
+    mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Enabled', snmp_monitoring: 'Enabled' } })
     mocks.rsus.value = [rsu('1.1.1.1'), rsu('2.2.2.2')]
     mocks.patch.mockReturnValue(ok())
     mocks.getRsuOrgs.mockReturnValue(orgsResult(2))
@@ -143,23 +146,22 @@ describe('AdminOrganizationTabRsu', () => {
   })
 
   describe('TIM deposit and SNMP monitoring status', () => {
-    it.each([
-      ['all enabled', [rsu('a', true, true), rsu('b', true, true)], 'Enabled'],
-      ['all disabled', [rsu('a', false, false), rsu('b', false, false)], 'Disabled'],
-      ['mixed', [rsu('a', true, false), rsu('b', false, true)], 'Mixed'],
-      ['no rsus', [], 'Disabled'],
-    ])('%s', (_name, list, expected) => {
-      mocks.rsus.value = list
+    it('shows the organization aggregate even when every visible RSU is enabled', () => {
+      mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Mixed', snmp_monitoring: 'Disabled' } })
       renderComponent()
-      expect(screen.getByText(`TIM Deposit: ${expected}`)).toBeTruthy()
-      expect(screen.getByText(`SNMP Monitoring: ${expected}`)).toBeTruthy()
+      expect(mocks.summary).toHaveBeenCalledWith(1)
+      expect(screen.getByText('TIM Deposit: Mixed')).toBeTruthy()
+      expect(screen.getByText('SNMP Monitoring: Disabled')).toBeTruthy()
     })
 
-    it('computes TIM and SNMP independently', () => {
-      mocks.rsus.value = [rsu('a', true, false), rsu('b', true, false)]
+    it.each([
+      [false, 'Loading...'],
+      [true, 'Unavailable'],
+    ])('does not report missing data as disabled (error=%s)', (isError, label) => {
+      mocks.summary.mockReturnValue({ isError })
       renderComponent()
-      expect(screen.getByText('TIM Deposit: Enabled')).toBeTruthy()
-      expect(screen.getByText('SNMP Monitoring: Disabled')).toBeTruthy()
+      expect(screen.getByText(`TIM Deposit: ${label}`)).toBeTruthy()
+      expect(screen.getByText(`SNMP Monitoring: ${label}`)).toBeTruthy()
     })
   })
 

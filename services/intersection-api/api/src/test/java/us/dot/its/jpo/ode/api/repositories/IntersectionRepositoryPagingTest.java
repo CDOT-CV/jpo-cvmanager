@@ -54,6 +54,7 @@ class IntersectionRepositoryPagingTest {
         for (String intersectionNumber : List.of("10", "100", "2")) {
             Intersection intersection = new Intersection();
             intersection.setIntersectionNumber(intersectionNumber);
+            intersection.setIntersectionName("Shared");
             intersection.setRefPt(point());
             intersection = intersectionRepository.saveAndFlush(intersection);
             intersectionNumbersById.put(intersection.getId(), intersectionNumber);
@@ -72,6 +73,13 @@ class IntersectionRepositoryPagingTest {
 
         assertEquals(List.of("2", "10"), intersectionNumbers(firstPage.getContent(), intersectionNumbersById));
         assertEquals(List.of("100"), intersectionNumbers(secondPage.getContent(), intersectionNumbersById));
+
+        Sort tiedNames = Sort.by("intersectionName", "id");
+        List<Integer> ids = intersectionNumbersById.keySet().stream().sorted().toList();
+        assertEquals(ids.subList(0, 2), intersectionRepository.findPageIdsByOrganizationAndSearch(
+                organization, "", PageRequest.of(0, 2, tiedNames)).getContent());
+        assertEquals(ids.subList(2, 3), intersectionRepository.findPageIdsByOrganizationAndSearch(
+                organization, "", PageRequest.of(1, 2, tiedNames)).getContent());
     }
 
     private static Point point() {

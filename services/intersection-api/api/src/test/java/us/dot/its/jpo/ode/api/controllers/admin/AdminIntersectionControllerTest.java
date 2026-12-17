@@ -23,6 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -216,7 +219,13 @@ class AdminIntersectionControllerTest {
                     .andExpect(jsonPath("$.content[0].intersection_name").value("Main St & 1st Ave"))
                     .andExpect(jsonPath("$.content[0].organizations[0]").value(1))
                     .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.size").value(25))
                     .andExpect(jsonPath("$.number").value(0));
+
+            ArgumentCaptor<Pageable> request = ArgumentCaptor.forClass(Pageable.class);
+            verify(adminIntersectionService).getAllIntersections(eq(sampleOrganization), request.capture(), eq(""));
+            assertEquals(25, request.getValue().getPageSize());
+            assertEquals(0, request.getValue().getPageNumber());
         }
 
         @Test
@@ -251,6 +260,23 @@ class AdminIntersectionControllerTest {
             verify(adminIntersectionService).getAllIntersections(eq(sampleOrganization), any(Pageable.class), eq(""));
         }
 
+        @ParameterizedTest
+        @CsvSource({ "intersection_name,intersectionName", "origin_ip,originIp" })
+        @WithMockUser
+        void sortsTiesByPrimaryKey(String field, String property) throws Exception {
+            when(permissionService.isSuperUser()).thenReturn(true);
+            when(permissionService.getOrganizationById(1)).thenReturn(sampleOrganization);
+            when(adminIntersectionService.getAllIntersections(eq(sampleOrganization), any(Pageable.class), anyString()))
+                    .thenReturn(samplePage);
+
+            mockMvc.perform(get("/admin/intersections").header("Organization", 1)
+                    .param("sort", field + ",desc")).andExpect(status().isOk());
+
+            ArgumentCaptor<Pageable> request = ArgumentCaptor.forClass(Pageable.class);
+            verify(adminIntersectionService).getAllIntersections(eq(sampleOrganization), request.capture(), eq(""));
+            assertEquals(Sort.by(Sort.Order.desc(property), Sort.Order.asc("id")), request.getValue().getSort());
+        }
+
         @Test
         @WithMockUser
         @DisplayName("sorts intersection IDs numerically before paging")
@@ -274,6 +300,7 @@ class AdminIntersectionControllerTest {
             assertEquals(1, pageable.getPageNumber());
             assertEquals(2, pageable.getPageSize());
             assertEquals("CAST(i.intersectionNumber AS integer)", pageable.getSort().iterator().next().getProperty());
+            assertEquals("id", pageable.getSort().toList().get(1).getProperty());
         }
 
         @Test

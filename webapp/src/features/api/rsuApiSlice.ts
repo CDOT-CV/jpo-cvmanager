@@ -11,6 +11,9 @@ export interface GetAllRsusParams extends PaginatedQueryParams {
   organization: number
 }
 
+type OptionStatus = 'Enabled' | 'Disabled' | 'Mixed'
+type RsuOptionSummary = { tim_deposit: OptionStatus; snmp_monitoring: OptionStatus }
+
 // Tag type constants
 export const RSU_API_RSU_TAG = 'Rsu' as const
 export const RSU_API_RSU_ALLOWED_SELECTIONS_TAG = 'AllowedSelections' as const
@@ -37,6 +40,13 @@ export const rsuApiSlice = createApi({
   endpoints: (builder) => ({
     getRsuFirmwareOptions: builder.query<{ firmware_id: number; version: string; legacy: boolean }[], string>({
       query: (model) => ({ url: 'firmware-options', params: { model } }),
+    }),
+    getRsuOptionSummary: builder.query<RsuOptionSummary, number>({
+      query: (organization) => ({
+        url: 'option-summary',
+        headers: { Organization: organization.toString() },
+      }),
+      providesTags: [{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }],
     }),
     getAllRsus: builder.query<PaginatedResponse<AdminRsu>, GetAllRsusParams>({
       query: ({ organization, page = 0, size = 100, sort = 'ip,asc', search = '' }) => {
@@ -126,6 +136,7 @@ export const rsuApiSlice = createApi({
 })
 
 export const {
+  useGetRsuOptionSummaryQuery,
   useGetAllRsusQuery,
   useLazyGetAllRsusQuery,
   useGetRsuQuery,

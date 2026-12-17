@@ -41,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 import us.dot.its.jpo.ode.api.models.SimplePosition;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.devices.management.ModifyRsuAllowedSelections;
 import us.dot.its.jpo.ode.api.models.devices.management.RsuPatch;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
@@ -81,6 +82,15 @@ class RsuControllerTest {
         sampleOrganization = new Organization();
         sampleOrganization.setId(1);
         sampleOrganization.setName("TestOrg");
+    }
+
+    @Test
+    void returnsOptionSummaryForRequestedOrganization() {
+        RsuOptionSummary summary = new RsuOptionSummary("Enabled", "Mixed");
+        when(permissionService.getOrganizationById(1)).thenReturn(sampleOrganization);
+        when(rsuManagementService.getOptionSummary(sampleOrganization)).thenReturn(summary);
+
+        assertEquals(summary, rsuController.getOptionSummary(1));
     }
 
     @Nested
