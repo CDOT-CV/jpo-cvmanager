@@ -186,9 +186,13 @@ export const userSlice = createSlice({
         state.value.loginMessage = ''
         state.value.loginFailure = false
         state.value.authLoginData = action.payload
-        state.value.organization = action.payload?.data?.organizations?.[0]
+        const organizations = action.payload?.data?.organizations
+        const selectedId = state.value.organization?.organization
+        state.value.organization =
+          (selectedId == null ? undefined : organizations?.find((organization) => organization.organization === selectedId)) ??
+          organizations?.[0]
         LocalStorageManager.setAuthData(action.payload)
-        SecureStorageManager.setUserRole(action.payload?.data?.organizations?.[0])
+        SecureStorageManager.setUserRole(state.value.organization)
       })
       .addCase(keycloakLogin.rejected, (state, action: PayloadAction<unknown>) => {
         state.loading = false
