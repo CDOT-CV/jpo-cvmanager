@@ -66,7 +66,7 @@ public class OrganizationController {
     final RsuOrganizationRepository rsuOrganizationRepository;
     final UserOrganizationRepository userOrganizationRepository;
 
-    @Operation(summary = "Modify Organization", description = "Updates an organization's name, email, and user/RSU/intersection memberships. Optionally bulk-applies tim_deposit and snmp_monitoring to all RSUs in the org.")
+    @Operation(summary = "Modify Organization", description = "Updates an organization's name, email, and user/RSU/intersection memberships. Optionally bulk-applies tim_deposit and snmp_monitoring to RSUs owned by the organization.")
     @PatchMapping(path = "", produces = "application/json", consumes = "application/json")
     @PreAuthorize("@PermissionService.isSuperUser() || (@PermissionService.hasRoleInOrgById(#patch.id, 'ADMIN') && @PermissionService.hasRsus(#patch.rsusToAdd, 'ADMIN'))")
     @ApiResponses(value = {

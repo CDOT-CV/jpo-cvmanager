@@ -23,6 +23,8 @@ export type AdminRsu = {
   organizations: number[]
   tim_deposit: boolean
   snmp_monitoring: boolean
+  owner_organization: string
+  owner_organization_id: number
 }
 
 export type AdminRsuPatch = Partial<{
