@@ -207,7 +207,7 @@ public class RsuController {
      * while still supporting sorting on database fields.
      */
     private Pageable mapSortFields(Pageable pageable) {
-        if (!pageable.getSort().isSorted()) {
+        if (pageable.isUnpaged()) {
             return pageable;
         }
 
@@ -219,6 +219,10 @@ public class RsuController {
             mappedSort = mappedSort.and(Sort.by(order.getDirection(), mappedProperty));
         }
 
+        // Keep ties in a stable order across page boundaries.
+        if (mappedSort.getOrderFor("id") == null) {
+            mappedSort = mappedSort.and(Sort.by("id"));
+        }
         return PageRequest.of(
                 pageable.getPageNumber(),
                 pageable.getPageSize(),
