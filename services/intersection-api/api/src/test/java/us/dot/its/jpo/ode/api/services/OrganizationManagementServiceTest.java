@@ -46,6 +46,7 @@ import us.dot.its.jpo.ode.api.models.postgres.tables.IntersectionOrganization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Role;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
+import us.dot.its.jpo.ode.api.models.postgres.tables.RsuCredential;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuOption;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuOrganization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.User;
@@ -106,6 +107,17 @@ class OrganizationManagementServiceTest {
         testOrg.setEmail("test@org.com");
 
         testOrgDto = new OrganizationDto(1, "TestOrg", "test@org.com");
+    }
+
+    /** Builds an RSU whose credential group is owned by the given organization. */
+    private Rsu rsuOwnedBy(int id, InetAddress ip, Organization owner) {
+        RsuCredential credential = new RsuCredential();
+        credential.setOwnerOrganization(owner);
+        Rsu rsu = new Rsu();
+        rsu.setId(id);
+        rsu.setIpv4Address(ip);
+        rsu.setCredential(credential);
+        return rsu;
     }
 
     /**
@@ -256,9 +268,7 @@ class OrganizationManagementServiceTest {
         patch.setTimDeposit(true);
 
         InetAddress ip = InetAddress.getByName("192.168.1.1");
-        Rsu rsu = new Rsu();
-        rsu.setId(1);
-        rsu.setIpv4Address(ip);
+        Rsu rsu = rsuOwnedBy(1, ip, testOrg);
 
         RsuOption existingOption = new RsuOption();
         existingOption.setId(1);
@@ -283,9 +293,7 @@ class OrganizationManagementServiceTest {
         patch.setSnmpMonitoring(true);
 
         InetAddress ip = InetAddress.getByName("10.0.0.1");
-        Rsu rsu = new Rsu();
-        rsu.setId(2);
-        rsu.setIpv4Address(ip);
+        Rsu rsu = rsuOwnedBy(2, ip, testOrg);
 
         when(rsuOrganizationRepository.findAllRsuIpsByOrganizationId(testOrg.getId())).thenReturn(List.of(ip));
         when(rsuRepository.findByIpv4AddressIn(List.of(ip))).thenReturn(List.of(rsu));
@@ -310,9 +318,7 @@ class OrganizationManagementServiceTest {
         patch.setSnmpMonitoring(false);
 
         InetAddress ip = InetAddress.getByName("172.16.0.1");
-        Rsu rsu = new Rsu();
-        rsu.setId(3);
-        rsu.setIpv4Address(ip);
+        Rsu rsu = rsuOwnedBy(3, ip, testOrg);
 
         RsuOption option = new RsuOption();
         option.setId(3);
@@ -326,6 +332,55 @@ class OrganizationManagementServiceTest {
 
         assertTrue(option.getTimDeposit());
         assertFalse(option.getSnmpMonitoring());
+    }
+
+    @Test
+    void testApplyBulkRsuOptions_RsuOwnedByAnotherOrg_NotUpdated() throws UnknownHostException {
+        stubBaseFlow();
+        OrganizationPatch patch = minimalPatch();
+        patch.setTimDeposit(true);
+
+        Organization otherOrg = new Organization();
+        otherOrg.setId(2);
+        otherOrg.setName("OtherOrg");
+        InetAddress ip = InetAddress.getByName("10.0.0.2");
+        Rsu viewedRsu = rsuOwnedBy(4, ip, otherOrg);
+
+        when(rsuOrganizationRepository.findAllRsuIpsByOrganizationId(testOrg.getId())).thenReturn(List.of(ip));
+        when(rsuRepository.findByIpv4AddressIn(List.of(ip))).thenReturn(List.of(viewedRsu));
+
+        service.modifyOrganization(patch, authToken);
+
+        verifyNoInteractions(rsuOptionRepository);
+    }
+
+    @Test
+    void testApplyBulkRsuOptions_MixedOwnership_OnlyOwnedRsuUpdated() throws UnknownHostException {
+        stubBaseFlow();
+        OrganizationPatch patch = minimalPatch();
+        patch.setSnmpMonitoring(true);
+
+        Organization otherOrg = new Organization();
+        otherOrg.setId(2);
+        otherOrg.setName("OtherOrg");
+        InetAddress ownedIp = InetAddress.getByName("10.0.0.1");
+        InetAddress viewedIp = InetAddress.getByName("10.0.0.2");
+        Rsu ownedRsu = rsuOwnedBy(5, ownedIp, testOrg);
+        Rsu viewedRsu = rsuOwnedBy(6, viewedIp, otherOrg);
+
+        when(rsuOrganizationRepository.findAllRsuIpsByOrganizationId(testOrg.getId()))
+                .thenReturn(List.of(ownedIp, viewedIp));
+        when(rsuRepository.findByIpv4AddressIn(List.of(ownedIp, viewedIp))).thenReturn(List.of(ownedRsu, viewedRsu));
+        when(rsuOptionRepository.findAllById(List.of(5))).thenReturn(List.of());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<RsuOption>> captor = ArgumentCaptor.forClass(List.class);
+        service.modifyOrganization(patch, authToken);
+
+        verify(rsuOptionRepository).saveAll(captor.capture());
+        List<RsuOption> saved = captor.getValue();
+        assertEquals(1, saved.size());
+        assertSame(ownedRsu, saved.get(0).getRsu());
     }
 
     // =========================================================================
