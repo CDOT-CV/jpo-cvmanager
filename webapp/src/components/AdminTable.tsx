@@ -18,14 +18,25 @@ import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import Refresh from '@mui/icons-material/Refresh'
 import { mapPanelTableFrameSx, mapPanelTableSortSx, mapPanelTableSx } from '../styles/map-panel-table'
 
+export type AdminTableRowAction<RowData extends object> = {
+  action: (rowData: RowData) => Action<RowData>
+  position: 'row'
+}
+export const rowAction = <RowData extends object>(
+  action: (rowData: RowData) => Action<RowData>
+): AdminTableRowAction<RowData> => ({ action, position: 'row' })
+
+export type AdminTableAction<RowData extends object> = Action<RowData> | AdminTableRowAction<RowData>
+
 interface AdminTableProps {
-  actions: (Action<any> | ((row: any) => Action<any>))[]
+  actions: (AdminTableAction<any> | ((row: any) => Action<any>))[]
   columns: Column<any>[]
   data?: any[] // Optional for client-side pagination
   defaultPageSize?: number
   title: string
   editable?: any
   selection?: boolean
+  selectionProps?: (rowData: any) => any
   tableLayout?: 'auto' | 'fixed'
   mapPanelStyle?: boolean
   pageSizeOptions?: any
@@ -269,6 +280,7 @@ const AdminTable = (props: AdminTableProps) => {
         tableRef={props.tableRef}
         options={{
           selection: props.selection === undefined ? true : props.selection,
+          selectionProps: props.selectionProps,
           ...(props.mapPanelStyle && { draggable: false, overflowY: 'visible' }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
