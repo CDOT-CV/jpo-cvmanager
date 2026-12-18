@@ -3,7 +3,7 @@ import { Box, Button, Typography, useTheme } from '@mui/material'
 import Accordion from '@mui/material/Accordion'
 import AccordionDetails from '@mui/material/AccordionDetails'
 import AccordionSummary from '@mui/material/AccordionSummary'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { confirmAlert } from 'react-confirm-alert'
 import { useSelector } from 'react-redux'
 import { Options } from '../../components/AdminDeletionOptions'
@@ -22,8 +22,9 @@ import {
   useLazyGetRsuOrganizationsQuery,
   usePatchOrganizationMutation,
 } from '../api/organizationApiSlice'
-import { useGetAllRsusQuery, useLazyGetAllOrgRsusQuery } from '../api/rsuApiSlice'
+import { useGetAllRsusQuery, useGetRsuOptionSummaryQuery, useLazyGetAllOrgRsusQuery } from '../api/rsuApiSlice'
 import '../css/multiselect.css'
+import { useServerPagedAdminTable } from '../../hooks/useServerPagedAdminTable'
 
 interface AdminOrganizationTabRsuProps {
   selectedOrgId: number
@@ -71,7 +72,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
   const theme = useTheme()
 
   const { currentData: availableRsuList } = useGetAllRsusNotInOrganizationQuery(selectedOrgId)
-  const { currentData: rsuTableData } = useGetAllRsusQuery({ organization: selectedOrgId })
+  const { currentData: summary, isError } = useGetRsuOptionSummaryQuery(selectedOrgId)
 
   const [patchOrganization] = usePatchOrganizationMutation()
   const [getRsuOrganizations] = useLazyGetRsuOrganizationsQuery()
@@ -118,36 +119,18 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     },
   ])
 
-  const timDepositStatus = useMemo(() => {
-    const rsuList = rsuTableData?.content ?? []
-    if (Array.isArray(rsuList) && rsuList.length > 0) {
-      const allTimEnabled = rsuList.every((rsu) => rsu.tim_deposit === true)
-      const allTimDisabled = rsuList.every((rsu) => rsu.tim_deposit === false)
-      if (allTimEnabled) {
-        return 'Enabled'
-      } else if (allTimDisabled) {
-        return 'Disabled'
-      } else {
-        return 'Mixed'
-      }
-    }
-    return 'Disabled'
-  }, [rsuTableData])
-  const snmpMonitoringStatus = useMemo(() => {
-    const rsuList = rsuTableData?.content ?? []
-    if (Array.isArray(rsuList) && rsuList.length > 0) {
-      const allSnmpEnabled = rsuList.every((rsu) => rsu.snmp_monitoring === true)
-      const allSnmpDisabled = rsuList.every((rsu) => rsu.snmp_monitoring === false)
-      if (allSnmpEnabled) {
-        return 'Enabled'
-      } else if (allSnmpDisabled) {
-        return 'Disabled'
-      } else {
-        return 'Mixed'
-      }
-    }
-    return 'Disabled'
-  }, [rsuTableData])
+  const { handleQueryChange, isRefreshing, tableRef } = useServerPagedAdminTable({
+    organization: selectedOrgId,
+    columns: rsuColumns,
+    defaultSortField: 'ip',
+    entityName: 'RSUs',
+    useQuery: useGetAllRsusQuery,
+    useLazyQuery: useLazyGetAllOrgRsusQuery,
+  })
+
+  const fallback = isError ? 'Unavailable' : 'Loading...'
+  const timDepositStatus = summary?.tim_deposit ?? fallback
+  const snmpMonitoringStatus = summary?.snmp_monitoring ?? fallback
 
   const rsuActions: Action<AdminRsu>[] = [
     {
@@ -526,7 +509,14 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
         <AccordionDetails sx={{ padding: '8px 0px' }}>
           {loadingGlobal === false && [
             <div key="adminTable">
-              <AdminTable title={''} data={rsuTableData?.content} columns={rsuColumns} actions={rsuActions} />
+              <AdminTable
+                title=""
+                columns={rsuColumns}
+                actions={rsuActions}
+                handleQueryChange={handleQueryChange}
+                isLoading={isRefreshing}
+                tableRef={tableRef}
+              />
             </div>,
           ]}
         </AccordionDetails>

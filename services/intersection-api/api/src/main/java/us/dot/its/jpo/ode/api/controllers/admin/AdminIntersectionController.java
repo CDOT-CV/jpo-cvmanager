@@ -1,8 +1,15 @@
 package us.dot.its.jpo.ode.api.controllers.admin;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,27 +72,52 @@ public class AdminIntersectionController {
 
     private final AdminIntersectionService adminIntersectionService;
     private final PermissionService permissionService;
+    private static final Map<String, String> SORT_FIELD_MAPPING = Map.of(
+            "intersection_name", "intersectionName",
+            "origin_ip", "originIp");
+    private static final String NUMERIC_INTERSECTION_NUMBER_SORT = "CAST(i.intersectionNumber AS integer)";
 
     /**
-     * Returns all intersections for the specified organization.
+     * Returns one page of intersections for the specified organization.
      * The Organization header is required for all users, including super users.
      * Authorization (outer check) runs before query parameter validation.
      */
-    @Operation(summary = "List all intersections", description = """
-            Returns all intersections for the specified organization.
+    @Operation(summary = "List a page of intersections", description = """
+            Returns matching intersections in content with totalElements and totalPages.
+            The zero-based page defaults to 0, size to 25, and sort to intersection_id,asc (numeric).
+            Search matches intersection ID, name, origin IP, or linked RSU IP.
             The Organization header is required for all users, including super users.
             """)
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Success (empty list when no intersections exist for the organization)"),
+            @ApiResponse(responseCode = "200", description = "Success (empty content when no intersections match)"),
             @ApiResponse(responseCode = "400", description = "Missing Organization header"),
             @ApiResponse(responseCode = "403", description = "Forbidden - Requires USER role"),
     })
     @GetMapping(produces = "application/json")
     @PreAuthorize("@PermissionService.isSuperUser() || @PermissionService.hasRole('USER')")
-    public IntersectionListResponse getAllIntersections(
-            @Parameter(description = "Organization to scope results to", required = true) @RequestHeader(name = "Organization") Integer orgId) {
+    public Page<IntersectionDto> getAllIntersections(
+            @Parameter(description = "Organization to scope results to", required = true) @RequestHeader(name = "Organization") Integer orgId,
+            @Parameter(description = "Search intersections by ID, name, origin IP, or linked RSU IP") @RequestParam(defaultValue = "") String search,
+            @PageableDefault(size = 25, sort = "intersection_id") Pageable pageable) {
         Organization organization = permissionService.getOrganizationById(orgId);
-        return adminIntersectionService.getAllIntersections(organization);
+        return adminIntersectionService.getAllIntersections(organization, mapSortFields(pageable), search);
+    }
+
+    private Pageable mapSortFields(Pageable pageable) {
+        Sort mappedSort = Sort.unsorted();
+        for (Sort.Order order : pageable.getSort()) {
+            if ("intersection_id".equals(order.getProperty())) {
+                mappedSort = mappedSort.and(JpaSort.unsafe(order.getDirection(), NUMERIC_INTERSECTION_NUMBER_SORT));
+            } else {
+                String property = SORT_FIELD_MAPPING.getOrDefault(order.getProperty(), order.getProperty());
+                mappedSort = mappedSort.and(Sort.by(order.getDirection(), property));
+            }
+        }
+        // Keep ties in a stable order across page boundaries.
+        if (mappedSort.getOrderFor("id") == null) {
+            mappedSort = mappedSort.and(Sort.by("id"));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), mappedSort);
     }
 
     /**
