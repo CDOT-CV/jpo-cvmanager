@@ -1,0 +1,33 @@
+meta {
+  name: Count map broadcast rate events
+  type: http
+  seq: 15
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/cm-events/map-broadcast-rate/count?intersection_id=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("number");
+  });
+}
+
+docs {
+  GET /data/cm-events/map-broadcast-rate/count
+  Count MAP Broadcast Rate Events
+}
