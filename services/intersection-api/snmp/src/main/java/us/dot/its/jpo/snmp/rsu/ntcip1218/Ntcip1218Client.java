@@ -35,7 +35,7 @@ public final class Ntcip1218Client {
     /**
      * Borrows a generic client; this helper does not close it or own its transports.
      * @param client shared client for direct calls, or the current task's scoped client
-     * @param clock clock used for UTC forwarding schedules
+     * @param clock clock used for UTC forwarding schedules and certificate expiration estimates
      */
     public Ntcip1218Client(SnmpClient client, Clock clock) {
         this.client = Objects.requireNonNull(client);
@@ -371,6 +371,35 @@ public final class Ntcip1218Client {
      * @return immutable row-index/lead-time map
      */
     public Map<Integer, Integer> readCertificateRequestHours(Ntcip1218Device device) { return hours(device, "8.10.1.5", 65535); }
+
+    /**
+     * Reads the application-certificate columns and calculates an hour-granularity UTC estimate
+     * using the CV Manager renewal-window calculation.
+     * @throws SnmpException if either read fails or the columns contain inconsistent rows
+     */
+    public SecurityExpiration readSecurityExpiration(Ntcip1218Device device) {
+        return exclusive(device, "SECURITY_EXPIRATION_READ", false, trace -> {
+            trace.step("read_certificate_request_hours");
+            var requestHours = readCertificateRequestHours(device);
+            trace.step("read_certificate_expiration_hours");
+            var expirationHours = readCertificateExpirationHours(device);
+            if (!requestHours.keySet().equals(expirationHours.keySet())) throw new SnmpException(INVALID_OUTPUT, false);
+            if (expirationHours.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.NO_DATA, Optional.empty());
+            }
+
+            int firstRow = expirationHours.keySet().stream().min(Integer::compareTo).orElseThrow();
+            int remaining = expirationHours.get(firstRow);
+            if (remaining == 255) return new SecurityExpiration(SecurityExpiration.Status.EXPIRED, Optional.empty());
+
+            // Replace the first row's full renewal window with its remaining hours.
+            long hours = requestHours.values().stream().mapToLong(Integer::longValue).sum()
+                    - requestHours.get(firstRow) + remaining;
+            var estimate = clock.instant().plus(hours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+            var status = remaining == 254 ? SecurityExpiration.Status.AT_LEAST : SecurityExpiration.Status.ESTIMATED;
+            return new SecurityExpiration(status, Optional.of(estimate));
+        });
+    }
 
     private Map<Integer, Integer> hours(Ntcip1218Device device, String suffix, int maximum) {
         SnmpOid root = new SnmpOid(ROOT + suffix);
