@@ -1,0 +1,36 @@
+meta {
+  name: Send api error emails
+  type: http
+  seq: 1
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/emails/api-errors
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "error_message": "example",
+    "stack_trace": "example",
+    "timestamp": "2025-01-01T00:00:00Z",
+    "logs_link": "example"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /emails/api-errors
+  API Error Summary
+}

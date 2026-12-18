@@ -1,0 +1,54 @@
+meta {
+  name: Modify user
+  type: http
+  seq: 30
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+patch {
+  url: {{intersectionApiUrl}}/users/:email
+  body: json
+  auth: inherit
+}
+
+params:path {
+  email: sample@example.org
+}
+
+body:json {
+  {
+    "email": "sample@example.org",
+    "first_name": "Alex",
+    "last_name": "Rivera",
+    "super_user": false,
+    "organizations_to_add": [
+      {
+        "organization": 1,
+        "role": "USER"
+      }
+    ],
+    "organizations_to_remove": [
+      1
+    ],
+    "organizations_to_modify": [
+      {
+        "organization": 1,
+        "role": "USER"
+      }
+    ]
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  PATCH /users/{email}
+  Modify User
+}

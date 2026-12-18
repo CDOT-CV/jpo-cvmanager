@@ -1,0 +1,30 @@
+meta {
+  name: Get single user
+  type: http
+  seq: 28
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/users/:email
+  body: none
+  auth: inherit
+}
+
+params:path {
+  email: sample@example.org
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /users/{email}
+  Get Single User Management Data
+}

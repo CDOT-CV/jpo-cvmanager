@@ -1,0 +1,49 @@
+meta {
+  name: Update email subscriptions 1
+  type: http
+  seq: 25
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/users/subscriptions/email-subscriptions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  [
+    {
+      "category": "example",
+      "organization": "1",
+      "description": "example",
+      "immediate": false,
+      "hourly": false,
+      "daily": false,
+      "weekly": false,
+      "monthly": false,
+      "subscribed": false,
+      "organization_id": 1,
+      "required_role": "example",
+      "supports_immediate": false,
+      "supports_hourly": false,
+      "supports_daily": false,
+      "supports_weekly": false,
+      "supports_monthly": false
+    }
+  ]
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  POST /users/subscriptions/email-subscriptions
+  Update email subscription preferences
+}

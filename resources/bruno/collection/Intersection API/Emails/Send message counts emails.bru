@@ -1,0 +1,48 @@
+meta {
+  name: Send message counts emails
+  type: http
+  seq: 3
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/emails/message-counts
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "org_name": "CDOT-CV",
+    "deployment_title": "CDOT-OIM-CV-DEV",
+    "start_date": "2025-01-01T00:00:00Z",
+    "end_date": "2025-01-01T01:00:00Z",
+    "message_type_list": [
+      "BSM",
+      "SPaT",
+      "MAP"
+    ],
+    "rsu_counts": [
+      {
+        "rsu_ip": "192.168.1.1",
+        "primary_route": "C470",
+        "counts": "example"
+      }
+    ]
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /emails/message-counts
+  Send Message Counts Emails
+}

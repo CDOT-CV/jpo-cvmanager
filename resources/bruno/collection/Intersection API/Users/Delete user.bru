@@ -1,0 +1,30 @@
+meta {
+  name: Delete user
+  type: http
+  seq: 29
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/users/:email
+  body: none
+  auth: inherit
+}
+
+params:path {
+  email: sample@example.org
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /users/{email}
+  Delete User
+}
