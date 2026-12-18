@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,7 +50,7 @@ import us.dot.its.jpo.ode.api.services.PermissionService;
  * Limits are overridden to 3 per-user / 6 global for fast test execution.
  * The Caffeine cache is cleared before each test for a fresh bucket state.
  *
- * Uses /emails/support-requests (no @PreAuthorize) and a mocked JwtDecoder to
+ * Uses /emails/support-requests and a mocked JwtDecoder to
  * authenticate the Authorization header and extract the per-user key.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
@@ -106,21 +107,9 @@ class EmailRateLimitTest {
         cache.clear();
         when(emailService.sendSupportRequest(any()))
                 .thenReturn(List.of(new EmailSendResponse(0, "OK")));
-        // Default: decode any token and return a Jwt whose subject equals the token
-        // value.
-        // Individual tests that need custom subjects will re-stub this.
         when(jwtDecoder.decode(anyString())).thenAnswer(invocation -> {
             String token = invocation.getArgument(0);
-            if (token == null || token.isEmpty())
-                return null;
-            return Jwt.withTokenValue(token)
-                    .headers(h -> h.put("alg", "none"))
-                    .claims(c -> {
-                        c.put("sub", token);
-                        c.put("iat", Instant.now());
-                        c.put("exp", Instant.now().plusSeconds(3600));
-                    })
-                    .build();
+            return jwt(token, token);
         });
     }
 
@@ -158,49 +147,13 @@ class EmailRateLimitTest {
     @Test
     @DisplayName("Different tokens with the same subject share the same per-user bucket")
     void testDifferentTokensSameSubjectShareBucket() throws Exception {
-        // Arrange: make jwtDecoder return the same subject for two different token
-        // values
-        when(jwtDecoder.decode(anyString())).thenAnswer(invocation -> {
-            String token = invocation.getArgument(0);
-            if ("tokenA".equals(token) || "tokenB".equals(token)) {
-                return Jwt.withTokenValue(token)
-                        .headers(h -> h.put("alg", "none"))
-                        .claims(c -> {
-                            c.put("sub", "shared-subject");
-                            c.put("iat", Instant.now());
-                            c.put("exp", Instant.now().plusSeconds(3600));
-                        })
-                        .build();
-            }
-            // Fall back to the default behavior for other tokens
-            if (token == null || token.isEmpty())
-                return null;
-            return Jwt.withTokenValue(token)
-                    .headers(h -> h.put("alg", "none"))
-                    .claims(c -> {
-                        c.put("sub", token);
-                        c.put("iat", Instant.now());
-                        c.put("exp", Instant.now().plusSeconds(3600));
-                    })
-                    .build();
-        });
+        when(jwtDecoder.decode("tokenA")).thenReturn(jwt("tokenA", "shared-subject"));
+        when(jwtDecoder.decode("tokenB")).thenReturn(jwt("tokenB", "shared-subject"));
 
-        // Act: consume the per-user bucket using tokenA
         for (int i = 0; i < 3; i++) {
-            mockMvc.perform(post("/emails/support-requests")
-                    .header("Authorization", "Bearer tokenA")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(new SupportRequestEmailContents("a@b.com", "s", "m"))))
-                    .andExpect(status().isOk());
+            postEmail("tokenA").andExpect(status().isOk());
         }
-
-        // Assert: a request using tokenB (same subject) is rejected due to shared
-        // bucket exhaustion
-        mockMvc.perform(post("/emails/support-requests")
-                .header("Authorization", "Bearer tokenB")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SupportRequestEmailContents("a@b.com", "s", "m"))))
-                .andExpect(status().isTooManyRequests());
+        postEmail("tokenB").andExpect(status().isTooManyRequests());
     }
 
     // ── Global limit ──────────────────────────────────────────────────────────
@@ -240,11 +193,20 @@ class EmailRateLimitTest {
      * The mocked JwtDecoder authenticates the header and provides the subject
      * used by the Bucket4j cache-key expression.
      */
+    private Jwt jwt(String token, String subject) {
+        Instant issuedAt = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "none")
+                .claim("cvmanager_data", Map.of("super_user", true))
+                .subject(subject)
+                .issuedAt(issuedAt)
+                .expiresAt(issuedAt.plusSeconds(3600))
+                .build();
+    }
+
     private ResultActions postEmail(String userKey) throws Exception {
         SupportRequestEmailContents body = new SupportRequestEmailContents(
                 "tester@example.com", "Test Subject", "Test message body");
-        when(permissionService.isSuperUser()).thenReturn(true);
-
         return mockMvc.perform(post("/emails/support-requests")
                 .header("Authorization", "Bearer " + userKey)
                 .contentType(MediaType.APPLICATION_JSON)

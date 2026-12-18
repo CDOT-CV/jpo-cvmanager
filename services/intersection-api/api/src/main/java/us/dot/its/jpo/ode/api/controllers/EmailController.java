@@ -4,9 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -20,10 +27,9 @@ import us.dot.its.jpo.ode.api.models.emails.contents.FirmwareUpgradeFailureEmail
 import us.dot.its.jpo.ode.api.models.emails.contents.RsuErrorSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.SupportRequestEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountEmailContents;
+import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
 import us.dot.its.jpo.ode.api.services.EmailService;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseBody;
+import us.dot.its.jpo.ode.api.services.RecaptchaVerificationService;
 
 @Slf4j
 @RestController
@@ -43,6 +49,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @RequiredArgsConstructor
 public class EmailController {
     private final EmailService emailService;
+    private final RecaptchaVerificationService recaptchaVerificationService;
 
     @Operation(summary = "Send Message Counts Emails", description = "Send message counts emails")
     @PostMapping(value = "/message-counts", produces = "application/json")
@@ -104,9 +111,20 @@ public class EmailController {
             @ApiResponse(responseCode = "200", description = "Success"),
             @ApiResponse(responseCode = "207", description = "Partial success - some emails sent, some failed"),
             @ApiResponse(responseCode = "400", description = "Invalid message body"),
+            @ApiResponse(responseCode = "403", description = "Sign-in or human verification failed"),
+            @ApiResponse(responseCode = "503", description = "Human verification is unavailable")
     })
     public @ResponseBody EmailApiResponse sendSupportRequestEmails(
-            @RequestBody @Valid SupportRequestEmailContents body) {
+            @RequestBody @Valid SupportRequestEmailContents body,
+            @RequestHeader(name = "Recaptcha-Token", required = false) String recaptchaToken,
+            Authentication authentication) {
+        if (!(authentication instanceof CvManagerAuthToken token)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A CV Manager sign-in is required");
+        }
+
+        if (!token.isSuperUser() && token.getOrgRoles().isEmpty()) {
+            recaptchaVerificationService.verifySupportRequest(recaptchaToken);
+        }
 
         return EmailSendResponse.getCombinedResponseEntity(emailService.sendSupportRequest(body));
     }

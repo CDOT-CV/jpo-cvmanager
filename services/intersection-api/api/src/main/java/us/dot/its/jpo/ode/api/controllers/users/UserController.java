@@ -200,7 +200,7 @@ public class UserController {
      * while still supporting sorting on database fields.
      */
     private Pageable mapSortFields(Map<String, String> SORT_FIELD_MAPPING, Pageable pageable) {
-        if (!pageable.getSort().isSorted()) {
+        if (pageable.isUnpaged()) {
             return pageable;
         }
 
@@ -216,6 +216,10 @@ public class UserController {
             }
         }
 
+        // Keep ties in a stable order across page boundaries.
+        if (mappedSort.getOrderFor("id") == null) {
+            mappedSort = mappedSort.and(Sort.by("id"));
+        }
         return PageRequest.of(
                 pageable.getPageNumber(),
                 pageable.getPageSize(),

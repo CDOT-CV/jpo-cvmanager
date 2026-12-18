@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import AdminAddOrganization from './AdminAddOrganization'
 import { Provider } from 'react-redux'
@@ -6,7 +6,7 @@ import { ThemeProvider } from '@mui/material'
 import { testTheme } from '../../styles'
 import { setupStore } from '../../store'
 import { replaceChaoticIds } from '../../utils/test-utils'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   createOrganization: vi.fn(),
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   updateToken: vi.fn(),
   authLogin: vi.fn(),
+  isCreating: false,
 }))
 
 vi.mock('../../keycloak-config', () => ({
@@ -34,7 +35,7 @@ vi.mock('../../apis/auth-api', () => ({
 
 vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/organizationApiSlice')>()),
-  useCreateOrganizationMutation: () => [mocks.createOrganization, { isLoading: false }],
+  useCreateOrganizationMutation: () => [mocks.createOrganization, { isLoading: mocks.isCreating }],
 }))
 
 vi.mock('react-hot-toast', () => ({
@@ -49,15 +50,15 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => mocks.navigate,
 }))
 
-const renderComponent = () =>
+const renderComponent = (initialEntries: any[] = ['/']) =>
   render(
     <ThemeProvider theme={testTheme}>
       <Provider store={setupStore({})}>
-        <BrowserRouter>
+        <MemoryRouter initialEntries={initialEntries}>
           <Routes>
             <Route path="*" element={<AdminAddOrganization />} />
           </Routes>
-        </BrowserRouter>
+        </MemoryRouter>
       </Provider>
     </ThemeProvider>
   )
@@ -68,6 +69,7 @@ beforeEach(() => {
   mocks.toastError.mockReset()
   mocks.navigate.mockReset()
   mocks.updateToken.mockReset().mockResolvedValue(true)
+  mocks.isCreating = false
   mocks.authLogin.mockReset().mockResolvedValue({
     token: 'refreshed-token',
     expires_at: Date.now() + 60_000,
@@ -91,6 +93,38 @@ describe('create organization', () => {
     })
     fireEvent.submit(document.getElementById('add-organization-form')!)
   }
+
+  it('returns to the previously selected organization when closed', () => {
+    renderComponent([{ pathname: '/dashboard/admin/organizations/addOrganization', state: { selectedOrgId: 42 } }])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Add Organization' }))
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/admin/organizations', { state: { selectedOrgId: 42 } })
+  })
+
+  it('disables close controls while organization creation is pending', () => {
+    mocks.isCreating = true
+    renderComponent()
+
+    expect(screen.getByRole('button', { name: 'Close Add Organization' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  })
+
+  it('disables close controls while the session is refreshing', async () => {
+    let finishRefresh!: (refreshed: boolean) => void
+    mocks.createOrganization.mockReturnValue({ unwrap: () => Promise.resolve(123) })
+    mocks.updateToken.mockReturnValue(new Promise<boolean>((resolve) => { finishRefresh = resolve }))
+    renderComponent()
+
+    fillForm()
+    await waitFor(() => expect(mocks.updateToken).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Close Add Organization' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+    await act(async () => {
+      finishRefresh(true)
+    })
+  })
 
   it('submits the form and closes on success', async () => {
     mocks.createOrganization.mockReturnValue({ unwrap: () => Promise.resolve(123) })

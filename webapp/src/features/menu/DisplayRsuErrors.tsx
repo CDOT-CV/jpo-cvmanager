@@ -23,7 +23,7 @@ import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typograph
 import { RsuInfo } from '../../models/RsuApi'
 import { useReactToPrint } from 'react-to-print'
 import { SideBarHeader } from '../../styles/components/SideBarHeader'
-import { selectFleetFilters, setFleetFilters, toggleMapMenuSelection } from './menuSlice'
+import { selectFleetFilters, setFleetFilters, setFleetPanel } from './menuSlice'
 import toast from 'react-hot-toast'
 import { useSendRsuErrorSummaryEmailMutation } from '../api/emailApiSlice'
 import { selectEmail } from '../../generalSlices/userSlice'
@@ -102,7 +102,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     return `SCMS ${getStatusLabel(status)}${expired ? ' (RSU SCMS certificate expired)' : ''} (Certificate expiration: ${expiration})`
   }
 
-  const sendRsuErrorSummaryEmail = async (rsu: string, online_status: string, scms_status: string) => {
+  const sendRsuErrorSummaryEmail = (rsu: string, online_status: string, scms_status: string) => {
     const messageTable = `
         <table>
             <tr>
@@ -157,7 +157,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
     <SideBarHeader
       mapHeading
       closeButtonLabel="Close RSU Status"
-      onClick={() => dispatch(toggleMapMenuSelection('Display RSU Status'))}
+      onClick={() => dispatch(setFleetPanel(null))}
       title={selectedRSU ? `${selectedRSU.properties.ipv4_address} Status` : 'RSU Status'}
     >
       <RsuHealthSummary health={health} />
@@ -166,24 +166,21 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   const containerStyle = {
     display: 'flex',
-    justifyContent: 'center',
-    margin: 'auto',
-    TextAlign: 'center',
     flexDirection: 'column' as const,
     width: '100%',
-    height: '100%',
+    minHeight: 0,
     backgroundColor: theme.palette.custom.mapLegendBackground,
     borderRadius: '4px',
   }
 
   return (
     <div style={containerStyle}>
-      <Stack spacing={1} sx={{ px: 1, pb: 1 }}>
+      <Stack spacing={1} sx={{ px: 1, pb: 1, flexShrink: 0 }}>
         {statusHeader}
         {healthErrors}
       </Stack>
       {selectedRSU && (
-        <Stack direction="column" spacing={1} sx={{ pl: 1, pr: 1, width: '100%' }}>
+        <Stack direction="column" spacing={1} sx={{ px: 1, width: '100%', overflowY: 'auto' }}>
           <Button
             size="small"
             color="primary"
@@ -219,7 +216,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                   getStatusLabel(getRSUOnlineStatus(selectedRSU.properties.ipv4_address)) +
                   ' (Last Online: ' + getRSULastOnline() + ')'
 
-                return sendRsuErrorSummaryEmail(
+                sendRsuErrorSummaryEmail(
                   selectedRSU.properties.ipv4_address,
                   lastOnlineStatus,
                   getRSUSCMSDisplay(selectedRSU.properties.ipv4_address)
@@ -237,13 +234,14 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
         spacing={1}
         sx={{
           px: 1,
+          minHeight: 0,
           display: selectedRSU ? 'none' : 'flex',
           '& .MuiTablePagination-toolbar': { flex: '1 0 auto', pl: 2 },
           '& .MuiTablePagination-spacer': { display: 'none' },
           '& .MuiTablePagination-input': { mr: 'auto' },
         }}
       >
-        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1 }}>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1, flexShrink: 0 }}>
           {rsuLayerVisible ? (
             <Button
               size="small"
@@ -276,7 +274,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             </Button>
           </Stack>
         </Stack>
-        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
+        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1, flexShrink: 0 }}>
           <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" aria-label="Filter by health" role="group">
             {counts.map(({ id, label, count }) => (
               <Button
@@ -332,6 +330,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
           </Stack>
         </Stack>
         <AdminTable
+          mapPanelStyle
           toolbar={false}
           search={false}
           actions={[]}
@@ -339,6 +338,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Location',
               field: 'milepost',
+              align: 'center',
               width: '30%',
               render: (rowData) => (
                 <Button
@@ -357,6 +357,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'Online Status',
               field: 'online_status',
+              align: 'center',
               render: (rowData) => (
                 <Box
                   style={{
@@ -378,6 +379,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'SCMS Status',
               field: 'scms_status',
+              align: 'center',
               render: (rowData) => (
                 <>
                   <Typography
@@ -389,7 +391,11 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
                     {getStatusLabel(rowData.scms_status)}
                   </Typography>
                   <Typography fontSize="small" sx={{ color: theme.palette.text.primary }}>
-                    {rowData.cert_expiration}
+                    {(rowData.cert_expiration as string).split(', ').map((part, index) => (
+                      <Box key={part} component="span" sx={{ display: 'block', whiteSpace: index === 1 ? 'nowrap' : undefined }}>
+                        {part}
+                      </Box>
+                    ))}
                   </Typography>
                 </>
               ),
@@ -397,8 +403,9 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             {
               title: 'RSU IP',
               field: 'rsu',
+              align: 'center',
               render: (rowData) => (
-                <Stack alignItems="flex-start">
+                <Stack alignItems="center">
                   <Typography variant="body2">{rowData.rsu}</Typography>
                   <Button
                     size="small"

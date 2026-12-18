@@ -134,6 +134,7 @@ enable:
   report: ${INTERSECTION_API_ENABLE_REPORTS:true}
   haas: ${INTERSECTION_API_ENABLE_HAAS:true}
   asn1-decoder: ${INTERSECTION_API_ENABLE_ASN1_DECODER:true}
+  wzdx-feed: ${ENABLE_WZDX_FEATURES:false}
 
 # Processed RSU message query settings. Standalone defaults match the historical Python API.
 geo-query:
@@ -195,6 +196,17 @@ rsu-reboot:
   concurrency: ${RSU_REBOOT_CONCURRENCY:4}
   timeout: ${RSU_REBOOT_TIMEOUT:60s}
 
+recaptcha:
+  enabled: ${ENABLE_SUPPORT_REQUEST_RECAPTCHA:false}
+  project-id: ${RECAPTCHA_PROJECT_ID:}
+  site-key: ${RECAPTCHA_SITE_KEY:}
+  hostname: ${RECAPTCHA_HOSTNAME:}
+  minimum-score: ${RECAPTCHA_MINIMUM_SCORE:0.5}
+
+logging:
+  level:
+    us.dot.its.jpo.ode.api.services.RecaptchaVerificationService: INFO
+
 bucket4j:
   enabled: true
   filters:
@@ -226,6 +238,10 @@ bucket4j:
             - capacity: ${TIMESYNC_RATE_LIMIT_PER_INSTANCE:18000}
               time: 1
               unit: hours
+
+wzdx-feed:
+  base-url: https://${WZDX_ENDPOINT}
+  api-key: ${WZDX_API_KEY}
 
 snmp:
   request-timeout: ${SNMP_REQUEST_TIMEOUT:5s}

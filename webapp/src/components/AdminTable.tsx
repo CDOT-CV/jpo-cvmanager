@@ -16,16 +16,29 @@ import AddCircleOutline from '@mui/icons-material/AddCircleOutline'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import Refresh from '@mui/icons-material/Refresh'
+import { mapPanelTableFrameSx, mapPanelTableSortSx, mapPanelTableSx } from '../styles/map-panel-table'
+
+export type AdminTableRowAction<RowData extends object> = {
+  action: (rowData: RowData) => Action<RowData>
+  position: 'row'
+}
+export const rowAction = <RowData extends object>(
+  action: (rowData: RowData) => Action<RowData>
+): AdminTableRowAction<RowData> => ({ action, position: 'row' })
+
+export type AdminTableAction<RowData extends object> = Action<RowData> | AdminTableRowAction<RowData>
 
 interface AdminTableProps {
-  actions: (Action<any> | ((row: any) => Action<any>))[]
+  actions: (AdminTableAction<any> | ((row: any) => Action<any>))[]
   columns: Column<any>[]
   data?: any[] // Optional for client-side pagination
   defaultPageSize?: number
   title: string
   editable?: any
   selection?: boolean
+  selectionProps?: (rowData: any) => any
   tableLayout?: 'auto' | 'fixed'
+  mapPanelStyle?: boolean
   pageSizeOptions?: any
   search?: boolean
   toolbar?: boolean
@@ -282,6 +295,31 @@ const AdminTable = (props: AdminTableProps) => {
         '& .MuiTableRow-root:empty': {
           display: 'none',
         },
+        ...(props.mapPanelStyle && {
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          '& > .MuiPaper-root': {
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          },
+          // The body wrapper can scroll independently of Material Table's footer.
+          '& > .MuiPaper-root > div:has(.MuiTable-root > thead)': {
+            overflow: 'auto',
+            minHeight: 0,
+          },
+          '& > .MuiPaper-root > :not(:has(.MuiTable-root > thead))': { flexShrink: 0 },
+          '& .MuiTable-root:has(thead)': {
+            ...mapPanelTableSx,
+            ...mapPanelTableFrameSx,
+            ...mapPanelTableSortSx,
+            borderCollapse: 'separate',
+            borderSpacing: 0,
+            '& > thead': { position: 'sticky', top: 0, zIndex: 2 },
+            '& .MuiTableSortLabel-root + span:empty': { display: 'none' },
+          },
+        }),
       }}
       className="admin-table"
     >
@@ -299,17 +337,21 @@ const AdminTable = (props: AdminTableProps) => {
         onSelectionChange={props.onSelectionChange ? handleSelectionChange : undefined}
         options={{
           selection: props.selection === undefined ? true : props.selection,
+          selectionProps: props.selectionProps,
           ...(props.selectionKeyField ? { idSynonym: props.selectionKeyField } : {}),
+          ...(props.mapPanelStyle && { draggable: false, overflowY: 'visible' }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
           tableLayout: props.tableLayout === undefined ? 'fixed' : props.tableLayout,
           rowStyle: (rowData) => ({
             overflowWrap: 'break-word',
-            border: `1px solid ${alpha(theme.palette.divider, 0.1)}`,
+            ...(props.mapPanelStyle ? {} : { border: `1px solid ${alpha(theme.palette.divider, 0.1)}` }),
             backgroundColor: isMissingOrganizations(rowData) ? theme.palette.custom.tableErrorBackground : 'inherit',
           }),
           headerStyle: {
-            backgroundColor: theme.palette.background.paper,
+            backgroundColor: props.mapPanelStyle
+              ? theme.palette.custom.tableHeaderBackground
+              : theme.palette.background.paper,
           },
           pageSize: props.defaultPageSize ?? 25,
           pageSizeOptions: props.pageSizeOptions === undefined ? [5, 25, 50, 100] : props.pageSizeOptions,

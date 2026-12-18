@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     user: {
       value: {
         organization: { organization: 1 },
+        authLoginData: { data: { super_user: true } },
       },
     },
   },
@@ -87,6 +88,7 @@ describe('AdminOrganizationTab', () => {
     vi.clearAllMocks()
     mocks.organizations = []
     mocks.state.user.value.organization = { organization: 1 }
+    mocks.state.user.value.authLoginData = { data: { super_user: true } }
     mocks.deleteOrganization.mockReturnValue(ok())
   })
 
@@ -104,6 +106,14 @@ describe('AdminOrganizationTab', () => {
     renderComponent([{ pathname: '/', state: { selectedOrgId: 2 } }])
 
     expect(await screen.findByTestId('selected-organization')).toHaveTextContent('2')
+  })
+
+  it('hides the add organization button and route for non-super users', () => {
+    mocks.state.user.value.authLoginData = { data: { super_user: false } }
+    renderComponent([{ pathname: '/addOrganization' }])
+
+    expect(screen.queryByRole('button', { name: 'New' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Add Organization')).not.toBeInTheDocument()
   })
 
   it('refreshes organization and related data caches', () => {

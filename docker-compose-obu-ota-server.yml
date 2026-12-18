@@ -16,10 +16,9 @@ services:
     environment:
       SERVER_HOST: ${OBU_OTA_SERVER_HOST:-}
       LOGGING_LEVEL: ${OBU_OTA_LOGGING_LEVEL:-}
-      BLOB_STORAGE_PROVIDER: ${BLOB_STORAGE_PROVIDER:-DOCKER}
-      BLOB_STORAGE_BUCKET: ${OBU_OTA_BLOB_STORAGE_BUCKET:-}
-      BLOB_STORAGE_PATH: ${OBU_OTA_BLOB_STORAGE_PATH:-}
       GCP_PROJECT: ${OBU_OTA_GCP_PROJECT:-}
+      # Defaults to /firmwares/.cache, on the firmware volume below
+      FIRMWARE_CACHE_DIR: ${OBU_OTA_FIRMWARE_CACHE_DIR:-}
       GOOGLE_APPLICATION_CREDENTIALS: /var/run/secrets/gcp/application-default-credentials.json
 
       # Proxies allowed to set X-Forwarded-For. "*" is used because the NGINX container
@@ -42,7 +41,7 @@ services:
       - ./resources/ota/firmwares:/firmwares
       - type: bind
         # The checked-in file contains no credentials. Configure a real host path to
-        # serve firmware from GCS
+        # serve firmware uploaded to GCS
         source: ${GOOGLE_APPLICATION_CREDENTIALS_HOST_PATH:-./resources/google/sample_gcp_service_account.json}
         target: /var/run/secrets/gcp/application-default-credentials.json
         read_only: true

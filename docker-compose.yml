@@ -27,9 +27,6 @@ services:
       MONGO_DB_URI: ${MONGO_DB_URI:-mongodb://${MONGO_READ_WRITE_USER:-ode}:${MONGO_READ_WRITE_PASS:-replace_me}@${DB_HOST_IP:-mongo}:${DB_HOST_PORT:-27017}/?directConnection=true&authSource=admin}
       MONGO_DB_NAME: ${CM_DATABASE_NAME:-CV}
 
-      WZDX_API_KEY: ${WZDX_API_KEY}
-      WZDX_ENDPOINT: ${WZDX_ENDPOINT}
-
       ENABLE_ERROR_EMAILS: ${ENABLE_ERROR_EMAILS:-false}
       IAPI_ENDPOINT: ${IAPI_ENDPOINT:-http://localhost:8089}
       KC_SA_CLIENT_ID: ${KEYCLOAK_SA_PYTHON_API_CLIENT_ID:-sa_cvmanager_python_api}
@@ -88,6 +85,8 @@ services:
         MAPBOX_INIT_LONGITUDE: ${MAPBOX_INIT_LONGITUDE:--104.9903}
         MAPBOX_INIT_ZOOM: ${MAPBOX_INIT_ZOOM:-10}
         CVIZ_API_SERVER_URL: ${CVIZ_API_SERVER_URL:-http://localhost:8089}${INTERSECTION_API_ROUTE_PREFIX:-/}
+        ENABLE_SUPPORT_REQUEST_RECAPTCHA: ${ENABLE_SUPPORT_REQUEST_RECAPTCHA:-false}
+        RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-}
         CVIZ_API_WS_URL: ${CVIZ_API_WS_URL:-ws://localhost:8089}${INTERSECTION_API_ROUTE_PREFIX:-/}
         ENABLE_RSU_FEATURES: ${ENABLE_RSU_FEATURES:-true}
         ENABLE_INTERSECTION_FEATURES: ${ENABLE_INTERSECTION_FEATURES:-true}
@@ -189,7 +188,7 @@ services:
     profiles:
       - basic
       - cvmanager_postgres
-    image: flyway/flyway:10-alpine
+    image: flyway/flyway:13.13.0-alpine
     command: migrate
     volumes:
       - ./resources/db/migration:/flyway/sql

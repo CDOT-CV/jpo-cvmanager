@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { confirmAlert } from 'react-confirm-alert'
 import { Options } from '../../components/AdminDeletionOptions'
-import AdminTable from '../../components/AdminTable'
-import { selectOrganizationId, selectToken } from '../../generalSlices/userSlice'
+import AdminTable, { AdminTableAction, rowAction } from '../../components/AdminTable'
+import { selectIsSuperUser, selectOrganizationId, selectToken } from '../../generalSlices/userSlice'
 import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
 import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
 import RsuStatusDialog from './RsuStatusDialog'
@@ -11,7 +11,7 @@ import { Action } from '@material-table/core'
 import DeleteOutline from '@mui/icons-material/DeleteOutline'
 import ModeEditOutline from '@mui/icons-material/ModeEditOutline'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
-import { Typography, useTheme } from '@mui/material'
+import { Box, Chip, Tooltip, Typography, useTheme } from '@mui/material'
 import toast from 'react-hot-toast'
 import { useSelector } from 'react-redux'
 import { Route, Routes, useNavigate } from 'react-router-dom'
@@ -32,6 +32,7 @@ const AdminRsuTab = () => {
 
   const token = useSelector(selectToken)
   const organizationId = useSelector(selectOrganizationId)
+  const isSuperUser = useSelector(selectIsSuperUser)
 
   const [deleteRsuApi] = useDeleteRsuMutation()
   const [deleteMultipleRsusApi] = useDeleteMultipleRsusMutation()
@@ -44,46 +45,74 @@ const AdminRsuTab = () => {
   }>({ organizationId, rows: [] })
   const selectedRsus = rsuSelection.organizationId === organizationId ? rsuSelection.rows : []
 
-  // const tableData = useSelector(selectTableData)
-  const [columns] = useState([
-    { title: 'Milepost', field: 'milepost', id: 0 },
-    { title: 'IP Address', field: 'ip', id: 1 },
-    { title: 'Primary Route', field: 'primary_route', id: 2 },
-    { title: 'RSU Model', field: 'model', id: 3 },
-    { title: 'Serial Number', field: 'serial_number', id: 4 },
-    {
-      title: 'TIM Deposit',
-      field: 'tim_deposit',
-      id: 5,
-      render: (rowData: any) => (
-        <Typography
-          variant="body2"
-          sx={{
-            color: rowData.tim_deposit ? theme.palette.success.light : theme.palette.error.light,
-            fontWeight: 'bold',
-          }}
-        >
-          {rowData.tim_deposit ? 'Enabled' : 'Disabled'}
-        </Typography>
-      ),
-    },
-    {
-      title: 'SNMP Monitoring',
-      field: 'snmp_monitoring',
-      id: 6,
-      render: (rowData: any) => (
-        <Typography
-          variant="body2"
-          sx={{
-            color: rowData.snmp_monitoring ? theme.palette.success.light : theme.palette.error.light,
-            fontWeight: 'bold',
-          }}
-        >
-          {rowData.snmp_monitoring ? 'Enabled' : 'Disabled'}
-        </Typography>
-      ),
-    },
-  ])
+  const isViewerRsu = useCallback(
+    (row: AdminEditRsuFormType) => !isSuperUser && row.owner_organization_id !== organizationId,
+    [isSuperUser, organizationId]
+  )
+
+  const columns = useMemo(
+    () => [
+      { title: 'Milepost', field: 'milepost', id: 0 },
+      { title: 'IP Address', field: 'ip', id: 1 },
+      { title: 'Primary Route', field: 'primary_route', id: 2 },
+      { title: 'RSU Model', field: 'model', id: 3 },
+      { title: 'Serial Number', field: 'serial_number', id: 4 },
+      {
+        title: 'TIM Deposit',
+        field: 'tim_deposit',
+        id: 5,
+        render: (rowData: any) => (
+          <Typography
+            variant="body2"
+            sx={{
+              color: rowData.tim_deposit ? theme.palette.success.light : theme.palette.error.light,
+              fontWeight: 'bold',
+            }}
+          >
+            {rowData.tim_deposit ? 'Enabled' : 'Disabled'}
+          </Typography>
+        ),
+      },
+      {
+        title: 'SNMP Monitoring',
+        field: 'snmp_monitoring',
+        id: 6,
+        render: (rowData: any) => (
+          <Typography
+            variant="body2"
+            sx={{
+              color: rowData.snmp_monitoring ? theme.palette.success.light : theme.palette.error.light,
+              fontWeight: 'bold',
+            }}
+          >
+            {rowData.snmp_monitoring ? 'Enabled' : 'Disabled'}
+          </Typography>
+        ),
+      },
+      {
+        title: 'Owner Organization',
+        field: 'owner_organization',
+        id: 7,
+        sorting: false,
+        render: (rowData: AdminEditRsuFormType) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="body2">{rowData.owner_organization}</Typography>
+            {!isSuperUser &&
+              (isViewerRsu(rowData) ? (
+                <Tooltip
+                  title={`Owned by ${rowData.owner_organization}. Only the owner organization can edit or delete this RSU.`}
+                >
+                  <Chip size="small" variant="outlined" label="Viewer" />
+                </Tooltip>
+              ) : (
+                <Chip size="small" variant="outlined" color="success" label="Owned" />
+              ))}
+          </Box>
+        ),
+      },
+    ],
+    [theme, isSuperUser, isViewerRsu]
+  )
 
   const { tableRef, isRefreshing, handleQueryChange, handleRefresh } = useServerPagedAdminTable({
     organization: organizationId,
@@ -104,46 +133,50 @@ const AdminRsuTab = () => {
     setSelectedRsuIp(null)
   }
 
-  const tableActions: Action<AdminEditRsuFormType>[] = applyFlagsToList<Action<AdminEditRsuFormType> & FlaggedElem>([
-    {
-      tag: 'rsuStatusMonitor',
-      icon: () => <InfoOutlinedIcon sx={{ color: theme.palette.custom.rowActionIcon }} />,
-      tooltip: 'RSU Status',
-      position: 'row',
-      iconProps: {
-        itemType: 'rowAction',
+  const tableActions: AdminTableAction<AdminEditRsuFormType>[] = [
+    ...applyFlagsToList<Action<AdminEditRsuFormType> & FlaggedElem>([
+      {
+        tag: 'rsuStatusMonitor',
+        icon: () => <InfoOutlinedIcon sx={{ color: theme.palette.custom.rowActionIcon }} />,
+        tooltip: 'RSU Status',
+        position: 'row',
+        iconProps: {
+          itemType: 'rowAction',
+        },
+        onClick: (event, rowData: AdminEditRsuFormType) => {
+          handleStatusClick(rowData)
+        },
       },
-      onClick: (event, rowData: AdminEditRsuFormType) => {
-        handleStatusClick(rowData)
-      },
-    },
-    {
+    ]),
+    rowAction((rowData: AdminEditRsuFormType) => ({
       icon: () => <ModeEditOutline sx={{ color: theme.palette.custom.rowActionIcon }} />,
       tooltip: 'Edit RSU',
       position: 'row',
       iconProps: {
         itemType: 'rowAction',
       },
-      onClick: (event, rowData: AdminEditRsuFormType) => {
-        onEdit(rowData)
+      hidden: isViewerRsu(rowData),
+      onClick: (_event: any, row: AdminEditRsuFormType) => {
+        onEdit(row)
       },
-    },
-    {
+    })),
+    rowAction((rowData: AdminEditRsuFormType) => ({
       icon: () => <DeleteOutline sx={{ color: theme.palette.custom.rowActionIcon }} />,
       tooltip: 'Delete RSU',
       position: 'row',
       iconProps: {
         itemType: 'rowAction',
       },
-      onClick: (event, rowData: AdminEditRsuFormType) => {
+      hidden: isViewerRsu(rowData),
+      onClick: (_event: any, row: AdminEditRsuFormType) => {
         const buttons = [
-          { label: 'Yes', onClick: () => onDelete(rowData) },
+          { label: 'Yes', onClick: () => onDelete(row) },
           { label: 'No', onClick: () => {} },
         ]
-        const alertOptions = Options('Delete RSU', 'Are you sure you want to delete "' + rowData.ip + '"?', buttons)
+        const alertOptions = Options('Delete RSU', 'Are you sure you want to delete "' + row.ip + '"?', buttons)
         confirmAlert(alertOptions)
       },
-    },
+    })),
     {
       tooltip: 'Remove All Selected From Organization',
       icon: () => <DeleteOutline sx={{ color: theme.palette.custom.rowActionIcon }} />,
@@ -186,7 +219,7 @@ const AdminRsuTab = () => {
         navigate('addRsu')
       },
     },
-  ])
+  ]
 
   const onEdit = (row: AdminEditRsuFormType) => {
     navigate('editRsu/' + row.ip)
@@ -228,6 +261,7 @@ const AdminRsuTab = () => {
                 title={''}
                 columns={columns}
                 actions={tableActions}
+                selectionProps={(row: AdminEditRsuFormType) => ({ disabled: isViewerRsu(row) })}
                 handleQueryChange={handleQueryChange}
                 isLoading={isRefreshing}
                 tableRef={tableRef}

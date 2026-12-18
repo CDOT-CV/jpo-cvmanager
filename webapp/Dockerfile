@@ -52,6 +52,12 @@ ENV VITE_MAPBOX_INIT_LONGITUDE=$MAPBOX_INIT_LONGITUDE
 ARG MAPBOX_INIT_ZOOM
 ENV VITE_MAPBOX_INIT_ZOOM=$MAPBOX_INIT_ZOOM
 
+ARG ENABLE_SUPPORT_REQUEST_RECAPTCHA
+ENV VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA=$ENABLE_SUPPORT_REQUEST_RECAPTCHA
+
+ARG RECAPTCHA_SITE_KEY
+ENV VITE_RECAPTCHA_SITE_KEY=$RECAPTCHA_SITE_KEY
+
 ARG CVIZ_API_SERVER_URL
 ENV VITE_CVIZ_API_SERVER_URL=$CVIZ_API_SERVER_URL
 
@@ -89,7 +95,7 @@ USER root
 
 # Upgrade nginx to 1.30.7 for CVE-2026-121810, CVE-2026-123007 and CVE-2026-123633.
 # Remove once the base image ships 1.30.7 or later.
-RUN apk add --no-cache 'nginx>=1.30.7' && rm -f /etc/nginx/nginx.conf.apk-new
+RUN apk upgrade --no-cache && apk add --no-cache 'nginx>=1.30.7' && rm -f /etc/nginx/nginx.conf.apk-new
 
 # Set working directory
 WORKDIR /usr/share/nginx/html

@@ -1,5 +1,5 @@
-from unittest.mock import patch, MagicMock
-import os
+from unittest.mock import patch
+from google.api_core.exceptions import NotFound
 from common import gcs_utils
 
 
@@ -29,52 +29,21 @@ def test_download_gcp_blob(mock_storage_client, mock_logging):
 
 
 @patch("common.common_environment.GCP_PROJECT", "test-project")
-@patch("common.common_environment.BLOB_STORAGE_BUCKET", "test-bucket")
 @patch("common.gcs_utils.storage.Client")
-def test_list_gcs_blobs(mock_storage_client):
-    # mock
-    mock_client = mock_storage_client.return_value
-    # mock_bucket = mock_client.get_bucket.return_value
-    mock_blobs = []
-    for filename in ["file1.txt", "file2.jpg", "file3.txt"]:
-        mock_blob = MagicMock()
-        mock_blob.name = filename
-        mock_blobs.append(mock_blob)
+def test_download_gcp_object(mock_storage_client):
+    mock_bucket = mock_storage_client.return_value.bucket
 
-    mock_client.list_blobs.return_value = mock_blobs
+    assert gcs_utils.download_gcp_object("uploads", "ota/test.tar.sig", 123, "/tmp/test") is True
 
-    # run
-    result = gcs_utils.list_gcs_blobs(
-        gcs_prefix="path/to/files/", file_extension=".txt"
-    )
-
-    # validate
     mock_storage_client.assert_called_with("test-project")
-    mock_client.list_blobs.assert_called_with(
-        "test-bucket", prefix="path/to/files/", delimiter="/"
-    )
-    assert result == ["/firmwares/file1.txt", "/firmwares/file3.txt"]
+    mock_bucket.assert_called_with("uploads")
+    mock_bucket.return_value.blob.assert_called_with("ota/test.tar.sig", generation=123)
+    mock_bucket.return_value.blob.return_value.download_to_filename.assert_called_with("/tmp/test")
 
 
-@patch("common.common_environment.GCP_PROJECT", "test-project")
-@patch("common.common_environment.BLOB_STORAGE_BUCKET", "test-bucket")
 @patch("common.gcs_utils.storage.Client")
-def test_list_gcs_blobs_empty(mock_storage_client):
-    # mock
-    mock_client = mock_storage_client.return_value
-    # mock_bucket = mock_client.get_bucket.return_value
-    mock_blobs = []
+def test_download_gcp_object_missing(mock_storage_client):
+    blob = mock_storage_client.return_value.bucket.return_value.blob.return_value
+    blob.download_to_filename.side_effect = NotFound("missing")
 
-    mock_client.list_blobs.return_value = mock_blobs
-
-    # run
-    result = gcs_utils.list_gcs_blobs(
-        gcs_prefix="path/to/files/", file_extension=".txt"
-    )
-
-    # validate
-    mock_storage_client.assert_called_with("test-project")
-    mock_client.list_blobs.assert_called_with(
-        "test-bucket", prefix="path/to/files/", delimiter="/"
-    )
-    assert result == []
+    assert gcs_utils.download_gcp_object("uploads", "ota/test.tar.sig", 123, "/tmp/test") is False

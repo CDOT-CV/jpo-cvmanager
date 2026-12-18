@@ -146,8 +146,7 @@ class UserControllerTest {
 
         assertNotNull(result);
         verify(userManagementService).getUsers(eq(sampleOrganization), eq(search), argThat(p -> {
-            Sort.Order order = p.getSort().iterator().next();
-            return "firstName".equals(order.getProperty()) && order.isAscending();
+            return p.getSort().equals(Sort.by("firstName", "id"));
         }));
     }
 
@@ -261,7 +260,7 @@ class UserControllerTest {
     }
 
     @Test
-    void testGetUsers_NoSorting() {
+    void testGetUsers_DefaultsToPrimaryKeySort() {
         String search = "";
         Pageable pageable = PageRequest.of(0, 100);
         List<UserDto> users = List.of(testUserDto);
@@ -275,7 +274,7 @@ class UserControllerTest {
 
         assertNotNull(result);
         verify(userManagementService).getUsers(eq(sampleOrganization), eq(search),
-                argThat(p -> !p.getSort().isSorted()));
+                argThat(p -> p.getSort().equals(Sort.by("id"))));
     }
 
     @Test

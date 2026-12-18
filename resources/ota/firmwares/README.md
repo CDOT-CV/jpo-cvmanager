@@ -1,3 +1,3 @@
 # OTA Firmwares
 
-This folder is used as an attached volume to the OBU OTA server and stores the OBU firmware files either stored locally or downloaded from GCP.
+This folder is attached to the OBU OTA server as a volume. It holds local OBU firmware files, and files downloaded from GCP in `.cache`. A local file is offered to OBUs only after it is registered and published; see [Local firmware files](../../../services/addons/images/obu_ota_server/README.md#local-firmware-files).

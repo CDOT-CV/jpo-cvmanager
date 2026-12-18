@@ -270,8 +270,10 @@ class RsuManagementServiceTest {
                 "snmp-group",
                 "v3",
                 Arrays.asList(1, 2),
-                        Boolean.TRUE,
-                Boolean.TRUE);
+                Boolean.TRUE,
+                Boolean.TRUE,
+                null,
+                null);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(mockRsu);
         when(rsuMapper.toDto(mockRsu)).thenReturn(mockDto);
@@ -417,7 +419,9 @@ class RsuManagementServiceTest {
                 "v3",
                 Arrays.asList(1),
                 Boolean.TRUE,
-                Boolean.TRUE);
+                Boolean.TRUE,
+                null,
+                null);
         RsuInfoDto dto2 = new RsuInfoDto(
                 null,
                 "192.168.1.101",
@@ -432,7 +436,9 @@ class RsuManagementServiceTest {
                 "v2c",
                 Arrays.asList(1),
                 Boolean.TRUE,
-                Boolean.TRUE);
+                Boolean.TRUE,
+                null,
+                null);
 
         when(rsuRepository.findAllByOrganization(testOrg, search, pageable)).thenReturn(rsuPage);
         when(rsuMapper.toDto(rsu1)).thenReturn(dto1);
@@ -557,7 +563,9 @@ class RsuManagementServiceTest {
                 "v3",
                 List.of(1, 2),
                 Boolean.TRUE,
-                Boolean.FALSE);
+                Boolean.FALSE,
+                null,
+                null);
 
         Rsu rsu = new Rsu();
         rsu.setIpv4Address(inetAddress);
@@ -657,7 +665,9 @@ class RsuManagementServiceTest {
                 "v3",
                 Arrays.asList(1),
                 Boolean.TRUE,
-                Boolean.TRUE);
+                Boolean.TRUE,
+                null,
+                null);
 
         when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(existingRsu);
         doNothing().when(rsuPatchMapper).updateRsuFromPatch(patch, existingRsu);
