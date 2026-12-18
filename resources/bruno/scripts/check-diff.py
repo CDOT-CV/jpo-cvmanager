@@ -1,0 +1,51 @@
+"""Compare OpenAPI operations, including transitively referenced components."""
+import argparse
+import json
+from pathlib import Path
+
+
+def operations(path):
+    spec = json.loads(path.read_text(encoding="utf-8-sig"))
+    result = {}
+    for route, item in spec["paths"].items():
+        for verb, operation in item.items():
+            if verb not in "get put post delete patch options head trace".split():
+                continue
+            refs = {}
+
+            def visit(value):
+                if isinstance(value, list):
+                    for child in value:
+                        visit(child)
+                elif isinstance(value, dict):
+                    ref = value.get("$ref", "")
+                    if ref.startswith("#/") and ref not in refs:
+                        target = spec
+                        for key in ref[2:].split("/"):
+                            target = target[key.replace("~1", "/").replace("~0", "~")]
+                        refs[ref] = target
+                        visit(target)
+                    for child in value.values():
+                        visit(child)
+
+            contract = [operation, item.get("parameters", []),
+                        operation.get("security", spec.get("security", []))]
+            visit(contract)
+            result[f"{verb.upper()} {route}"] = (contract, refs)
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("candidate", type=Path)
+    args = parser.parse_args()
+    try:
+        old, new = operations(args.baseline), operations(args.candidate)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+        parser.error(str(error))
+    for key in sorted(old.keys() | new.keys()):
+        if old.get(key) != new.get(key):
+            label = "Added" if key not in old else "Removed" if key not in new else "Modified"
+            print(label, key)
+    raise SystemExit(int(old != new))
