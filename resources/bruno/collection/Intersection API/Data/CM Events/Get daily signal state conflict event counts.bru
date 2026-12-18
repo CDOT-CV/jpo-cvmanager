@@ -1,0 +1,33 @@
+meta {
+  name: Get daily signal state conflict event counts
+  type: http
+  seq: 25
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/cm-events/signal-state-conflict/daily-counts?intersection_id=1&start_time_utc_millis=1735689600000&end_time_utc_millis=1735693200000
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  start_time_utc_millis: 1735689600000
+  end_time_utc_millis: 1735693200000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /data/cm-events/signal-state-conflict/daily-counts
+  Retrieve Aggregated Daily Counts of Signal State Conflict Events
+}
