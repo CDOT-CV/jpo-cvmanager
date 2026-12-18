@@ -1,0 +1,36 @@
+meta {
+  name: Get organization rsu message counts
+  type: http
+  seq: 1
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/counts/rsus/organizations/:organization?message=BSM&start_time_utc_millis=1735689600000&end_time_utc_millis=1735693200000
+  body: none
+  auth: inherit
+}
+
+params:path {
+  organization: 1
+}
+
+params:query {
+  message: BSM
+  start_time_utc_millis: 1735689600000
+  end_time_utc_millis: 1735693200000
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /data/counts/rsus/organizations/{organization}
+  Get organization RSU message counts
+}

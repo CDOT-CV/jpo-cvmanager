@@ -1,0 +1,30 @@
+meta {
+  name: Get latest rsu status
+  type: http
+  seq: 18
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/rsu-status/latest?rsuIp=192.0.2.1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  rsuIp: 192.0.2.1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /data/rsu-status/latest
+  Get latest RSU Status
+}
