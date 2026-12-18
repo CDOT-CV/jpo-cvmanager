@@ -1,0 +1,38 @@
+meta {
+  name: Set publication
+  type: http
+  seq: 20
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+put {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/images/:obuFirmwareId/publication
+  body: json
+  auth: inherit
+}
+
+params:path {
+  obuFirmwareId: 1
+}
+
+body:json {
+  {
+    "published": false
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  PUT /admin/obu-firmware/images/{obuFirmwareId}/publication
+  Publish OBU firmware to the OBU OTA server, or withdraw it
+}
