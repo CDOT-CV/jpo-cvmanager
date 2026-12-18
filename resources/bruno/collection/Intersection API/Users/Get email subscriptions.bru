@@ -1,0 +1,27 @@
+meta {
+  name: Get email subscriptions
+  type: http
+  seq: 26
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/users/unsubscribe/email-subscriptions
+  body: none
+  auth: none
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /users/unsubscribe/email-subscriptions
+
+}
