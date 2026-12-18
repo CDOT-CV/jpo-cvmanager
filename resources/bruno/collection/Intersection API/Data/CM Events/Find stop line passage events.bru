@@ -1,0 +1,36 @@
+meta {
+  name: Find stop line passage events
+  type: http
+  seq: 32
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/cm-events/stop-line-passage?intersection_id=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~latest: false
+  ~page: 0
+  ~size: 10000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /data/cm-events/stop-line-passage
+  Retrieve Stop Line Passage Events
+}
