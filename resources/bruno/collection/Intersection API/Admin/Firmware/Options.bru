@@ -1,0 +1,31 @@
+meta {
+  name: Options
+  type: http
+  seq: 1
+  tags: [
+    integration
+    admin
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/admin/firmware/images/:imageId/upgrade-rules
+  body: none
+  auth: inherit
+}
+
+params:path {
+  imageId: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /admin/firmware/images/{imageId}/upgrade-rules
+  Get eligible source versions and existing rules for a firmware image
+}

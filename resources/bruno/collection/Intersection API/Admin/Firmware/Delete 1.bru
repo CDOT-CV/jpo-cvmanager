@@ -1,0 +1,36 @@
+meta {
+  name: Delete 1
+  type: http
+  seq: 8
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/admin/firmware/upgrade-rules/:ruleId?expected_target_id=1
+  body: none
+  auth: inherit
+}
+
+params:path {
+  ruleId: 1
+}
+
+params:query {
+  expected_target_id: 1
+  ~acknowledge_upgrade_impact: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /admin/firmware/upgrade-rules/{ruleId}
+  Remove an upgrade rule without deleting either firmware image
+}
