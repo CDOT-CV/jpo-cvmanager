@@ -1,0 +1,31 @@
+meta {
+  name: Get single rsu data
+  type: http
+  seq: 1
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus?rsu_ip=192.0.2.1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  rsu_ip: 192.0.2.1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /devices/rsus
+  Get one RSU by IP address
+}

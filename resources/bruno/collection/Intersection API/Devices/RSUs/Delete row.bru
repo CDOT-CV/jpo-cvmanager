@@ -1,0 +1,41 @@
+meta {
+  name: Delete row
+  type: http
+  seq: 14
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/devices/rsus/message-forwarding/:rsuIp/rows/:table/:index
+  body: json
+  auth: inherit
+}
+
+params:path {
+  rsuIp: 192.0.2.1
+  table: example
+  index: example
+}
+
+body:json {
+  {
+    "destination_ip": "192.0.2.1",
+    "destination_port": 1
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  DELETE /devices/rsus/message-forwarding/{rsuIp}/rows/{table}/{index}
+  Delete a specific forwarding row
+}

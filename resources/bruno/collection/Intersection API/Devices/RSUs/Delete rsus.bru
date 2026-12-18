@@ -1,0 +1,33 @@
+meta {
+  name: Delete rsus
+  type: http
+  seq: 6
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/devices/rsus/batch
+  body: json
+  auth: inherit
+}
+
+body:json {
+  [
+    "example"
+  ]
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /devices/rsus/batch
+  Delete Multiple RSUs
+}

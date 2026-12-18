@@ -1,0 +1,32 @@
+meta {
+  name: List RSUs
+  type: http
+  seq: 31
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~search: lab
+  ~page: 0
+  ~size: 100
+}
+
+headers {
+  Organization: 1
+}
+
+tests {
+  test("Organization RSUs are paginated", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().content).to.be.an("array");
+  });
+}

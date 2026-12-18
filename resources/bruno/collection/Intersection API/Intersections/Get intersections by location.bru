@@ -1,0 +1,36 @@
+meta {
+  name: Get intersections by location
+  type: http
+  seq: 30
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/intersections/location?longitude=-104.99&latitude=39.74
+  body: none
+  auth: inherit
+}
+
+params:query {
+  longitude: -104.99
+  latitude: 39.74
+  ~test: false
+}
+
+headers {
+  ~Organization: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /intersections/location
+  List Intersections by Location
+}

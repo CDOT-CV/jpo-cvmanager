@@ -1,0 +1,30 @@
+meta {
+  name: Get firmware options
+  type: http
+  seq: 7
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus/firmware-options?model=example
+  body: none
+  auth: inherit
+}
+
+params:query {
+  model: example
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  GET /devices/rsus/firmware-options
+  List legacy and originally verified installed firmware options for an RSU model
+}
