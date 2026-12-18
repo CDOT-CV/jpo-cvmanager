@@ -110,6 +110,13 @@ INSERT INTO public.users(keycloak_id, email, first_name, last_name, created_time
     ('a1b2c3d4-0000-4aaa-805b-000000000007'::UUID, 'test7@gmail.com', 'Test7', 'User', (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000), FALSE)
   ON CONFLICT (email) DO NOTHING;
 
+-- This account exercises the Contact Support flow after sign-in. Leave it
+-- without organization assignments. The password is seeded by Keycloak.
+INSERT INTO public.users(keycloak_id, email, first_name, last_name, created_timestamp, super_user)
+  VALUES ('8fd323ed-c788-48a4-b284-43ff1a43c7a7'::UUID, 'no-org@example.test', 'No Organization', 'Tester',
+          (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000), FALSE)
+  ON CONFLICT (email) DO NOTHING;
+
 -- User 1 is shared across all three orgs; each org gets two more unique users, so
 -- every org has exactly three members. Roles cycle admin/operator/user.
 INSERT INTO public.user_organization(user_id, organization_id, role_id)

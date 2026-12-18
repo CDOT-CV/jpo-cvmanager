@@ -226,7 +226,7 @@ exports[`should take a snapshot 1`] = `
       >
         <table
           aria-label="Fleet message counts"
-          class="MuiTable-root css-mocked-MuiTable-root"
+          class="MuiTable-root MuiTable-stickyHeader css-mocked-MuiTable-root"
         >
           <thead
             class="MuiTableHead-root css-mocked-MuiTableHead-root"
@@ -235,7 +235,7 @@ exports[`should take a snapshot 1`] = `
               class="MuiTableRow-root MuiTableRow-head css-mocked-MuiTableRow-root"
             >
               <th
-                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-stickyHeader MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                 scope="col"
               >
                 <span
@@ -258,7 +258,7 @@ exports[`should take a snapshot 1`] = `
                 </span>
               </th>
               <th
-                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-stickyHeader MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                 scope="col"
               >
                 <span
@@ -281,7 +281,7 @@ exports[`should take a snapshot 1`] = `
                 </span>
               </th>
               <th
-                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-stickyHeader MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                 scope="col"
               >
                 <span
@@ -304,7 +304,7 @@ exports[`should take a snapshot 1`] = `
                 </span>
               </th>
               <th
-                class="MuiTableCell-root MuiTableCell-head MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-stickyHeader MuiTableCell-alignCenter MuiTableCell-sizeSmall css-mocked-MuiTableCell-root"
                 scope="col"
               >
                 <span
