@@ -1,0 +1,35 @@
+meta {
+  name: Find active notifications
+  type: http
+  seq: 22
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/intersections/active-notifications?intersection_id=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  ~notification_type: example
+  ~key: example
+  ~page: 0
+  ~size: 10000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /intersections/active-notifications
+  Find Active Notifications
+}

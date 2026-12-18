@@ -1,0 +1,31 @@
+meta {
+  name: Delete rsu
+  type: http
+  seq: 3
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/devices/rsus?rsu_ip=192.0.2.1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  rsu_ip: 192.0.2.1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /devices/rsus
+  Delete RSU
+}

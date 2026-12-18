@@ -1,0 +1,27 @@
+meta {
+  name: Get allowed selections 1
+  type: http
+  seq: 5
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus/allowed-selections
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /devices/rsus/allowed-selections
+  Get Allowed Selections for RSU Management
+}

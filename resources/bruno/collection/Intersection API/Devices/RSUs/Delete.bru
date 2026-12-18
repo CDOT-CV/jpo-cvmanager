@@ -1,0 +1,38 @@
+meta {
+  name: Delete
+  type: http
+  seq: 11
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/devices/rsus/message-forwarding
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "rsu_ips": [
+      "192.0.2.1"
+    ],
+    "message_type": "BSM",
+    "destination_ip": "192.0.2.1"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  DELETE /devices/rsus/message-forwarding
+  Delete RSU message forwarding
+}

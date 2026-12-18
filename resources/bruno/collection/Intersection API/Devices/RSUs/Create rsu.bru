@@ -1,0 +1,53 @@
+meta {
+  name: Create rsu
+  type: http
+  seq: 2
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/devices/rsus
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "firmware_id": 1,
+    "ip": "192.0.2.1",
+    "geo_position": {
+      "latitude": 39.74,
+      "longitude": -104.99
+    },
+    "milepost": 1,
+    "primary_route": "example",
+    "serial_number": "example",
+    "scms_id": "1",
+    "model": "example",
+    "ssh_credential_group": "example",
+    "snmp_credential_group": "example",
+    "snmp_version_group": "example",
+    "organizations": [
+      1
+    ],
+    "tim_deposit": false,
+    "snmp_monitoring": false,
+    "owner_organization": "example",
+    "owner_organization_id": 1
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}
+
+docs {
+  POST /devices/rsus
+  Create RSU
+}
