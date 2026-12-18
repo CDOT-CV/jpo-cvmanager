@@ -3,13 +3,15 @@ import toast from 'react-hot-toast'
 import { buildAdminTableQueryParams } from '../components/AdminTable'
 import { useAdminTableQuerySync } from './useAdminTableQuerySync'
 
+type PageQueryParams = ReturnType<typeof buildAdminTableQueryParams>
+
 type UseServerPagedAdminTableArgs = {
   organization: number | undefined
   columns: any[]
   defaultSortField: string
   entityName: string
-  useQuery: (params: any, options: { skip: boolean }) => { data?: any }
-  useLazyQuery: () => readonly [(params: any) => { unwrap: () => Promise<any> }, ...any[]]
+  useQuery: (params: PageQueryParams, options: { skip: boolean }) => { data?: any }
+  useLazyQuery: () => readonly [(params: PageQueryParams) => { unwrap: () => Promise<any> }, ...any[]]
   mapRows?: (rows: any[]) => any[]
 }
 
