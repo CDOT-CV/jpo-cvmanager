@@ -1,0 +1,30 @@
+meta {
+  name: Get rsu info
+  type: http
+  seq: 9
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus/info
+  body: none
+  auth: inherit
+}
+
+headers {
+  Organization: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  GET /devices/rsus/info
+  Get RSU Geographic Info
+}

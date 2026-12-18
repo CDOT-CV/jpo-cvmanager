@@ -1,0 +1,26 @@
+meta {
+  name: Default config all
+  type: http
+  seq: 26
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/intersections/configuration/default/all
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /intersections/configuration/default/all
+  Retrieve All Default Config Parameters
+}
