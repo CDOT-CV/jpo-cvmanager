@@ -16,6 +16,7 @@ Java SNMP library for Connected Vehicle devices.
 | Read a table                  | [`SnmpClient.walk(target, root)`](src/main/java/us/dot/its/jpo/snmp/client/SnmpClient.java) |
 | Queue and track device work   | [`SnmpTaskExecutor`](src/main/java/us/dot/its/jpo/snmp/execution/SnmpTaskExecutor.java)              |
 | Add/delete message forwarding | [`Ntcip1218ForwardingTasks`](src/main/java/us/dot/its/jpo/snmp/rsu/ntcip1218/Ntcip1218ForwardingTasks.java)      |
+| Read SCMS certificate expiration | [`Ntcip1218SecurityTasks`](src/main/java/us/dot/its/jpo/snmp/rsu/ntcip1218/Ntcip1218SecurityTasks.java) |
 
 A **recipe** builds a [`SnmpTask`](src/main/java/us/dot/its/jpo/snmp/execution/SnmpTask.java): named steps for one device. The executor runs it.
 
@@ -85,6 +86,26 @@ and `rsu.ntcip1218`, plus `java.time` and `java.util`.
 - Each entry has `table()`, `index()`, optional `destination()`/`port()`, and `validationError()`.
   Use these values with the table/index delete overload; unreadable guards require separate repair.
 - Diagnostic rows must not replace the database snapshot. Walk failures still fail the whole inspection.
+
+## Read SCMS certificate expiration
+
+Reuse the client and executor as in the forwarding example.
+
+```java
+var securityTasks = new Ntcip1218SecurityTasks(Clock.systemUTC());
+var result = executor.submit(securityTasks.readExpiration(device), SnmpTaskOptions.defaults()).await();
+if (result.status() == SnmpTaskResult.Status.SUCCEEDED) {
+    var expiration = securityTasks.expiration(result);
+    System.out.println(expiration);
+}
+```
+
+The recipe walks the application-certificate request and expiration columns. It
+sums the renewal windows and substitutes the lowest-index row's remaining hours
+for that row's window. The result is a UTC estimate rounded down to the hour.
+`AT_LEAST` identifies the device's 254-hour-or-longer response. `EXPIRED` (255)
+and `NO_DATA` (both columns empty) have no estimated timestamp. A failed walk
+or inconsistent row sets produce a task failure.
 
 ## Read status values
 
