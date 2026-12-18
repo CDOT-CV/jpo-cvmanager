@@ -65,9 +65,7 @@ describe('organizationApiSlice cache invalidation', () => {
 
     await vi.waitFor(() => {
       expect(fetch).toHaveBeenCalledTimes(3)
-      expect(selectOrganizations(store.getState()).data).toEqual([
-        { id: 1, name: 'Renamed', email: 'org@example.com' },
-      ])
+      expect(selectOrganizations(store.getState()).data).toEqual([{ id: 1, name: 'Renamed', email: 'org@example.com' }])
     })
 
     await store.dispatch(organizationApiSlice.endpoints.deleteOrganization.initiate(1)).unwrap()
