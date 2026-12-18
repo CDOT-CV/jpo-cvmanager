@@ -22,7 +22,12 @@ import {
   useLazyGetRsuOrganizationsQuery,
   usePatchOrganizationMutation,
 } from '../api/organizationApiSlice'
-import { useGetAllRsusQuery, useGetRsuOptionSummaryQuery, useLazyGetAllOrgRsusQuery } from '../api/rsuApiSlice'
+import {
+  useGetAllRsusQuery,
+  useGetRsuOptionSummaryQuery,
+  useLazyGetAllOrgRsusQuery,
+  useLazyGetAllRsusQuery,
+} from '../api/rsuApiSlice'
 import '../css/multiselect.css'
 import { useServerPagedAdminTable } from '../../hooks/useServerPagedAdminTable'
 
@@ -130,7 +135,7 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
     defaultSortField: 'ip',
     entityName: 'RSUs',
     useQuery: useGetAllRsusQuery,
-    useLazyQuery: useLazyGetAllOrgRsusQuery,
+    useLazyQuery: useLazyGetAllRsusQuery,
   })
 
   const fallback = isError ? 'Unavailable' : 'Loading...'

@@ -13,10 +13,10 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   getRsuOrgs: vi.fn(),
   fetchOrgRsus: vi.fn(),
+  fetchRsuPage: vi.fn(),
   summary: vi.fn(),
   confirmAlert: vi.fn(),
   loadingGlobal: { value: false },
-  rsus: { value: [] as any[] },
   toast: {
     loading: vi.fn(() => 'toast-id'),
     success: vi.fn(),
@@ -46,9 +46,10 @@ vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
 }))
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
-  useGetAllRsusQuery: () => ({ currentData: { content: mocks.rsus.value } }),
+  useGetAllRsusQuery: () => ({}),
   useGetRsuOptionSummaryQuery: mocks.summary,
   useLazyGetAllOrgRsusQuery: () => [mocks.fetchOrgRsus],
+  useLazyGetAllRsusQuery: () => [mocks.fetchRsuPage],
 }))
 
 const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) })
@@ -117,7 +118,6 @@ describe('AdminOrganizationTabRsu', () => {
     vi.clearAllMocks()
     mocks.loadingGlobal.value = false
     mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Enabled', snmp_monitoring: 'Enabled' } })
-    mocks.rsus.value = [rsu('1.1.1.1'), rsu('2.2.2.2')]
     mocks.patch.mockReturnValue(ok())
     mocks.getRsuOrgs.mockReturnValue(orgsResult(2))
     mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('1.1.1.1'), ownedRsu('2.2.2.2')]))
@@ -136,6 +136,8 @@ describe('AdminOrganizationTabRsu', () => {
   })
 
   it('uses server-side paging for the organization RSU table', async () => {
+    const rsus = [rsu('1.1.1.1'), rsu('2.2.2.2')]
+    mocks.fetchRsuPage.mockReturnValue(ok({ content: rsus, totalElements: 52 }))
     renderComponent()
     const query = { page: 2, pageSize: 25, search: 'route', orderByCollection: [] }
 
@@ -144,14 +146,14 @@ describe('AdminOrganizationTabRsu', () => {
       result = await mocks.tableProps.current.handleQueryChange(query)
     })
 
-    expect(mocks.fetchOrgRsus).toHaveBeenCalledWith({
+    expect(mocks.fetchRsuPage).toHaveBeenCalledWith({
       page: 2,
       size: 25,
       sort: 'ip,asc',
       search: 'route',
       organization: 1,
     })
-    expect(result).toEqual({ data: mocks.rsus.value, page: 2, totalCount: mocks.rsus.value.length })
+    expect(result).toEqual({ data: rsus, page: 2, totalCount: 52 })
     expect(mocks.tableProps.current.tableRef).toBeTruthy()
     expect(mocks.tableProps.current.isLoading).toBeDefined()
   })
@@ -460,7 +462,6 @@ describe('AdminOrganizationTabRsu org-wide RSU option ownership', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.loadingGlobal.value = false
-    mocks.rsus.value = []
     mocks.patch.mockReturnValue(ok())
   })
 
