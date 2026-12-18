@@ -28,7 +28,8 @@ import '../../styles/fonts/museo-slab.css'
 import '../adminRsuTab/Admin.css'
 import { useGetRsuAllowedSelectionsQuery, useGetRsuQuery, usePatchRsuMutation } from '../api/rsuApiSlice'
 import { useOrganizationNameOptions } from '../../hooks/useOrganizationNameOptions'
-import { selectIsSuperUser, selectOrganizationId } from '../../generalSlices/userSlice'
+import { selectIsSuperUser, selectOrganizationId, selectOrganizationName } from '../../generalSlices/userSlice'
+import { CredentialSummary, useListCredentialsQuery } from '../api/credentialApiSlice'
 
 export type AdminEditRsuFormType = {
   orig_ip: string
@@ -53,6 +54,23 @@ export type AdminEditRsuFormType = {
   owner_organization_id: number
 }
 
+/**
+ * Read-only details of the credential picked in a credential group select. Credentials are managed
+ * by their owning organization in the Organizations tab, so only that organization gets the link.
+ */
+const CredentialNote = ({ credential, canManage }: { credential?: CredentialSummary; canManage: boolean }) =>
+  credential ? (
+    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+      Username: {credential.username} · Owned by {credential.ownerOrganization}
+      {canManage && (
+        <>
+          {' · '}
+          <Link to="/dashboard/admin/credentials">Manage credentials</Link>
+        </>
+      )}
+    </Typography>
+  ) : null
+
 const AdminEditRsu = () => {
   const navigate = useNavigate()
   const { rsuIp } = useParams<{ rsuIp: string }>()
@@ -62,8 +80,22 @@ const AdminEditRsu = () => {
   const [patchRsu, { isLoading: isPatchingRsu }] = usePatchRsuMutation()
   const allowedOrganizations = useOrganizationNameOptions(rsuAllowedSelections?.organizations ?? [])
 
+  const organization = useSelector(selectOrganizationName)
   const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = useSelector(selectIsSuperUser)
+
+  // Credentials the current organization owns or uses. If the list cannot be loaded the notes are simply omitted.
+  const credentialQueryOptions = { skip: !organization, refetchOnMountOrArgChange: true }
+  const { data: sshCredentials } = useListCredentialsQuery(
+    { type: 'rsu', organization: organization ?? '' },
+    credentialQueryOptions
+  )
+  const { data: snmpCredentials } = useListCredentialsQuery(
+    { type: 'snmp', organization: organization ?? '' },
+    credentialQueryOptions
+  )
+  const canManageCredential = (credential?: CredentialSummary) =>
+    isSuperUser || (credential !== undefined && credential.ownerOrganization === organization)
 
   const [open, setOpen] = useState(true)
   const [submitAttempt, setSubmitAttempt] = useState(false)
@@ -550,6 +582,10 @@ const AdminEditRsu = () => {
                   {!watchedSshGroup && submitAttempt && (
                     <ErrorMessageText role="alert">Must select a SSH credential group</ErrorMessageText>
                   )}
+                  {(() => {
+                    const credential = sshCredentials?.find((c) => c.nickname === watchedSshGroup)
+                    return <CredentialNote credential={credential} canManage={canManageCredential(credential)} />
+                  })()}
                 </FormControl>
               </Form.Group>
 
@@ -579,6 +615,10 @@ const AdminEditRsu = () => {
                       {!watchedSnmpGroup && submitAttempt && (
                         <ErrorMessageText role="alert">Must select a SNMP credential group</ErrorMessageText>
                       )}
+                      {(() => {
+                        const credential = snmpCredentials?.find((c) => c.nickname === watchedSnmpGroup)
+                        return <CredentialNote credential={credential} canManage={canManageCredential(credential)} />
+                      })()}
                     </FormControl>
                   </Form.Group>
                 </Grid2>

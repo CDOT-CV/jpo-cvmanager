@@ -7,6 +7,7 @@ import AdminEditOrganization from '../adminEditOrganization/AdminEditOrganizatio
 import AdminOrganizationTabIntersection from '../adminOrganizationTabIntersection/AdminOrganizationTabIntersection'
 import AdminOrganizationTabRsu from '../adminOrganizationTabRsu/AdminOrganizationTabRsu'
 import AdminOrganizationTabUser from '../adminOrganizationTabUser/AdminOrganizationTabUser'
+import AdminOrganizationTabCredential from '../adminOrganizationTabCredential/AdminOrganizationTabCredential'
 
 import { alpha, Button, useTheme } from '@mui/material'
 import AddCircleOutline from '@mui/icons-material/AddCircleOutline'
@@ -234,6 +235,7 @@ const AdminOrganizationTab = () => {
                       selectedOrgName={selectedOrg.name}
                       key="rsu"
                     />
+                    <AdminOrganizationTabCredential selectedOrg={selectedOrg.name} key="credential" />
                   </ConditionalRenderRsu>
                   <ConditionalRenderIntersection>
                     <AdminOrganizationTabIntersection

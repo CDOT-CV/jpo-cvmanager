@@ -14,6 +14,7 @@ import TrafficOutlined from '@mui/icons-material/TrafficOutlined'
 import TuneOutlined from '@mui/icons-material/TuneOutlined'
 import SystemUpdateAltOutlined from '@mui/icons-material/SystemUpdateAltOutlined'
 import WorkspacesOutlined from '@mui/icons-material/WorkspacesOutlined'
+import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined'
 
 interface TabPanelProps {
   children?: React.ReactNode
@@ -63,6 +64,8 @@ function VerticalTabs(props: VerticalTabProps) {
     switch (tabName) {
       case 'RSUs':
         return <CellTowerOutlined />
+      case 'RSU Credentials':
+        return <VpnKeyOutlined />
       case 'Intersections':
         return <TrafficOutlined />
       case 'Users':
