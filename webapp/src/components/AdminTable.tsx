@@ -240,14 +240,27 @@ const AdminTable = (props: AdminTableProps) => {
           display: 'none',
         },
         ...(props.mapPanelStyle && {
-          // Material Table renders pagination in its own table outside the frame.
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          '& > .MuiPaper-root': {
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          },
+          // The body wrapper can scroll independently of Material Table's footer.
+          '& > .MuiPaper-root > div:has(.MuiTable-root > thead)': {
+            overflow: 'auto',
+            minHeight: 0,
+          },
+          '& > .MuiPaper-root > :not(:has(.MuiTable-root > thead))': { flexShrink: 0 },
           '& .MuiTable-root:has(thead)': {
             ...mapPanelTableSx,
             ...mapPanelTableFrameSx,
             ...mapPanelTableSortSx,
             borderCollapse: 'separate',
             borderSpacing: 0,
-            overflow: 'hidden',
+            '& > thead': { position: 'sticky', top: 0, zIndex: 2 },
             '& .MuiTableSortLabel-root + span:empty': { display: 'none' },
           },
         }),
@@ -268,7 +281,7 @@ const AdminTable = (props: AdminTableProps) => {
         options={{
           selection: props.selection === undefined ? true : props.selection,
           selectionProps: props.selectionProps,
-          ...(props.mapPanelStyle && { draggable: false }),
+          ...(props.mapPanelStyle && { draggable: false, overflowY: 'visible' }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
           tableLayout: props.tableLayout === undefined ? 'fixed' : props.tableLayout,

@@ -13,6 +13,13 @@ import { selectIsOperatorOrAbove } from '../../generalSlices/userSlice'
 
 const Menu = () => {
   const theme = useTheme()
+  const tablePanelSx = {
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    scrollbarColor: `${theme.palette.text.primary} ${theme.palette.background.paper}`,
+  } as const
+
   const selectedRsu = useSelector(selectSelectedRsu)
   const selectedRsuList = useSelector(selectConfigList)
   const fleetPanel = useSelector(selectVisibleFleetPanel)
@@ -26,9 +33,10 @@ const Menu = () => {
       <MapPanelTransition
         open={countsOpen}
         sx={{
+          ...tablePanelSx,
           backgroundColor: theme.palette.custom.mapLegendBackground,
           width: 400,
-          scrollbarColor: `${theme.palette.text.primary} ${theme.palette.background.paper}`,
+          maxWidth: 'calc(100% - 50px)',
         }}
       >
         <DisplayCounts />
@@ -37,6 +45,7 @@ const Menu = () => {
         open={statusOpen}
         id={RSU_STATUS_PANEL_ID}
         sx={{
+          ...tablePanelSx,
           width: 570,
           maxWidth: 'calc(100% - 50px)',
           [`@media (max-width: ${RSU_STATUS_COMPACT_WIDTH}px)`]: {

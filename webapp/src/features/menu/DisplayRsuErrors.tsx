@@ -166,24 +166,21 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
 
   const containerStyle = {
     display: 'flex',
-    justifyContent: 'center',
-    margin: 'auto',
-    TextAlign: 'center',
     flexDirection: 'column' as const,
     width: '100%',
-    height: '100%',
+    minHeight: 0,
     backgroundColor: theme.palette.custom.mapLegendBackground,
     borderRadius: '4px',
   }
 
   return (
     <div style={containerStyle}>
-      <Stack spacing={1} sx={{ px: 1, pb: 1 }}>
+      <Stack spacing={1} sx={{ px: 1, pb: 1, flexShrink: 0 }}>
         {statusHeader}
         {healthErrors}
       </Stack>
       {selectedRSU && (
-        <Stack direction="column" spacing={1} sx={{ pl: 1, pr: 1, width: '100%' }}>
+        <Stack direction="column" spacing={1} sx={{ px: 1, width: '100%', overflowY: 'auto' }}>
           <Button
             size="small"
             color="primary"
@@ -237,13 +234,14 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
         spacing={1}
         sx={{
           px: 1,
+          minHeight: 0,
           display: selectedRSU ? 'none' : 'flex',
           '& .MuiTablePagination-toolbar': { flex: '1 0 auto', pl: 2 },
           '& .MuiTablePagination-spacer': { display: 'none' },
           '& .MuiTablePagination-input': { mr: 'auto' },
         }}
       >
-        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1 }}>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ px: 1, flexShrink: 0 }}>
           {rsuLayerVisible ? (
             <Button
               size="small"
@@ -276,7 +274,7 @@ const DisplayRsuErrors = ({ initialSelectedRsu }: { initialSelectedRsu?: RsuInfo
             </Button>
           </Stack>
         </Stack>
-        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1 }}>
+        <Stack component="section" aria-label="Fleet filters" spacing={0.5} sx={{ px: 1, pt: 1, flexShrink: 0 }}>
           <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" aria-label="Filter by health" role="group">
             {counts.map(({ id, label, count }) => (
               <Button
