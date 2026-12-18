@@ -1,0 +1,35 @@
+meta {
+  name: Delete object
+  type: http
+  seq: 22
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/objects/:objectId?provider_object_version=example
+  body: none
+  auth: inherit
+}
+
+params:path {
+  objectId: 1
+}
+
+params:query {
+  provider_object_version: example
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /admin/obu-firmware/objects/{objectId}
+  Delete an OBU firmware file and its upload and catalog records
+}

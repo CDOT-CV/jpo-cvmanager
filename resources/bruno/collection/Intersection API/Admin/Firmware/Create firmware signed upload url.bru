@@ -1,0 +1,41 @@
+meta {
+  name: Create firmware signed upload url
+  type: http
+  seq: 6
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/admin/firmware/signed-upload-url
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "version": "example",
+    "vendor_name": "example",
+    "model_name": "example",
+    "file_name": "firmware.bin",
+    "content_length": 52428800,
+    "checksum_algorithm": "CRC32C",
+    "checksum": "ImIEBA==",
+    "content_type": "example"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /admin/firmware/signed-upload-url
+  Create a signed firmware upload URL
+}
