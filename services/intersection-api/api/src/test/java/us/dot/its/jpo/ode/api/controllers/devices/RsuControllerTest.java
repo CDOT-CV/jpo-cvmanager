@@ -115,8 +115,10 @@ class RsuControllerTest {
                     "snmp-group-1",
                     "v3",
                     Arrays.asList(1),
-                            Boolean.TRUE,
-                    Boolean.TRUE);
+                    Boolean.TRUE,
+                    Boolean.TRUE,
+                    null,
+                    null);
 
             RsuInfoDto rsu2 = new RsuInfoDto(
                     null,
@@ -131,8 +133,10 @@ class RsuControllerTest {
                     "snmp-group-2",
                     "v2c",
                     Arrays.asList(1),
-                            Boolean.TRUE,
-                    Boolean.TRUE);
+                    Boolean.TRUE,
+                    Boolean.TRUE,
+                    null,
+                    null);
 
             List<RsuInfoDto> rsuList = Arrays.asList(rsu1, rsu2);
             Page<RsuInfoDto> rsuPage = new PageImpl<>(rsuList, pageable, 2);
@@ -227,8 +231,10 @@ class RsuControllerTest {
                     "snmp-group",
                     "v3",
                     Arrays.asList(1),
-                            Boolean.TRUE,
-                    Boolean.TRUE);
+                    Boolean.TRUE,
+                    Boolean.TRUE,
+                    null,
+                    null);
 
             Page<RsuInfoDto> rsuPage = new PageImpl<>(List.of(rsu1), pageable, 1);
 
@@ -265,8 +271,10 @@ class RsuControllerTest {
                     "snmp-group-1",
                     "v3",
                     Arrays.asList(1),
-                            Boolean.TRUE,
-                    Boolean.TRUE);
+                    Boolean.TRUE,
+                    Boolean.TRUE,
+                    null,
+                    null);
 
             when(rsuManagementService.getRsuInfo(rsuIp)).thenReturn(rsuInfo);
 
@@ -640,7 +648,9 @@ class RsuControllerTest {
                         "v3",
                         orgsToAdd,
                         true,
-                        true);
+                        true,
+                        null,
+                        null);
 
                 Rsu mockRsu = new Rsu();
 
@@ -675,7 +685,9 @@ class RsuControllerTest {
                         "v3",
                         orgsToAdd,
                         true,
-                        true);
+                        true,
+                        null,
+                        null);
 
                 when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
                 when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(sampleOrganization));
@@ -710,7 +722,9 @@ class RsuControllerTest {
                     "v3",
                     orgsToAdd,
                     true,
-                    true);
+                    true,
+                    null,
+                    null);
 
             assertThrows(
                     RuntimeException.class,
@@ -735,7 +749,9 @@ class RsuControllerTest {
                     "v3",
                     orgsToAdd,
                     true,
-                    true);
+                    true,
+                    null,
+                    null);
 
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
             when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(sampleOrganization));
@@ -765,7 +781,9 @@ class RsuControllerTest {
                     "v3",
                     null,
                     true,
-                    true);
+                    true,
+                    null,
+                    null);
 
             ResponseStatusException exception = assertThrows(
                     ResponseStatusException.class,
