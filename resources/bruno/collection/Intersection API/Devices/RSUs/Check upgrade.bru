@@ -1,0 +1,34 @@
+meta {
+  name: Check upgrade
+  type: http
+  seq: 19
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/devices/rsus/upgrade/check
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "rsu_ip": "192.0.2.1"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /devices/rsus/upgrade/check
+  Check RSU Firmware Upgrade Availability
+}

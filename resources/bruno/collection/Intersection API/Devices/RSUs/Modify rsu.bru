@@ -1,0 +1,57 @@
+meta {
+  name: Modify rsu
+  type: http
+  seq: 4
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+patch {
+  url: {{intersectionApiUrl}}/devices/rsus?rsu_ip=192.0.2.1
+  body: json
+  auth: inherit
+}
+
+params:query {
+  rsu_ip: 192.0.2.1
+}
+
+body:json {
+  {
+    "ip": "192.0.2.1",
+    "geo_position": {
+      "latitude": 39.74,
+      "longitude": -104.99
+    },
+    "milepost": 1,
+    "primary_route": "example",
+    "serial_number": "example",
+    "model": "example",
+    "scms_id": "1",
+    "ssh_credential_group": "example",
+    "snmp_credential_group": "example",
+    "snmp_version_group": "example",
+    "organizations_to_add": [
+      1
+    ],
+    "organizations_to_remove": [
+      1
+    ],
+    "tim_deposit": false,
+    "snmp_monitoring": false
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  PATCH /devices/rsus
+  Modify RSU
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Live
+  type: http
+  seq: 13
+  tags: [
+    integration
+    device
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/devices/rsus/message-forwarding/:rsuIp/live
+  body: none
+  auth: inherit
+}
+
+params:path {
+  rsuIp: 192.0.2.1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /devices/rsus/message-forwarding/{rsuIp}/live
+  Read forwarding directly from an RSU
+}
