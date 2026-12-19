@@ -1,0 +1,21 @@
+meta {
+  name: Get UTC milliseconds
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/timesync/utc-millis
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Server returns epoch milliseconds", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("number").above(1000000000000);
+  });
+}

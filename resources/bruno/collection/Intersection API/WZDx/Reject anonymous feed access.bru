@@ -1,0 +1,21 @@
+meta {
+  name: Reject anonymous feed access
+  type: http
+  seq: 2
+  tags: [
+    negative
+    authorization
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/wzdx-feed
+  body: none
+  auth: none
+}
+
+tests {
+  test("Anonymous callers cannot retrieve the feed", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}
