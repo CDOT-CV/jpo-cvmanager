@@ -288,6 +288,12 @@ jobs:
           cd $GITHUB_WORKSPACE/services/intersection-api/api
           mvn verify -s ./settings.xml
 
+      - name: Compare Intersection API operations with the Bruno snapshot
+        run: |
+          python3 resources/bruno/scripts/check-diff.py \
+            resources/bruno/snapshots/intersection-api.json \
+            services/intersection-api/api/target/intersection-api.json
+
       - name: Archive Test Results
         uses: actions/upload-artifact@v4
         with:
