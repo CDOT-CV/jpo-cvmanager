@@ -1,0 +1,37 @@
+name: Bruno smoke checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: bruno-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run read-only checks
+        working-directory: resources/bruno/collection
+        env:
+          API_URL: ${{ vars.BRUNO_API_URL }}
+          KEYCLOAK_URL: ${{ vars.BRUNO_KEYCLOAK_URL }}
+        run: |
+          if [[ "$API_URL" != https://?* || "$KEYCLOAK_URL" != https://?* ]]; then
+            echo "Configure HTTPS test URLs in the bruno-test environment."
+            exit 1
+          fi
+          npx --yes @usebruno/cli@4.4.0 run --env local --tags smoke,negative \
+            --exclude-tags destructive,device \
+            --env-var "intersectionApiUrl=$API_URL" --env-var "keycloakUrl=$KEYCLOAK_URL" \
+            --reporter-junit "$RUNNER_TEMP/bruno.xml"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bruno-results
+          path: ${{ runner.temp }}/bruno.xml
