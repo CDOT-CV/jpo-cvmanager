@@ -33,6 +33,11 @@ textarea {
   min-height: 100px;
 }
 
+/* The protected form displays the disclosure in place of Google's floating badge. */
+.grecaptcha-badge {
+  visibility: hidden;
+}
+
 .contactWrapper {
   position: fixed;
   left: 0;

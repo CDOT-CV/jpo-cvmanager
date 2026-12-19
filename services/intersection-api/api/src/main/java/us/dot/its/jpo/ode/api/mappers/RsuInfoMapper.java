@@ -32,6 +32,8 @@ public interface RsuInfoMapper {
     @Mapping(source = "rsuOrganizations", target = "organizations", qualifiedByName = "mapOrganizationIds")
     @Mapping(source = "rsuOption", target = "timDeposit", qualifiedByName = "mapTimDeposit")
     @Mapping(source = "rsuOption", target = "snmpMonitoring", qualifiedByName = "mapSnmpMonitoring")
+    @Mapping(source = "credential.ownerOrganization.name", target = "ownerOrganization")
+    @Mapping(source = "credential.ownerOrganization.id", target = "ownerOrganizationId")
     RsuInfoDto toDto(Rsu rsu);
 
     /**

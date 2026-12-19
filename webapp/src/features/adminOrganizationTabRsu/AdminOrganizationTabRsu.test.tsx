@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminOrganizationTabRsu from './AdminOrganizationTabRsu'
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   tableProps: { current: null as any },
   patch: vi.fn(),
   getRsuOrgs: vi.fn(),
+  fetchOrgRsus: vi.fn(),
   confirmAlert: vi.fn(),
   loadingGlobal: { value: false },
   rsus: { value: [] as any[] },
@@ -44,12 +45,23 @@ vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
   useGetAllRsusQuery: () => ({ currentData: { content: mocks.rsus.value } }),
+  useLazyGetAllOrgRsusQuery: () => [mocks.fetchOrgRsus],
 }))
 
 const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) })
 const fail = (err: any = 'boom') => ({ unwrap: () => Promise.reject(err) })
 const orgsResult = (n: number) => ok(Array.from({ length: n }, (_, i) => ({ id: i })))
 const rsu = (ip: string, tim = true, snmp = true) => ({ ip, tim_deposit: tim, snmp_monitoring: snmp }) as any
+// Ownership is decided by id; the name is only shown to the user
+const orgIds: Record<string, number> = { Org: 1, 'Other Org': 3 }
+const ownedRsu = (ip: string, owner = 'Org') => ({
+  ip,
+  primary_route: 'I-25',
+  milepost: 1,
+  owner_organization: owner,
+  owner_organization_id: orgIds[owner],
+})
+const orgRsusResult = (rsus: any[]) => ok(rsus)
 
 const renderComponent = () =>
   render(
@@ -82,6 +94,7 @@ const confirmYes = async (actionIndex: number, rowData: any) => {
 // Clicks a header button and presses "Yes" in the resulting confirm dialog
 const clickHeaderAndConfirm = async (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }))
+  await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
   const { options, button } = confirmButton('Yes')
   await act(async () => {
     await button.onClick()
@@ -103,6 +116,7 @@ describe('AdminOrganizationTabRsu', () => {
     mocks.rsus.value = [rsu('1.1.1.1'), rsu('2.2.2.2')]
     mocks.patch.mockReturnValue(ok())
     mocks.getRsuOrgs.mockReturnValue(orgsResult(2))
+    mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('1.1.1.1'), ownedRsu('2.2.2.2')]))
     vi.spyOn(window, 'alert').mockImplementation(() => {})
   })
 
@@ -340,9 +354,10 @@ describe('AdminOrganizationTabRsu', () => {
       'SNMP Monitoring',
     ],
   ])('%s button', (buttonName, field, value, loadingMsg, successFragment, label) => {
-    it('opens a confirmation dialog', () => {
+    it('opens a confirmation dialog', async () => {
       renderComponent()
       fireEvent.click(screen.getByRole('button', { name: buttonName }))
+      await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
       const { options } = confirmButton('Yes')
       expect(options.title).toBe(buttonName)
       expect(options.message).toContain('overwrite any previous settings')
@@ -354,7 +369,7 @@ describe('AdminOrganizationTabRsu', () => {
       await clickHeaderAndConfirm(buttonName)
       expect(mocks.toast.loading).toHaveBeenCalledWith(loadingMsg)
       expect(mocks.patch).toHaveBeenCalledWith({ id: 1, [field]: value })
-      expect(mocks.toast.success).toHaveBeenCalledWith(`Successfully ${successFragment} for all RSUs in Org`, {
+      expect(mocks.toast.success).toHaveBeenCalledWith(`Successfully ${successFragment} for all RSUs owned by Org`, {
         id: 'toast-id',
       })
     })
@@ -366,9 +381,10 @@ describe('AdminOrganizationTabRsu', () => {
       expect(mocks.toast.error).toHaveBeenCalledWith(`Failed to update ${label}: patch failed`, { id: 'toast-id' })
     })
 
-    it('does nothing on No', () => {
+    it('does nothing on No', async () => {
       renderComponent()
       fireEvent.click(screen.getByRole('button', { name: buttonName }))
+      await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
       confirmButton('No').button.onClick()
       expect(mocks.patch).not.toHaveBeenCalled()
     })
@@ -388,5 +404,106 @@ describe('AdminOrganizationTabRsu', () => {
       await actions()[3].onClick()
     })
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Please select RSUs to add'))
+  })
+})
+
+describe('AdminOrganizationTabRsu org-wide RSU option ownership', () => {
+  const lastConfirm = () => mocks.confirmAlert.mock.calls.at(-1)![0] as any
+  // Renders the confirmation's IP lists so tests can check which RSUs fall under each heading
+  const renderConfirmDetails = () => render(lastConfirm().childrenElement())
+  const clickHeader = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() => expect(mocks.fetchOrgRsus).toHaveBeenCalledWith(1))
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.loadingGlobal.value = false
+    mocks.rsus.value = []
+    mocks.patch.mockReturnValue(ok())
+  })
+
+  it('shows an error and updates nothing when RSU ownership cannot be verified', async () => {
+    mocks.fetchOrgRsus.mockReturnValue(fail('lookup failed'))
+    renderComponent()
+
+    await clickHeader('Enable TIM Deposit')
+
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith('Failed to verify RSU ownership; no RSUs were updated')
+    )
+    expect(mocks.confirmAlert).not.toHaveBeenCalled()
+    expect(mocks.patch).not.toHaveBeenCalled()
+  })
+
+  it('tells the user there is nothing to update when the organization has no RSUs', async () => {
+    mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([]))
+    renderComponent()
+
+    await clickHeader('Disable TIM Deposit')
+
+    await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
+    expect(lastConfirm().title).toBe('Disable TIM Deposit')
+    expect(lastConfirm().message).toBe('This organization has no RSUs to update.')
+    expect(lastConfirm().buttons.map((b: any) => b.label)).toEqual(['OK'])
+  })
+
+  it('explains that no RSUs will be updated when none are owned by the organization', async () => {
+    mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('10.0.0.1', 'Other Org')]))
+    renderComponent()
+
+    await clickHeader('Enable SNMP Monitoring')
+
+    await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
+    expect(lastConfirm().message).toContain('None of the RSUs in this organization are owned by Org')
+    renderConfirmDetails()
+    expect(screen.queryByTestId('org-rsu-change-updated')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('org-rsu-change-skipped')).getByText('10.0.0.1 (Other Org)')).toBeInTheDocument()
+    lastConfirm().buttons[0].onClick()
+    expect(mocks.patch).not.toHaveBeenCalled()
+  })
+
+  it('lists every RSU as updated when the organization owns them all', async () => {
+    mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('10.0.0.1'), ownedRsu('10.0.0.2')]))
+    renderComponent()
+
+    await clickHeader('Enable TIM Deposit')
+
+    await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
+    expect(lastConfirm().message).toContain('every RSU in this organization')
+    renderConfirmDetails()
+    const updated = within(screen.getByTestId('org-rsu-change-updated'))
+    expect(updated.getByText('Will be updated (2)')).toBeInTheDocument()
+    expect(updated.getByText('10.0.0.1')).toBeInTheDocument()
+    expect(updated.getByText('10.0.0.2')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-rsu-change-skipped')).not.toBeInTheDocument()
+  })
+
+  it('warns that only owned RSUs will be updated and patches on Yes', async () => {
+    mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('10.0.0.1'), ownedRsu('10.0.0.2', 'Other Org')]))
+    renderComponent()
+
+    await clickHeader('Disable SNMP Monitoring')
+
+    await waitFor(() => expect(mocks.confirmAlert).toHaveBeenCalled())
+    expect(lastConfirm().title).toBe('Disable SNMP Monitoring')
+    expect(lastConfirm().message).toContain('Only the RSUs owned by Org will be updated')
+    expect(lastConfirm().message).toContain('RSUs owned by other organizations will not be changed')
+    renderConfirmDetails()
+    expect(within(screen.getByTestId('org-rsu-change-updated')).getByText('10.0.0.1')).toBeInTheDocument()
+    const skipped = within(screen.getByTestId('org-rsu-change-skipped'))
+    expect(skipped.getByText('Owned by other organizations, will not change (1)')).toBeInTheDocument()
+    expect(skipped.getByText('10.0.0.2 (Other Org)')).toBeInTheDocument()
+
+    await act(async () => {
+      await lastConfirm().buttons[0].onClick()
+    })
+    expect(mocks.patch).toHaveBeenCalledWith({ id: 1, snmp_monitoring: false })
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      'Successfully disabled SNMP Monitoring for all RSUs owned by Org',
+      {
+        id: 'toast-id',
+      }
+    )
   })
 })

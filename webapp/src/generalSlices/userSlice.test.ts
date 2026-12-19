@@ -163,6 +163,25 @@ describe('async thunks', () => {
       expect(LocalStorageManager.setAuthData).toHaveBeenCalledWith(authLoginData)
     })
 
+    it.each([true, false])('restores the selected organization on refresh when membership remains (%s)', (stillMember) => {
+      const first = { organization: 1, name: 'First', role: 'USER' as const }
+      const selected = { organization: 2, name: 'Selected', role: 'USER' as const }
+      const refreshed = { ...selected, name: 'Renamed', role: 'OPERATOR' as const }
+      const authLoginData = { data: { organizations: stillMember ? [first, refreshed] : [first] } }
+      const persistRole = jest.spyOn(SecureStorageManager, 'setUserRole')
+      try {
+        const state = reducer(
+          { ...initialState, value: { ...initialState.value, organization: selected } },
+          { type: 'user/login/fulfilled', payload: authLoginData }
+        )
+        const expected = stillMember ? refreshed : first
+        expect(state.value.organization).toEqual(expected)
+        expect(persistRole).toHaveBeenCalledWith(expected)
+      } finally {
+        persistRole.mockRestore()
+      }
+    })
+
     it('Updates the state correctly rejected', async () => {
       const loading = false
       const loginFailure = true

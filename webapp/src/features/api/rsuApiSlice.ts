@@ -60,6 +60,41 @@ export const rsuApiSlice = createApi({
             ]
           : [{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }],
     }),
+    // Every RSU visible to an organization, fetched page by page at the server's default page size so none are missed
+    getAllOrgRsus: builder.query<AdminRsu[], number>({
+      async queryFn(organization, _api, _extraOptions, fetchWithBQ) {
+        const rsus: AdminRsu[] = []
+        let totalPages = 1
+        for (let page = 0; page < totalPages; page++) {
+          const result = await fetchWithBQ({
+            url: getQueryString({ page: page.toString(), sort: 'ip,asc' }),
+            headers: { Organization: organization.toString() },
+          })
+          if (result.error) return { error: result.error }
+          const pageData = result.data as PaginatedResponse<AdminRsu> | null
+          if (!Array.isArray(pageData?.content)) {
+            const problem = pageData == null ? 'had an empty body' : 'did not contain a "content" array of RSUs'
+            return {
+              error: {
+                status: 'CUSTOM_ERROR',
+                error: `RSU list page ${page + 1} of ${totalPages} for organization ${organization} ${problem}`,
+                data: result.data,
+              },
+            }
+          }
+          rsus.push(...pageData.content)
+          totalPages = pageData.totalPages
+        }
+        return { data: rsus }
+      },
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ ip }) => ({ type: RSU_API_RSU_TAG, id: ip })),
+              { type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID },
+            ]
+          : [{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }],
+    }),
     getRsu: builder.query<AdminRsu, string>({
       query: (rsuIp) => {
         return {
@@ -128,6 +163,8 @@ export const rsuApiSlice = createApi({
 export const {
   useGetAllRsusQuery,
   useLazyGetAllRsusQuery,
+  useGetAllOrgRsusQuery,
+  useLazyGetAllOrgRsusQuery,
   useGetRsuQuery,
   useLazyGetRsuQuery,
   useGetRsuAllowedSelectionsQuery,
