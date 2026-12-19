@@ -1,0 +1,37 @@
+meta {
+  name: Count processed bsms
+  type: http
+  seq: 7
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/processed-bsm/count
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~origin_ip: 192.0.2.1
+  ~vehicle_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~latitude: 39.74
+  ~longitude: -104.99
+  ~distance: 1
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("number");
+  });
+}
+
+docs {
+  GET /data/processed-bsm/count
+  Count Processed BSMs
+}

@@ -1,0 +1,34 @@
+meta {
+  name: Count processed srms
+  type: http
+  seq: 13
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/processed-srm/count
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~intersection_id: 1
+  ~vehicle_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("number");
+  });
+}
+
+docs {
+  GET /data/processed-srm/count
+  Count Processed SRMs
+}

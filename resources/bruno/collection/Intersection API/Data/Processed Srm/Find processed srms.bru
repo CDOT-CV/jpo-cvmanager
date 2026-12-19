@@ -1,0 +1,36 @@
+meta {
+  name: Find processed srms
+  type: http
+  seq: 12
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/processed-srm
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~vehicle_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~intersection_id: 1
+  ~page: 0
+  ~size: 10000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /data/processed-srm
+  Find Processed SRMs
+}
