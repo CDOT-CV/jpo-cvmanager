@@ -1,0 +1,39 @@
+meta {
+  name: Create signed upload url
+  type: http
+  seq: 24
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/signed-upload-url
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "manufacturerName": "example",
+    "fileName": "ob4-generic-ro-secureboot-y20.48.2-b228647.tar.sig",
+    "contentLength": 135055616,
+    "checksumAlgorithm": "CRC32C",
+    "checksum": "ImIEBA==",
+    "contentType": "example"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /admin/obu-firmware/signed-upload-url
+  Create a signed OBU firmware upload URL
+}

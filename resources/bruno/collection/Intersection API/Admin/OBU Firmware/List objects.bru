@@ -1,0 +1,36 @@
+meta {
+  name: List objects
+  type: http
+  seq: 21
+  tags: [
+    integration
+    admin
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/objects
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~page: 0
+  ~size: 100
+  ~manufacturer: example
+  ~search: example
+  ~published: false
+  ~sort: manufacturer,asc
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /admin/obu-firmware/objects
+  List OBU firmware files, their catalog entries, and their verification state
+}
