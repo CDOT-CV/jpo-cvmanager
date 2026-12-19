@@ -1,0 +1,30 @@
+meta {
+  name: Delete organization
+  type: http
+  seq: 14
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/organizations/:orgId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  orgId: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /organizations/{orgId}
+  Delete Organization
+}
