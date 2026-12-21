@@ -6,6 +6,7 @@ from pathlib import Path
 
 def operations(path):
     spec = json.loads(path.read_text(encoding="utf-8-sig"))
+    schemes = spec.get("components", {}).get("securitySchemes", {})
     result = {}
     for route, item in spec["paths"].items():
         for verb, operation in item.items():
@@ -28,8 +29,15 @@ def operations(path):
                     for child in value.values():
                         visit(child)
 
-            contract = [operation, item.get("parameters", []),
-                        operation.get("security", spec.get("security", []))]
+            security = operation.get("security", spec.get("security", []))
+            # Security requirements name schemes directly, without a $ref.
+            used_schemes = {
+                name: schemes[name]
+                for requirement in security
+                for name in requirement
+                if name in schemes
+            }
+            contract = [operation, item.get("parameters", []), security, used_schemes]
             visit(contract)
             result[f"{verb.upper()} {route}"] = (contract, refs)
     return result
