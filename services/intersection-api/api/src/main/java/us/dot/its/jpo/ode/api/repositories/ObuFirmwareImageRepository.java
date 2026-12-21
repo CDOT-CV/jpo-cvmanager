@@ -2,7 +2,6 @@ package us.dot.its.jpo.ode.api.repositories;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,5 +43,4 @@ public interface ObuFirmwareImageRepository extends JpaRepository<ObuFirmwareIma
 
     boolean existsByManufacturerIdAndFileName(Integer manufacturerId, String fileName);
 
-    Optional<ObuFirmwareImage> findByVerifiedUploadId(UUID uploadId);
 }
