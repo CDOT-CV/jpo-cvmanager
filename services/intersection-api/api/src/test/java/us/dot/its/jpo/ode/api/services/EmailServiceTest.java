@@ -633,10 +633,6 @@ class EmailServiceTest {
                 SUBSCRIPTION_LIST.get(1).getEmailType(), TEST_ORG))
                 .thenReturn(intersectionNotificationSummaries);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
-        when(emailTypeRepository.findByEmailType("Support Requests"))
-                .thenReturn(SUBSCRIPTION_LIST.get(0).getEmailType());
-        when(emailTypeRepository.findByEmailType("Intersection Notification Summary"))
-                .thenReturn(SUBSCRIPTION_LIST.get(1).getEmailType());
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         emailService.updateEmailSubscriptions(TEST_EMAIL, ADMIN_ORG_ROLES, false,
@@ -805,14 +801,6 @@ class EmailServiceTest {
         when(userEmailNotificationMapper.toEntity(accessRequestDto, TEST_USER, SUBSCRIPTION_LIST.get(3).getEmailType(), TEST_ORG))
                 .thenReturn(accessRequests);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(TEST_USER));
-        when(emailTypeRepository.findByEmailType("Support Requests"))
-                .thenReturn(SUBSCRIPTION_LIST.get(0).getEmailType());
-        when(emailTypeRepository.findByEmailType("Intersection Notification Summary"))
-                .thenReturn(SUBSCRIPTION_LIST.get(1).getEmailType());
-        when(emailTypeRepository.findByEmailType("Daily Message Counts"))
-                .thenReturn(SUBSCRIPTION_LIST.get(2).getEmailType());
-        when(emailTypeRepository.findByEmailType("Access Requests"))
-                .thenReturn(SUBSCRIPTION_LIST.get(3).getEmailType());
         when(emailTypeRepository.findAll()).thenReturn(VALID_EMAIL_TYPES);
 
         assertThrows(AccessDeniedException.class, () -> emailService.updateEmailSubscriptions(TEST_EMAIL, OPERATOR_ORG_ROLES, false,

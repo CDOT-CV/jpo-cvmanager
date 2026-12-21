@@ -136,8 +136,9 @@ describe('AdminOrganizationTabRsu', () => {
   })
 
   it('uses server-side paging for the organization RSU table', async () => {
-    const rsus = [rsu('1.1.1.1'), rsu('2.2.2.2')]
-    mocks.fetchRsuPage.mockReturnValue(ok({ content: rsus, totalElements: 52 }))
+    const content = [rsu('1.1.1.1'), rsu('2.2.2.2')]
+    const totalElements = 52
+    mocks.fetchRsuPage.mockReturnValueOnce(ok({ content, totalElements }))
     renderComponent()
     const query = { page: 2, pageSize: 25, search: 'route', orderByCollection: [] }
 
@@ -153,7 +154,7 @@ describe('AdminOrganizationTabRsu', () => {
       search: 'route',
       organization: 1,
     })
-    expect(result).toEqual({ data: rsus, page: 2, totalCount: 52 })
+    expect(result).toEqual({ data: content, page: 2, totalCount: totalElements })
     expect(mocks.tableProps.current.tableRef).toBeTruthy()
     expect(mocks.tableProps.current.isLoading).toBeDefined()
   })
