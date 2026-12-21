@@ -1,4 +1,4 @@
-package us.dot.its.jpo.ode.api.accessors.rsuState;
+package us.dot.its.jpo.ode.api.accessors.rsu_state;
 
 import java.util.List;
 import us.dot.its.jpo.ode.api.models.snmp.RsuState;

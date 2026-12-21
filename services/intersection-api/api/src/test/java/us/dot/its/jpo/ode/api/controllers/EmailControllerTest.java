@@ -33,12 +33,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import us.dot.its.jpo.conflictmonitor.monitor.models.notifications.ConnectionOfTravelNotification;
 import us.dot.its.jpo.ode.api.TestcontainersConfiguration;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailSendResponse;
 import us.dot.its.jpo.ode.api.models.emails.contents.ApiErrorEmailContents;
-import us.dot.its.jpo.ode.api.models.emails.contents.IntersectionNotificationSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.RsuErrorSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.SupportRequestEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountCountsItem;
@@ -462,13 +460,6 @@ class EmailControllerTest {
     }
 
     // ── Request body helpers ──────────────────────────────────────────────────
-
-    private IntersectionNotificationSummaryEmailContents validIntersectionNotificationBody() {
-        // ConnectionOfTravelNotification is a concrete Notification subtype safe to
-        // instantiate
-        return new IntersectionNotificationSummaryEmailContents(
-                List.of(new ConnectionOfTravelNotification()));
-    }
 
     private MessageCountEmailContents validMessageCountBody() {
         MessageCountCountsItem counts = new MessageCountCountsItem(); // int/double fields default to 0
