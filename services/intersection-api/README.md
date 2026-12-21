@@ -105,7 +105,7 @@ Enable the reCAPTCHA Enterprise API in the Google Cloud project and create a [sc
 
 Set these variables in the ignored root `.env` for Compose. Rebuild the webapp and recreate the API container after changing the flag or key. For a standalone Vite build, set `VITE_ENABLE_SUPPORT_REQUEST_RECAPTCHA` and `VITE_RECAPTCHA_SITE_KEY` separately and keep them aligned with the API configuration.
 
-The Intersection API's public `/robots.txt` asks cooperative crawlers to skip `/emails/` and `/users/unsubscribe/`. Deployments that serve the API under a URL prefix must publish the crawl rules at the hostname root and include that prefix in the rules.
+The Intersection API serves a public `/robots.txt` at the hostname root. When `BASE_ROUTE_PREFIX` is set, the root policy includes that prefix in its rules. For example, `BASE_ROUTE_PREFIX=/api` produces rules for `/api/emails/` and `/api/users/unsubscribe/`. If a gateway rewrites the public paths, its root policy should match the paths visible to crawlers.
 
 ### Rate Limiting
 
