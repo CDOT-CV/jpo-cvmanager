@@ -3,6 +3,7 @@ package us.dot.its.jpo.ode.api.accessors.rsu_state;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 
@@ -45,7 +46,7 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
 
     @Override
     public List<RsuState> retrieveRsuStateWithinTimeInterval(String rsuIP, long start, long end, int intervalMinutes) {
-        long intervalMs = intervalMinutes * 60 * 1000; // Convert minutes to milliseconds
+        long intervalMs = TimeUnit.MINUTES.toMillis(intervalMinutes);
 
         Criteria criteria = Criteria.where("rsuIP").is(rsuIP)
                 .and("timestamp").gte(new Date(start)).lte(new Date(end))
@@ -58,7 +59,7 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
                 Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode")
                         .andExpression("{$convert: {input: \"$timestamp\", to: \"long\"}}").as("timestampMillis"),
                 Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode", "timestampMillis")
-                        .andExpression("timestampMillis - (timestampMillis % " + intervalMs + ")").as("interval"),
+                        .andExpression("timestampMillis - (timestampMillis % [0])", intervalMs).as("interval"),
                 Aggregation.group("interval") // Group by interval
                         .avg("temperature").as("temperature")
                         .avg("uptime").as("uptime")
