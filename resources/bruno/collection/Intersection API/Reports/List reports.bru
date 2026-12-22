@@ -1,0 +1,36 @@
+meta {
+  name: List reports
+  type: http
+  seq: 15
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/reports/intersection?intersection_id=1&start_time_utc_millis=1735689600000&end_time_utc_millis=1735693200000&latest=false
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~report_name: example
+  intersection_id: 1
+  start_time_utc_millis: 1735689600000
+  end_time_utc_millis: 1735693200000
+  ~page: 0
+  ~size: 10000
+  latest: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /reports/intersection
+  List Reports
+}

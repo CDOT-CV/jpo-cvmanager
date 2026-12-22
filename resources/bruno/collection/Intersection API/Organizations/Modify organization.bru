@@ -1,0 +1,64 @@
+meta {
+  name: Modify organization
+  type: http
+  seq: 7
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+patch {
+  url: {{intersectionApiUrl}}/organizations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "id": 1,
+    "name": "CDOT",
+    "email": "contact@cdot.gov",
+    "users_to_add": [
+      {
+        "email": "user@example.com",
+        "role": "OPERATOR"
+      }
+    ],
+    "users_to_modify": [
+      {
+        "email": "user@example.com",
+        "role": "OPERATOR"
+      }
+    ],
+    "users_to_remove": [
+      "example"
+    ],
+    "rsus_to_add": [
+      "example"
+    ],
+    "rsus_to_remove": [
+      "example"
+    ],
+    "intersections_to_add": [
+      1
+    ],
+    "intersections_to_remove": [
+      1
+    ],
+    "tim_deposit": false,
+    "snmp_monitoring": false
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  PATCH /organizations
+  Modify Organization
+}
