@@ -38,6 +38,8 @@ public class KeycloakSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/users/unsubscribe/email-subscriptions").permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/unsubscribe/email-subscriptions").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/robots.txt").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/robots.txt").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServerConfigurer -> resourceServerConfigurer.jwt(
