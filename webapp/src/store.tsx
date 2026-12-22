@@ -29,6 +29,7 @@ import intersectionReducer from './generalSlices/intersectionSlice'
 import rsuReducer from './generalSlices/rsuSlice'
 import timeSyncReducer from './generalSlices/timeSyncSlice'
 import userReducer from './generalSlices/userSlice'
+import { credentialApiSlice } from './features/api/credentialApiSlice'
 import mapSliceReducer from './pages/mapSlice'
 
 export const setupStore = (preloadedState?: Partial<any>) => {
@@ -63,6 +64,7 @@ export const setupStore = (preloadedState?: Partial<any>) => {
       [firmwareApiSlice.reducerPath]: firmwareApiSlice.reducer,
       [wzdxFeedApi.reducerPath]: wzdxFeedApi.reducer,
       [obuFirmwareApiSlice.reducerPath]: obuFirmwareApiSlice.reducer,
+      [credentialApiSlice.reducerPath]: credentialApiSlice.reducer,
     },
     preloadedState,
     middleware: (getDefaultMiddleware) =>
@@ -88,7 +90,8 @@ export const setupStore = (preloadedState?: Partial<any>) => {
         .concat(firmwareApiSlice.middleware)
         .concat(obuFirmwareApiSlice.middleware)
         .concat(wzdxFeedApi.middleware)
-        .concat(organizationPatchInvalidationMiddleware),
+        .concat(organizationPatchInvalidationMiddleware)
+        .concat(credentialApiSlice.middleware),
     devTools: true,
   })
 }
