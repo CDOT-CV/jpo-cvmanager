@@ -1,0 +1,32 @@
+meta {
+  name: Check file name
+  type: http
+  seq: 19
+  tags: [
+    integration
+    admin
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/file-name-check?manufacturer_name=example&file_name=firmware.bin
+  body: none
+  auth: inherit
+}
+
+params:query {
+  manufacturer_name: example
+  file_name: firmware.bin
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /admin/obu-firmware/file-name-check
+  Check an OBU firmware file name before uploading it
+}

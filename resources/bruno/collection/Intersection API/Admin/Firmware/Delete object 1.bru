@@ -1,0 +1,35 @@
+meta {
+  name: Delete object 1
+  type: http
+  seq: 4
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+delete {
+  url: {{intersectionApiUrl}}/admin/firmware/objects/:objectId?provider_object_version=example
+  body: none
+  auth: inherit
+}
+
+params:path {
+  objectId: 1
+}
+
+params:query {
+  provider_object_version: example
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  DELETE /admin/firmware/objects/{objectId}
+  Delete a firmware file and its upload, image, and upgrade-rule records
+}
