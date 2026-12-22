@@ -1,0 +1,32 @@
+# Intersection API - Analytics
+
+| Method | Route | Request | Live test |
+|---|---|---|---|
+| GET | /data/cm-assessments/connection-of-travel | [Find connection of travel assessments](../collection/Intersection%20API/Data/CM%20Assessments/Find%20connection%20of%20travel%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/connection-of-travel/count | [Count connection of travel assessments](../collection/Intersection%20API/Data/CM%20Assessments/Count%20connection%20of%20travel%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/lane-direction-of-travel | [Find lane direction of travel assessments](../collection/Intersection%20API/Data/CM%20Assessments/Find%20lane%20direction%20of%20travel%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/lane-direction-of-travel/count | [Count lane direction of travel assessments](../collection/Intersection%20API/Data/CM%20Assessments/Count%20lane%20direction%20of%20travel%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/stop-line-passage-assessment | [Find stop line passage assessments](../collection/Intersection%20API/Data/CM%20Assessments/Find%20stop%20line%20passage%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/stop-line-passage-assessment/count | [Count stop line passage assessments](../collection/Intersection%20API/Data/CM%20Assessments/Count%20stop%20line%20passage%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/stop-line-stop-assessment | [Find stop line stop assessments](../collection/Intersection%20API/Data/CM%20Assessments/Find%20stop%20line%20stop%20assessments.bru) | Pending |
+| GET | /data/cm-assessments/stop-line-stop-assessment/count | [Count stop line stop assessments](../collection/Intersection%20API/Data/CM%20Assessments/Count%20stop%20line%20stop%20assessments.bru) | Pending |
+| GET | /data/cm-notifications/connection-of-travel | [Find connection of travel notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20connection%20of%20travel%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/connection-of-travel/count | [Count connection of travel notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20connection%20of%20travel%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/intersection-reference-alignment | [Find intersection reference alignment notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20intersection%20reference%20alignment%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/intersection-reference-alignment/count | [Count intersection reference alignment notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20intersection%20reference%20alignment%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/lane-direction-of-travel | [Find lane direction of travel notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20lane%20direction%20of%20travel%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/lane-direction-of-travel/count | [Count lane direction of travel notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20lane%20direction%20of%20travel%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/map-broadcast-rate-notification | [Find map broadcast rate notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20map%20broadcast%20rate%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/map-broadcast-rate-notification/count | [Count map broadcast rate notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20map%20broadcast%20rate%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/signal-group-alignment-notification | [Find signal group alignment notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20signal%20group%20alignment%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/signal-group-alignment-notification/count | [Count signal group alignment notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20signal%20group%20alignment%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/signal-state-conflict-notification | [Find signal state conflict notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20signal%20state%20conflict%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/signal-state-conflict-notification/count | [Count signal state conflict notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20signal%20state%20conflict%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/spat-broadcast-rate-notification | [Find spat broadcast rate notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20spat%20broadcast%20rate%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/spat-broadcast-rate-notification/count | [Count spat broadcast rate notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20spat%20broadcast%20rate%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/stop-line-passage | [Find stop line passage notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20stop%20line%20passage%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/stop-line-passage/count | [Count stop line passage notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20stop%20line%20passage%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/stop-line-stop | [Find stop line stop notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20stop%20line%20stop%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/stop-line-stop/count | [Count stop line stop notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20stop%20line%20stop%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/time-change-details | [Find time change details notifications](../collection/Intersection%20API/Data/CM%20Notifications/Find%20time%20change%20details%20notifications.bru) | Pending |
+| GET | /data/cm-notifications/time-change-details/count | [Count time change details notifications](../collection/Intersection%20API/Data/CM%20Notifications/Count%20time%20change%20details%20notifications.bru) | Pending |

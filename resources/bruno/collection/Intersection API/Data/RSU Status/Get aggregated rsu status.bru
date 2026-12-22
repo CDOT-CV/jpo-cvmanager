@@ -1,0 +1,33 @@
+meta {
+  name: Get aggregated rsu status
+  type: http
+  seq: 16
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/rsu-status/aggregated?rsuIp=192.0.2.1&startTime=1735689600000&endTime=1735693200000&intervalMinutes=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  rsuIp: 192.0.2.1
+  startTime: 1735689600000
+  endTime: 1735693200000
+  intervalMinutes: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /data/rsu-status/aggregated
+  Get aggregated RSU Status
+}
