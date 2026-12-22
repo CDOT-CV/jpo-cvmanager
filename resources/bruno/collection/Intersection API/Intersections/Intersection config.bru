@@ -1,0 +1,41 @@
+meta {
+  name: Intersection config
+  type: http
+  seq: 27
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/intersections/configuration/intersection
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "key": "example",
+    "category": "example",
+    "value": "example",
+    "type": "example",
+    "units": "DAYS",
+    "description": "example",
+    "updateType": "READ_ONLY",
+    "roadRegulatorID": 39.74,
+    "intersectionID": 1
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /intersections/configuration/intersection
+  Create or Modify Intersection Config Parameter Overrides
+}
