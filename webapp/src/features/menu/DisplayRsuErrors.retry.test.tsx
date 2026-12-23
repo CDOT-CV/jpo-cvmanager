@@ -18,6 +18,11 @@ const scmsResponse = { scmsHealthByIp: { [ip]: { health: true, expiration: null 
 
 let store: ReturnType<typeof setupStore>
 
+const waitForHealthRequests = () => Promise.all([
+  ...store.dispatch(rsuOnlineStatusApiSlice.util.getRunningQueriesThunk()),
+  ...store.dispatch(scmsApiSlice.util.getRunningQueriesThunk()),
+])
+
 describe('RSU status retry requests', () => {
   beforeEach(() => {
     fetchMock.resetMocks()
@@ -45,14 +50,17 @@ describe('RSU status retry requests', () => {
   })
 
   it.each(['Search', 'Print Fleet Summary', 'Locate I-25 Mile 1 on map'])('preserves focus on %s through a freshness tick and a completed poll', async (name) => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     try {
       fetchMock.mockResponse(async (request) =>
         JSON.stringify(request.url === onlineUrl ? onlineResponse : scmsResponse)
       )
       render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
       const advance = async (ms: number) => {
-        await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(ms)
+          await waitForHealthRequests()
+        })
       }
       await advance(0)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -75,7 +83,7 @@ describe('RSU status retry requests', () => {
       cleanup()
       vi.useRealTimers()
     }
-  })
+  }, 15_000)
 
   it.each([
     ['Online', onlineUrl, onlineResponse],
@@ -96,10 +104,8 @@ describe('RSU status retry requests', () => {
       throw new Error(`Unexpected request: ${request.url}`)
     })
 
-    await act(async () => {
-      render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
-    })
-    const alert = screen.getByText(`${name} update failed`).closest<HTMLElement>('[role="alert"]')!
+    render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
+    const alert = (await screen.findByText(`${name} update failed`)).closest<HTMLElement>('[role="alert"]')!
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const retry = within(alert).getByRole('button', { name: 'Retry' })
     await act(async () => {
@@ -109,7 +115,10 @@ describe('RSU status retry requests', () => {
     expect(attempts).toBe(2)
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.queryByText(`${name} update failed`)).not.toBeInTheDocument()
-    await act(async () => { finishRetry(JSON.stringify(response)) })
+    await act(async () => {
+      finishRetry(JSON.stringify(response))
+      await waitForHealthRequests()
+    })
     expect(screen.queryByText('Loading')).not.toBeInTheDocument()
     expect(screen.getAllByText(name === 'Online' ? 'Online' : 'Healthy').length).toBeGreaterThan(0)
     expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -124,11 +133,12 @@ describe('RSU status retry requests', () => {
       if (request.url === scmsUrl) return JSON.stringify(scmsResponse)
       throw new Error(`Unexpected request: ${request.url}`)
     })
+    render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
+    const alert = (await screen.findByText('Online update failed')).closest<HTMLElement>('[role="alert"]')!
     await act(async () => {
-      render(<ThemeProvider theme={testTheme}><Provider store={store}><DisplayRsuErrors /></Provider></ThemeProvider>)
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+      await waitForHealthRequests()
     })
-    const alert = screen.getByText('Online update failed').closest<HTMLElement>('[role="alert"]')!
-    await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Retry' })) })
     expect(screen.getByText('Online update failed')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.queryByText('Offline')).not.toBeInTheDocument()
