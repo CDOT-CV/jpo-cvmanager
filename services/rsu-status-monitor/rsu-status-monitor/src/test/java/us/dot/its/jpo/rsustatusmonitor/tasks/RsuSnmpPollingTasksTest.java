@@ -2,7 +2,10 @@ package us.dot.its.jpo.rsustatusmonitor.tasks;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigInteger;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +31,7 @@ import us.dot.its.jpo.snmp.client.SnmpTarget;
 import us.dot.its.jpo.snmp.client.SnmpValue;
 import us.dot.its.jpo.snmp.execution.SnmpExecutorOptions;
 import us.dot.its.jpo.snmp.execution.SnmpTaskExecutor;
+import us.dot.its.jpo.snmp.rsu.ntcip1218.Ntcip1218SecurityTasks;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -35,17 +39,38 @@ import static org.mockito.Mockito.*;
 
 @Timeout(15)
 class RsuSnmpPollingTasksTest {
+    private static final Instant ESTIMATE = Instant.parse("2026-12-08T11:00:00Z");
     private final PostgresService postgres = mock(PostgresService.class);
     private final KafkaProducerService kafka = mock(KafkaProducerService.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final Agent agent = new Agent();
+
+    @Test void appendsEverySuccessfulEstimateAndSkipsExpiredMissingAndFailedReads() {
+        when(postgres.getRsusWithCredentials()).thenReturn(List.of(
+                rsu(1, "101"), rsu(1, "102"), rsu(2, null), rsu(3, null), rsu(4, null), rsu(5, null)));
+        try (var executor = executor()) {
+            var task = monitor(executor, true);
+            task.pollScmsExpiration();
+            task.pollScmsExpiration();
+        }
+
+        verify(postgres, times(2)).appendScmsExpiration(eq(1), any(Instant.class), eq(ESTIMATE));
+        verify(postgres, times(2)).appendScmsExpiration(eq(5), any(Instant.class),
+                eq(Instant.parse("2026-12-14T02:00:00Z")));
+        verify(postgres, never()).appendScmsExpiration(intThat(id -> id >= 2 && id <= 4), any(), any());
+        assertEquals(2, outcome("scms_expiration", "expired"));
+        assertEquals(2, outcome("scms_expiration", "no_data"));
+        assertEquals(2, outcome("scms_expiration", "timeout"));
+        assertEquals(2, outcome("scms_expiration", "at_least"));
+        verifyNoInteractions(kafka);
+    }
 
     @Test void readsThreeOperationalMetricOidsTogetherAndPreservesPartialDataForEachIntersection() {
         when(postgres.getRsusWithCredentials()).thenReturn(List.of(rsu(1, "101"), rsu(1, "102"),
                 new RsuSnmpCredentials(2, "192.0.2.2", null, null, null, "1218", null),
                 new RsuSnmpCredentials(3, "192.0.2.3", "user", "fixture-password", null, "41", null)));
         try (var executor = executor()) {
-            monitor(executor).pollRsuOperationalMetrics();
+            monitor(executor, false).pollRsuOperationalMetrics();
         }
 
         assertEquals(1, agent.gets.get());
@@ -61,11 +86,18 @@ class RsuSnmpPollingTasksTest {
         assertEquals(1, outcome("operational_metrics", "invalid_target"));
     }
 
+    @Test void disabledScmsDoesNotPollInventory() {
+        try (var executor = executor()) {
+            monitor(executor, false).pollScmsExpiration();
+        }
+        verifyNoInteractions(postgres, kafka);
+    }
+
     @Test void submitsIndependentEndpointsBeforeWaitingForBatchResults() {
         when(postgres.getRsusWithCredentials()).thenReturn(List.of(rsu(1, null), rsu(2, null)));
         agent.operationalMetricPeers = new CountDownLatch(2);
         try (var executor = executor()) {
-            monitor(executor).pollRsuOperationalMetrics();
+            monitor(executor, false).pollRsuOperationalMetrics();
         }
 
         assertEquals(2, outcome("operational_metrics", "partial"));
@@ -105,9 +137,14 @@ class RsuSnmpPollingTasksTest {
     }
 
     private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor) {
+        return monitor(executor, false);
+    }
+
+    private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor, boolean enabled) {
         var properties = new SnmpProperties(2, 5000, 161, 2);
-        return new RsuSnmpPollingTasks(postgres, new RsuSnmpPollService(kafka),
-                executor, properties, meters);
+        var security = new Ntcip1218SecurityTasks(Clock.fixed(Instant.parse("2026-12-03T12:34:00Z"), ZoneOffset.UTC));
+        return new RsuSnmpPollingTasks(postgres, new RsuSnmpPollService(kafka, postgres, security),
+                executor, properties, meters, enabled);
     }
 
     private double outcome(String operation, String outcome) {
@@ -156,7 +193,13 @@ class RsuSnmpPollingTasksTest {
         }
 
         @Override public List<SnmpBinding> walk(SnmpTarget target, SnmpOid root) {
-            throw new UnsupportedOperationException();
+            if (target.address().endsWith(".3")) return List.of();
+            if (target.address().endsWith(".4")) throw new SnmpException(SnmpException.Kind.TIMEOUT, false);
+            int hours = 119;
+            if (root.value().endsWith(".5")) hours = 168;
+            else if (target.address().endsWith(".2")) hours = 255;
+            else if (target.address().endsWith(".5")) hours = 254;
+            return List.of(new SnmpBinding(root.append(1), new SnmpValue.IntegerValue(hours)));
         }
 
         @Override public List<SnmpBinding> getNext(SnmpTarget target, List<SnmpOid> oids) {

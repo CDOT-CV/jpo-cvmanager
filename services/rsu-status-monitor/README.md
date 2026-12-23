@@ -3,15 +3,20 @@
 The Spring service reads the CV Manager RSU inventory from PostgreSQL and polls
 NTCIP 1218 devices over SNMPv3 using the shared `jpo-snmp` client and task executor.
 A polling cycle submits bounded batches and waits for their results before scheduling
-the next cycle.
+the next cycle. Operational metrics and SCMS expiration reads have separate schedules.
 
 - Operational metrics reads request uptime, internal temperature, and operating mode in one GET.
   The service publishes usable measurements to the existing Kafka status topic, with
   nulls for missing measurements. It skips publication when no measurement is usable.
   Status records carry a schema version so CV Manager can distinguish a valid
   `-1 °C` reading from the missing-temperature sentinel in older records.
-- The `rsu.snmp.poll` metric tracks results by operation and outcome. Operational metrics use
-  the `operational_metrics` label. SNMP failures
+- SCMS reads use the NTCIP 1218 security recipe and append UTC certificate expiration
+  timestamps to `public.scms_health`. Every estimate produces a fresh observation,
+  including when the timestamp matches the previous estimate. This includes the estimate
+  derived from the device's 254-hour-or-longer response. Expired or empty certificate
+  tables and failed polls leave the prior SCMS observation in place.
+- The `rsu.snmp.poll` metric tracks results by operation and outcome. The operation labels are
+  `operational_metrics` and `scms_expiration`. SNMP failures
   are logged with the RSU ID, task status, and failure category.
 - The `rsu.kafka.delivery` metric counts successful and failed status sends
   separately from the SNMP poll outcome.
@@ -22,10 +27,17 @@ the next cycle.
 | --- | --- | --- |
 | `RSU_STATUS_MONITOR_ENABLE_MONITORING` | `true` | Enable scheduled polling |
 | `INTERSECTION_API_MONITOR_INTERVAL` | `300000` | Delay in milliseconds between operational metrics cycles |
+| `RSU_STATUS_MONITOR_ENABLE_SCMS` | `false` | Enable the SCMS PostgreSQL writer |
+| `RSU_STATUS_MONITOR_SCMS_INTERVAL_MS` | `3600000` | Delay in milliseconds between SCMS cycles |
 | `RSU_STATUS_MONITOR_SNMP_PORT` | `161` | Device UDP port |
-| `RSU_STATUS_MONITOR_SNMP_CONCURRENCY` | `24` | Maximum SNMP tasks running at once |
+| `RSU_STATUS_MONITOR_SNMP_CONCURRENCY` | `24` | Maximum SNMP tasks running across both schedules |
 | `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
 | `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
+
+Enable the SCMS writer when it is the intended source for the RSUs in the
+deployment. Existing SCMS collectors can write to the same table, which CV Manager
+reads by most recent observation. ICMP and the rest of the Python addon continue
+to run independently.
 
 ## Local Compose setup
 

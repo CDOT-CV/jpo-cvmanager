@@ -12,8 +12,9 @@ import us.dot.its.jpo.snmp.execution.SnmpStep;
 import us.dot.its.jpo.snmp.execution.SnmpTask;
 import us.dot.its.jpo.snmp.execution.SnmpTaskResult;
 import us.dot.its.jpo.snmp.rsu.ntcip1218.Ntcip1218Device;
+import us.dot.its.jpo.snmp.rsu.ntcip1218.Ntcip1218SecurityTasks;
 
-/** Builds SNMP reads and delivers their results to Kafka. */
+/** Builds SNMP reads and delivers their results to Kafka or PostgreSQL. */
 @Service
 public class RsuSnmpPollService {
 
@@ -25,13 +26,21 @@ public class RsuSnmpPollService {
             ctx -> ctx.client().get(ctx.target(), OPERATIONAL_METRIC_OIDS));
 
     private final KafkaProducerService kafka;
+    private final PostgresService postgres;
+    private final Ntcip1218SecurityTasks security;
 
-    public RsuSnmpPollService(KafkaProducerService kafka) {
+    public RsuSnmpPollService(KafkaProducerService kafka, PostgresService postgres, Ntcip1218SecurityTasks security) {
         this.kafka = kafka;
+        this.postgres = postgres;
+        this.security = security;
     }
 
     public SnmpTask buildOperationalMetricsTask(Ntcip1218Device device) {
         return new SnmpTask("read-rsu-operational-metrics", device.target(), List.of(OPERATIONAL_METRICS));
+    }
+
+    public SnmpTask buildScmsExpirationTask(Ntcip1218Device device) {
+        return security.readExpiration(device);
     }
 
     public String publishOperationalMetrics(List<RsuSnmpCredentials> inventory, SnmpTaskResult result) {
@@ -71,5 +80,20 @@ public class RsuSnmpPollService {
         }
 
         return uptime == null || temperature == null || mode == null ? "partial" : "succeeded";
+    }
+
+    public String storeScmsExpiration(List<RsuSnmpCredentials> inventory, SnmpTaskResult result) {
+        var expiration = security.expiration(result);
+
+        // Preserve the previous observation when the recipe has no timestamp to store.
+        expiration.estimatedExpiration().ifPresent(timestamp ->
+                postgres.appendScmsExpiration(inventory.getFirst().getRsu_id(), result.finishedAt(), timestamp));
+
+        return switch (expiration.status()) {
+            case ESTIMATED -> "succeeded";
+            case AT_LEAST -> "at_least";
+            case EXPIRED -> "expired";
+            case NO_DATA -> "no_data";
+        };
     }
 }

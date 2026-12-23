@@ -67,6 +67,8 @@ spring:
 
 enable:
   monitoring: ${RSU_STATUS_MONITOR_ENABLE_MONITORING:true}
+  scms-monitoring: ${RSU_STATUS_MONITOR_ENABLE_SCMS:false}
 
 monitor:
   interval: ${INTERSECTION_API_MONITOR_INTERVAL:300000}
+  scms-interval: ${RSU_STATUS_MONITOR_SCMS_INTERVAL_MS:3600000}

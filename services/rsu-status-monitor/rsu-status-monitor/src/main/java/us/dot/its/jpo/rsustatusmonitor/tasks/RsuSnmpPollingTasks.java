@@ -10,6 +10,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -37,15 +38,17 @@ public class RsuSnmpPollingTasks {
     private final SnmpTaskExecutor executor;
     private final SnmpProperties properties;
     private final MeterRegistry meters;
+    private final boolean scmsEnabled;
     private final SnmpTaskOptions options;
 
     public RsuSnmpPollingTasks(PostgresService postgres, RsuSnmpPollService pollService, SnmpTaskExecutor executor,
-            SnmpProperties properties, MeterRegistry meters) {
+            SnmpProperties properties, MeterRegistry meters, @Value("${enable.scms-monitoring:false}") boolean scmsEnabled) {
         this.postgres = postgres;
         this.pollService = pollService;
         this.executor = executor;
         this.properties = properties;
         this.meters = meters;
+        this.scmsEnabled = scmsEnabled;
 
         var defaults = SnmpTaskOptions.defaults();
         var policy = new SnmpRequestPolicy(Duration.ofMillis(properties.timeout()), properties.retries(), true);
@@ -55,6 +58,13 @@ public class RsuSnmpPollingTasks {
     @Scheduled(fixedDelayString = "${monitor.interval}")
     public void pollRsuOperationalMetrics() {
         pollFleet("operational_metrics", pollService::buildOperationalMetricsTask, pollService::publishOperationalMetrics);
+    }
+
+    @Scheduled(fixedDelayString = "${monitor.scms-interval}")
+    public void pollScmsExpiration() {
+        if (scmsEnabled) {
+            pollFleet("scms_expiration", pollService::buildScmsExpirationTask, pollService::storeScmsExpiration);
+        }
     }
 
     private void pollFleet(String operation, Function<Ntcip1218Device, SnmpTask> buildTask,
