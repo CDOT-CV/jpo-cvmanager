@@ -14,14 +14,14 @@ public class RsuStateTest {
         state.setIntersectionID("12345");
         state.setRsuIP("192.168.1.1");
         state.setTemperature(35.5);
-        state.setUptime(3600);
+        state.setUptime(3600L);
         state.setMode(4);
         
         assertEquals(1700000000000L, state.getTimestamp());
         assertEquals("12345", state.getIntersectionID());
         assertEquals("192.168.1.1", state.getRsuIP());
         assertEquals(35.5, state.getTemperature());
-        assertEquals(3600, state.getUptime());
+        assertEquals(3600L, state.getUptime());
         assertEquals(4, state.getMode());
     }
 
@@ -32,9 +32,9 @@ public class RsuStateTest {
         assertEquals(0L, state.getTimestamp());
         assertNull(state.getIntersectionID());
         assertNull(state.getRsuIP());
-        assertEquals(0.0, state.getTemperature());
-        assertEquals(0, state.getUptime());
-        assertEquals(0, state.getMode());
+        assertNull(state.getTemperature());
+        assertNull(state.getUptime());
+        assertNull(state.getMode());
     }
 
     @Test
@@ -45,11 +45,11 @@ public class RsuStateTest {
         state.setMode(2); // Standby
         assertEquals(2, state.getMode());
         
-        state.setMode(4); // Operational
-        assertEquals(4, state.getMode());
+        state.setMode(3); // Operational
+        assertEquals(3, state.getMode());
         
-        state.setMode(16); // Off
-        assertEquals(16, state.getMode());
+        state.setMode(4); // Fault
+        assertEquals(4, state.getMode());
     }
 
     @Test
@@ -68,13 +68,13 @@ public class RsuStateTest {
         RsuState state = new RsuState();
         
         // Test various uptime values
-        state.setUptime(0); // Just booted
-        assertEquals(0, state.getUptime());
+        state.setUptime(0L); // Just booted
+        assertEquals(0L, state.getUptime());
         
-        state.setUptime(86400); // 1 day
-        assertEquals(86400, state.getUptime());
+        state.setUptime(86400L); // 1 day
+        assertEquals(86400L, state.getUptime());
         
-        state.setUptime(2592000); // 30 days
-        assertEquals(2592000, state.getUptime());
+        state.setUptime(2592000L); // 30 days
+        assertEquals(2592000L, state.getUptime());
     }
 }
