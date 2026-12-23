@@ -6,13 +6,15 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @Setter
 @EqualsAndHashCode
 @Getter
 @AllArgsConstructor
 public class RsuSnmpCredentials {
+    @ToString.Include
     private int rsu_id;
+    @ToString.Include
     private String ipv4_address;
     private String username;
     private String password;
