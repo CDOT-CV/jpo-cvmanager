@@ -41,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 import us.dot.its.jpo.ode.api.models.SimplePosition;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.devices.management.ModifyRsuAllowedSelections;
 import us.dot.its.jpo.ode.api.models.devices.management.RsuPatch;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
@@ -83,6 +84,15 @@ class RsuControllerTest {
         sampleOrganization.setName("TestOrg");
     }
 
+    @Test
+    void returnsOptionSummaryForRequestedOrganization() {
+        RsuOptionSummary summary = new RsuOptionSummary("Enabled", "Mixed");
+        when(permissionService.getOrganizationById(1)).thenReturn(sampleOrganization);
+        when(rsuManagementService.getOptionSummary(sampleOrganization)).thenReturn(summary);
+
+        assertEquals(summary, rsuController.getOptionSummary(1));
+    }
+
     @Nested
     @DisplayName("Tests for getAllRsus endpoint")
     class GetAllRsusTests {
@@ -90,6 +100,7 @@ class RsuControllerTest {
         void testGetAllRsus_Success() {
             String search = "Search Term";
             Pageable pageable = PageRequest.of(0, 100);
+            Pageable expectedMappedPageable = PageRequest.of(0, 100, Sort.by("id"));
 
             RsuInfoDto rsu1 = new RsuInfoDto(
                     null,
@@ -130,7 +141,7 @@ class RsuControllerTest {
             List<RsuInfoDto> rsuList = Arrays.asList(rsu1, rsu2);
             Page<RsuInfoDto> rsuPage = new PageImpl<>(rsuList, pageable, 2);
 
-            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, pageable)).thenReturn(rsuPage);
+            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, expectedMappedPageable)).thenReturn(rsuPage);
             when(permissionService.getOrganizationById(sampleOrganization.getId())).thenReturn(sampleOrganization);
 
             Page<RsuInfoDto> result = rsuController.getAllRsus(sampleOrganization.getId(), search, pageable);
@@ -141,7 +152,7 @@ class RsuControllerTest {
             assertEquals("192.168.1.100", result.getContent().get(0).getIpv4Address());
             assertEquals("192.168.1.101", result.getContent().get(1).getIpv4Address());
 
-            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, pageable);
+            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, expectedMappedPageable);
         }
 
         @Test
@@ -149,7 +160,7 @@ class RsuControllerTest {
             String search = "";
             Pageable pageable = PageRequest.of(0, 100, Sort.by(Sort.Direction.ASC, "tim_deposit"));
             Pageable expectedMappedPageable = PageRequest.of(0, 100,
-                    Sort.by(Sort.Direction.ASC, "rsuOption.timDeposit"));
+                    Sort.by("rsuOption.timDeposit", "id"));
 
             Page<RsuInfoDto> emptyPage = new PageImpl<>(List.of(), expectedMappedPageable, 0);
 
@@ -168,7 +179,7 @@ class RsuControllerTest {
             String search = "";
             Pageable pageable = PageRequest.of(0, 100, Sort.by(Sort.Direction.ASC, "snmp_monitoring"));
             Pageable expectedMappedPageable = PageRequest.of(0, 100,
-                    Sort.by(Sort.Direction.ASC, "rsuOption.snmpMonitoring"));
+                    Sort.by("rsuOption.snmpMonitoring", "id"));
 
             Page<RsuInfoDto> emptyPage = new PageImpl<>(List.of(), expectedMappedPageable, 0);
 
@@ -186,9 +197,10 @@ class RsuControllerTest {
         void testGetAllRsus_EmptyResult() {
             String search = "Search Term";
             Pageable pageable = PageRequest.of(0, 100);
+            Pageable expectedMappedPageable = PageRequest.of(0, 100, Sort.by("id"));
             Page<RsuInfoDto> emptyPage = new PageImpl<>(List.of(), pageable, 0);
 
-            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, pageable)).thenReturn(emptyPage);
+            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, expectedMappedPageable)).thenReturn(emptyPage);
             when(permissionService.getOrganizationById(sampleOrganization.getId())).thenReturn(sampleOrganization);
 
             Page<RsuInfoDto> result = rsuController.getAllRsus(sampleOrganization.getId(), search, pageable);
@@ -197,13 +209,14 @@ class RsuControllerTest {
             assertEquals(0, result.getTotalElements());
             assertTrue(result.getContent().isEmpty());
 
-            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, pageable);
+            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, expectedMappedPageable);
         }
 
         @Test
         void testGetAllRsus_WithCustomPageSize() {
             String search = "Search Term";
             Pageable pageable = PageRequest.of(0, 50);
+            Pageable expectedMappedPageable = PageRequest.of(0, 50, Sort.by("id"));
 
             RsuInfoDto rsu1 = new RsuInfoDto(
                     null,
@@ -225,7 +238,7 @@ class RsuControllerTest {
 
             Page<RsuInfoDto> rsuPage = new PageImpl<>(List.of(rsu1), pageable, 1);
 
-            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, pageable)).thenReturn(rsuPage);
+            when(rsuManagementService.getAllRsuInfo(sampleOrganization, search, expectedMappedPageable)).thenReturn(rsuPage);
             when(permissionService.getOrganizationById(sampleOrganization.getId())).thenReturn(sampleOrganization);
 
             Page<RsuInfoDto> result = rsuController.getAllRsus(sampleOrganization.getId(), search, pageable);
@@ -234,7 +247,7 @@ class RsuControllerTest {
             assertEquals(1, result.getTotalElements());
             assertEquals(50, result.getPageable().getPageSize());
 
-            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, pageable);
+            verify(rsuManagementService).getAllRsuInfo(sampleOrganization, search, expectedMappedPageable);
         }
     }
 

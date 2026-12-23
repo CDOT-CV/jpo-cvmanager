@@ -30,7 +30,9 @@ import us.dot.its.jpo.ode.api.models.postgres.projections.RsuOnlineStatusProject
 import us.dot.its.jpo.ode.api.models.postgres.tables.Manufacturer;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Ping;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
+import us.dot.its.jpo.ode.api.models.postgres.tables.RsuOption;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuCredential;
 import us.dot.its.jpo.ode.api.models.postgres.tables.RsuModel;
 import us.dot.its.jpo.ode.api.models.postgres.tables.SnmpCredential;
@@ -90,6 +92,24 @@ class RsuRepositoryTest {
         rsuModelRepository.deleteAll();
         manufacturerRepository.deleteAll();
         organizationRepository.deleteAll();
+    }
+
+    @Test
+    void summarizesOptionsBeyondFirstHundredWithinOrganization() throws Exception {
+        Organization org = organizationRepository.save(fixtures.createOrg(null, "Owner", "email"));
+        Organization other = organizationRepository.save(fixtures.createOrg(null, "Other", "email"));
+        RsuGraph graph = saveSharedGraph(org);
+        assertEquals(new RsuOptionSummary("Disabled", "Disabled"), rsuRepository.summarizeOptions(org));
+        saveRsu(graph, other, "10.0.1.1");
+        for (int i = 1; i <= 101; i++) {
+            RsuOption option = new RsuOption();
+            option.setRsu(saveRsu(graph, org, "10.0.0." + i));
+            option.setTimDeposit(i <= 100);
+            option.setSnmpMonitoring(true);
+            entityManager.persist(option);
+        }
+        assertEquals(new RsuOptionSummary("Mixed", "Enabled"), rsuRepository.summarizeOptions(org));
+        assertEquals(new RsuOptionSummary("Mixed", "Mixed"), rsuRepository.summarizeOptions(other));
     }
 
     @Test

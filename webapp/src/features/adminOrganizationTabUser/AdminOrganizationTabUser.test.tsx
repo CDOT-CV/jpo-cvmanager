@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   tableProps: { current: null as any },
   patch: vi.fn(),
   getUserOrgs: vi.fn(),
+  getUsers: vi.fn(),
   dispatch: vi.fn(),
   confirmAlert: vi.fn(),
   loadingGlobal: { value: false },
@@ -30,7 +31,8 @@ vi.mock('react-redux', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-redux')>()),
   useDispatch: () => mocks.dispatch,
 }))
-vi.mock('../../components/AdminTable', () => ({
+vi.mock('../../components/AdminTable', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/AdminTable')>()),
   default: (props: any) => {
     mocks.tableProps.current = props
     return <div data-testid="admin-table" />
@@ -67,6 +69,7 @@ vi.mock('../api/userApiSlice', async (importOriginal) => ({
     },
   }),
   useGetUserAllowedSelectionsQuery: () => ({ currentData: { roles: ['user', 'operator', 'admin'] } }),
+  useLazyGetUsersQuery: () => [mocks.getUsers],
 }))
 
 const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) })
@@ -111,6 +114,21 @@ describe('AdminOrganizationTabUser', () => {
     mocks.authEmail.value = 'me@test.com'
     mocks.patch.mockReturnValue(ok())
     mocks.getUserOrgs.mockReturnValue(orgsResult(2))
+    mocks.getUsers.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          content: [
+            {
+              email: 'me@test.com',
+              first_name: 'Me',
+              last_name: 'X',
+              organizations: [{ organization: 1, role: 'ADMIN' }],
+            },
+            { email: 'b@test.com', first_name: 'B', last_name: 'B', organizations: [] },
+          ],
+          totalElements: 2,
+        }),
+    })
     vi.spyOn(window, 'alert').mockImplementation(() => {})
   })
 
@@ -125,11 +143,15 @@ describe('AdminOrganizationTabUser', () => {
     expect(screen.queryByTestId('admin-table')).toBeNull()
   })
 
-  it('maps roles to lowercase and falls back to empty string', () => {
+  it('maps roles to lowercase and falls back to empty string', async () => {
     renderComponent()
-    const data = mocks.tableProps.current.data
-    console.error('ERROR: data', data)
-    expect(data.map((d: any) => d.role)).toEqual(['admin', ''])
+    const result = await mocks.tableProps.current.handleQueryChange({
+      page: 0,
+      pageSize: 20,
+      search: '',
+      orderByCollection: [],
+    })
+    expect(result.data.map((d: any) => d.role)).toEqual(['admin', ''])
   })
 
   describe('delete confirmation dialogs', () => {
