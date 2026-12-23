@@ -156,9 +156,9 @@
             <artifactId>kafka-streams</artifactId>
         </dependency>
         <dependency>
-			<groupId>org.snmp4j</groupId>
-			<artifactId>snmp4j</artifactId>
-			<version>3.9.3</version>
+			<groupId>usdot.jpo.ode</groupId>
+			<artifactId>jpo-snmp</artifactId>
+			<version>1.0.0-alpha1</version>
 		</dependency>
         <dependency>
 			<groupId>org.postgresql</groupId>
@@ -240,7 +240,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
                 <configuration>
-                    <enableProcessChecker>all</enableProcessChecker>
+                    <enableProcessChecker>ping</enableProcessChecker>
                     <shutdown>exit</shutdown>
                     <!-- Prevent JDK 21 warnings related to Mockito during tests. -->
                     <!-- See:  https://github.com/mockito/mockito/issues/3037 -->
