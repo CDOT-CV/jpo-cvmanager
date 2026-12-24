@@ -9,15 +9,30 @@
 # docs/cve-scanning.md).
 # Comments list severity, fixed version(s) and affected scan targets.
 vulnerabilities:
-  # CRITICAL; fixed in 7.3.8; webapp-builder, repository
-  - id: CVE-2026-140097
-    purls: ['pkg:npm/vite']
+  # CRITICAL; fixed in 4.2.2, 4.3.1; intersection-api, rsu-status-monitor
+  - id: CVE-2026-110985
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
     statement: >-
-      The vite upgrade is out of scope for the webapp image OS package fixes and is
-      deferred to the webapp npm CVE task. The flaw only affects a network-exposed Vite
-      dev server. Vite is a build-only dependency: the deployed webapp image serves static
-      files with nginx and does not contain it. Local dev servers (npm start) bind to
-      0.0.0.0 by default and stay exposed, so run them with HOST=localhost until the fix
-      lands. Remove this entry after bumping vite to 7.3.8 in webapp/package-lock.json.
-      Owner: @pmonington.
+      Affects brokers that validate SASL/OAUTHBEARER tokens. These services are Kafka
+      clients and do not configure OAUTHBEARER. Spring Boot 4.0.x manages Kafka 4.1.2, so
+      the fix is a kafka.version override that needs its own compatibility testing. Remove
+      this entry after both services use kafka-clients 4.2.2. Owner: @pmonington.
+    expired_at: 2027-01-31
+  # CRITICAL; fixed in 4.2.2, 4.3.2; intersection-api, rsu-status-monitor
+  - id: CVE-2026-111108
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
+    statement: >-
+      Lets a crafted request exhaust a Kafka broker's memory. These services are Kafka
+      clients and do not run a broker. Spring Boot 4.0.x manages Kafka 4.1.2, so the fix is
+      a kafka.version override that needs its own compatibility testing. Remove this entry
+      after both services use kafka-clients 4.2.2. Owner: @pmonington.
+    expired_at: 2027-01-31
+  # CRITICAL; fixed in 4.2.2, 4.3.2; intersection-api, rsu-status-monitor
+  - id: CVE-2026-111115
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
+    statement: >-
+      Lets a crafted request exhaust a Kafka broker's memory. These services are Kafka
+      clients and do not run a broker. Spring Boot 4.0.x manages Kafka 4.1.2, so the fix is
+      a kafka.version override that needs its own compatibility testing. Remove this entry
+      after both services use kafka-clients 4.2.2. Owner: @pmonington.
     expired_at: 2027-01-31
