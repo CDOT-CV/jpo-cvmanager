@@ -33,7 +33,7 @@ This section is brief - for more detailed instructions, please see [Getting Star
 
 ### Requirements
 
-- Docker and Docker Compose installed on your machine
+- Docker and Docker Compose 2.24.4 or newer. The Compose files use `!override` to keep RSU provisioning opt-in.
 
 ### Steps
 
