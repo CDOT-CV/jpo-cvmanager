@@ -8,4 +8,31 @@
 # The gate currently blocks on CRITICAL only; HIGH will be added later (see
 # docs/cve-scanning.md).
 # Comments list severity, fixed version(s) and affected scan targets.
-vulnerabilities: []
+vulnerabilities:
+  # CRITICAL; fixed in 4.2.2, 4.3.1; intersection-api, rsu-status-monitor
+  - id: CVE-2026-110985
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
+    statement: >-
+      Affects brokers that validate SASL/OAUTHBEARER tokens. These services are Kafka
+      clients and do not configure OAUTHBEARER. Spring Boot 4.0.x manages Kafka 4.1.2, so
+      the fix is a kafka.version override that needs its own compatibility testing. Remove
+      this entry after both services use kafka-clients 4.2.2. Owner: @pmonington.
+    expired_at: 2027-01-31
+  # CRITICAL; fixed in 4.2.2, 4.3.2; intersection-api, rsu-status-monitor
+  - id: CVE-2026-111108
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
+    statement: >-
+      Lets a crafted request exhaust a Kafka broker's memory. These services are Kafka
+      clients and do not run a broker. Spring Boot 4.0.x manages Kafka 4.1.2, so the fix is
+      a kafka.version override that needs its own compatibility testing. Remove this entry
+      after both services use kafka-clients 4.2.2. Owner: @pmonington.
+    expired_at: 2027-01-31
+  # CRITICAL; fixed in 4.2.2, 4.3.2; intersection-api, rsu-status-monitor
+  - id: CVE-2026-111115
+    purls: ['pkg:maven/org.apache.kafka/kafka-clients']
+    statement: >-
+      Lets a crafted request exhaust a Kafka broker's memory. These services are Kafka
+      clients and do not run a broker. Spring Boot 4.0.x manages Kafka 4.1.2, so the fix is
+      a kafka.version override that needs its own compatibility testing. Remove this entry
+      after both services use kafka-clients 4.2.2. Owner: @pmonington.
+    expired_at: 2027-01-31
