@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import us.dot.its.jpo.ode.api.accessors.rsuState.RsuStateRepositoryImpl;
+import us.dot.its.jpo.ode.api.accessors.rsu_state.RsuStateRepositoryImpl;
 import us.dot.its.jpo.ode.api.controllers.data.RsuStatusController;
 
 @Testcontainers(disabledWithoutDocker = true)
