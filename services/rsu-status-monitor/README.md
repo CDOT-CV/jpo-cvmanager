@@ -11,6 +11,8 @@ the next cycle.
 - The `rsu.snmp.poll` metric tracks results by operation and outcome. Operational metrics use
   the `operational_metrics` label. SNMP failures
   are logged with the RSU ID, task status, and failure category.
+- The `rsu.kafka.delivery` metric counts successful and failed status sends
+  separately from the SNMP poll outcome.
 
 ## Polling settings
 
@@ -22,6 +24,33 @@ the next cycle.
 | `RSU_STATUS_MONITOR_SNMP_CONCURRENCY` | `24` | Maximum SNMP tasks running at once |
 | `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
 | `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
+
+## Local Compose setup
+
+Set these values in the local `.env` before starting the stack.
+
+```dotenv
+ENABLE_RSU_STATUS_MONITOR_FEATURES=true
+KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+PG_DB_HOST=cvmanager_postgres:5432
+CONNECT_URL=http://kafka-connect:8083
+```
+
+Start the local dependencies and provision the monitor's topic and MongoDB sink.
+The stock connector setup does not pass the RSU monitor flag into the container,
+so pass it to the one-off setup command.
+
+```sh
+docker compose --profile kafka_full --profile mongo_full up -d kafka mongo-setup
+docker compose --profile kafka_full run --rm -e KAFKA_TOPIC_CREATE_RSUSTATUSMONITOR=true kafka-setup
+docker compose --profile kafka_full --profile mongo_full --profile kafka_connect_standalone up -d kafka-connect
+docker compose --profile kafka_connect_standalone run --rm -e CONNECT_CREATE_RSUSTATUSMONITOR=true kafka-connect-setup
+docker compose --profile basic --profile intersection --profile rsu_status_monitor --profile webapp up -d --build cvmanager_api intersection_api rsu_status_monitor cvmanager_webapp
+```
+
+The webapp flag is applied at build time. Register an NTCIP 1218 RSU with valid
+SNMPv3 credentials in CV Manager. After the first poll, the **RSU Status** action
+in the admin RSU table can display the readings.
 
 ## Build and verify
 
