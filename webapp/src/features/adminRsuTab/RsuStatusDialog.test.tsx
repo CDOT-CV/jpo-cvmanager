@@ -6,7 +6,7 @@ import { Provider } from 'react-redux'
 import { setupStore } from '../../store'
 import { testTheme } from '../../styles'
 import { replaceChaoticIds } from '../../utils/test-utils'
-import RsuStatusDialog from './RsuStatusDialog'
+import RsuStatusDialog, { getChartExtent } from './RsuStatusDialog'
 
 beforeAll(() => {
   // jsdom doesn't implement ResizeObserver, which recharts' ResponsiveContainer requires
@@ -24,6 +24,17 @@ beforeAll(() => {
 afterAll(() => {
   // Restore the Date object to its original behavior
   vi.useRealTimers()
+})
+
+it('computes chart bounds for a long history without spreading the samples into function arguments', () => {
+  const count = 150_000
+  const points = Array.from({ length: count }, (_, index) => ({
+    time: (count - index) * 300_000,
+    value: index - 1,
+  }))
+
+  expect(getChartExtent(points, 'time')).toEqual([300_000, count * 300_000])
+  expect(getChartExtent(points, 'value')).toEqual([-1, count - 2])
 })
 
 it('should take a snapshot', () => {

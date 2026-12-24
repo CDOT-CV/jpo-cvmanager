@@ -32,6 +32,20 @@ type RsuStatusDialogProps = {
   token: string
 }
 
+type ChartPoint = { time: number; value: number }
+
+export const getChartExtent = (points: ChartPoint[], field: keyof ChartPoint) => {
+  let minimum = Infinity
+  let maximum = -Infinity
+
+  for (const point of points) {
+    minimum = Math.min(minimum, point[field])
+    maximum = Math.max(maximum, point[field])
+  }
+
+  return [minimum, maximum]
+}
+
 const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp, token }) => {
   const [latestRsuState, setLatestRsuState] = useState<RsuState | null>(null)
   const [historicalData, setHistoricalData] = useState<RsuState[] | null>(null)
@@ -122,8 +136,9 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
     if (temperatureData.length === 0) {
       return [0, 0] // Default domain when no data is available
     }
-    const minimum = Math.floor(Math.min(...temperatureData.map((d) => d.value)) / 5) * 5
-    const maximum = Math.ceil(Math.max(...temperatureData.map((d) => d.value)) / 5) * 5
+    const [lowest, highest] = getChartExtent(temperatureData, 'value')
+    const minimum = Math.floor(lowest / 5) * 5
+    const maximum = Math.ceil(highest / 5) * 5
     return minimum === maximum ? [minimum - 5, maximum + 5] : [minimum, maximum]
   }, [temperatureData])
 
@@ -131,18 +146,17 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
     if (uptimeData.length === 0) {
       return [0, 0] // Default domain when no data is available
     }
-    return [
-      Math.round(Math.min(...uptimeData.map((d) => d.value)) - 1),
-      Math.round(Math.max(...uptimeData.map((d) => d.value)) + 1),
-    ]
+    const [minimum, maximum] = getChartExtent(uptimeData, 'value')
+    return [Math.round(minimum - 1), Math.round(maximum + 1)]
   }, [uptimeData])
 
   const timeDomain = useMemo(() => {
-    const times = [...temperatureData, ...uptimeData].map(({ time }) => time)
-    if (times.length === 0) return [0, 0]
+    if (temperatureData.length === 0 && uptimeData.length === 0) return [0, 0]
 
-    const first = Math.min(...times)
-    const last = Math.max(...times)
+    const [firstTemperature, lastTemperature] = getChartExtent(temperatureData, 'time')
+    const [firstUptime, lastUptime] = getChartExtent(uptimeData, 'time')
+    const first = Math.min(firstTemperature, firstUptime)
+    const last = Math.max(lastTemperature, lastUptime)
     // Pad the time axis when only one sample is available.
     return first === last ? [first - 60_000, last + 60_000] : [first, last]
   }, [temperatureData, uptimeData])
