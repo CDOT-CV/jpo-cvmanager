@@ -357,6 +357,11 @@ In addition to the groups defined in the table below, each service may also be a
 
 While `kafka`, `kafka-setup`, `mongo`, `mongo-setup`, and `kafka-connect` are not included in the table above, they are required for the intersection API to run. These services are provided by the jpo-utils repository. To enable these services, you must include the `kafka_full`, `mongo_full`, and `kafka_connect_standalone` profiles.
 
+Add the `rsu_status_monitor` profile to the regular stack to collect NTCIP 1218
+operational metrics. Compose provisions the monitor's Kafka topic and MongoDB
+sink during startup. See the [RSU Status Monitor setup](services/rsu-status-monitor/README.md#local-compose-setup)
+for the webapp feature flag and RSU inventory requirements.
+
 ### Debugging
 
 Note that it is recommended to work with the Python API from a [virtual environment](https://docs.python.org/3/library/venv.html).

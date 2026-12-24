@@ -27,30 +27,18 @@ the next cycle.
 
 ## Local Compose setup
 
-Set these values in the local `.env` before starting the stack.
-
-```dotenv
-ENABLE_RSU_STATUS_MONITOR_FEATURES=true
-KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-PG_DB_HOST=cvmanager_postgres:5432
-CONNECT_URL=http://kafka-connect:8083
-```
-
-Start the local dependencies and provision the monitor's topic and MongoDB sink.
-The stock connector setup does not pass the RSU monitor flag into the container,
-so pass it to the one-off setup command.
+With the regular CV Manager profiles active, add `rsu_status_monitor` to
+`COMPOSE_PROFILES` or enable it on startup. Compose provisions the Kafka topic
+and MongoDB sink before starting the monitor.
 
 ```sh
-docker compose --profile kafka_full --profile mongo_full up -d kafka mongo-setup
-docker compose --profile kafka_full run --rm -e KAFKA_TOPIC_CREATE_RSUSTATUSMONITOR=true kafka-setup
-docker compose --profile kafka_full --profile mongo_full --profile kafka_connect_standalone up -d kafka-connect
-docker compose --profile kafka_connect_standalone run --rm -e CONNECT_CREATE_RSUSTATUSMONITOR=true kafka-connect-setup
-docker compose --profile basic --profile intersection --profile rsu_status_monitor --profile webapp up -d --build cvmanager_api intersection_api rsu_status_monitor cvmanager_webapp
+docker compose --profile rsu_status_monitor up -d --build
 ```
 
-The webapp flag is applied at build time. Register an NTCIP 1218 RSU with valid
-SNMPv3 credentials in CV Manager. After the first poll, the **RSU Status** action
-in the admin RSU table can display the readings.
+For the charts, set `ENABLE_RSU_STATUS_MONITOR_FEATURES=true` in the local
+`.env` before building the webapp. Register an NTCIP 1218 RSU with valid SNMPv3
+credentials in CV Manager. After the first poll, the **RSU Status** action in the
+admin RSU table can display the readings.
 
 ## Build and verify
 
