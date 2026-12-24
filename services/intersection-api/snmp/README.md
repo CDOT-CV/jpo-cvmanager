@@ -100,12 +100,16 @@ if (result.status() == SnmpTaskResult.Status.SUCCEEDED) {
 }
 ```
 
-The recipe walks the application-certificate request and expiration columns. It
-sums the renewal windows and substitutes the lowest-index row's remaining hours
-for that row's window. The result is a UTC estimate rounded down to the hour.
-`AT_LEAST` identifies the device's 254-hour-or-longer response. `EXPIRED` (255)
-and `NO_DATA` (both columns empty) have no estimated timestamp. A failed walk
-or inconsistent row sets produce a task failure.
+The recipe estimates when the RSU will exhaust its provisioned SCMS signing
+certificates and need to replenish them. It assumes consecutive one-week
+certificates in row-index order. It uses the lowest-index unexpired row's
+remaining hours and adds 168 hours for each later unexpired row. The
+`rsuSecAppCertReq` setting controls when to request a renewal, so changing it
+does not change the estimate. The result is rounded down to the UTC hour.
+`AT_LEAST` means the first unexpired row reported 254 hours or longer. `EXPIRED`
+means every row reported 255, and `NO_DATA` means the walk returned no rows.
+These last two statuses have no estimated timestamp. A failed walk or malformed
+row produces a task failure.
 
 ## Read status values
 

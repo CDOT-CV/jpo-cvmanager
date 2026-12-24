@@ -23,24 +23,28 @@ class Ntcip1218SecurityTasksTest {
 
     @ParameterizedTest
     @CsvSource({
-            "119, ESTIMATED, 2024-02-11T11:00:00Z",
-            "0, ESTIMATED, 2024-02-06T12:00:00Z",
-            "254, AT_LEAST, 2024-02-17T02:00:00Z",
-            "255, EXPIRED,"
+            "119, 254, ESTIMATED, 2024-02-11T11:00:00Z",
+            "119,   5, ESTIMATED, 2024-02-11T11:00:00Z",
+            "255, 119, ESTIMATED, 2024-02-04T11:00:00Z",
+            "  0, 255, ESTIMATED, 2024-01-30T12:00:00Z",
+            "254, 254, AT_LEAST,  2024-02-17T02:00:00Z",
+            "255, 254, AT_LEAST,  2024-02-10T02:00:00Z",
+            "255, 255, EXPIRED,"
     })
-    void returnsTypedExpirationFromTwoReadOnlyWalks(int firstHours, SecurityExpiration.Status status, String estimate)
-            throws InterruptedException {
+    void estimatesSigningCoverageWithOneWeekPerQueuedCertificate(int firstHours, int secondHours,
+            SecurityExpiration.Status status,
+            String estimate) throws InterruptedException {
         var agent = new Agent();
-        agent.data.put(REQUEST.append(2), new SnmpValue.IntegerValue(120));
-        agent.data.put(REQUEST.append(10), new SnmpValue.IntegerValue(168));
+        agent.data.put(REQUEST.append(10), new SnmpValue.IntegerValue(48));
         agent.data.put(EXPIRATION.append(2), new SnmpValue.IntegerValue(firstHours));
-        agent.data.put(EXPIRATION.append(10), new SnmpValue.IntegerValue(254));
+        agent.data.put(EXPIRATION.append(10), new SnmpValue.IntegerValue(secondHours));
+        agent.data.put(EXPIRATION.append(11), new SnmpValue.IntegerValue(255));
 
         var result = run(agent);
 
         assertEquals(SnmpTaskResult.Status.SUCCEEDED, result.status());
         assertEquals(SnmpTaskResult.WriteState.NOT_SUBMITTED, result.writeState());
-        assertEquals(2, result.steps().getFirst().commands().size());
+        assertEquals(1, result.steps().getFirst().commands().size());
         assertTrue(agent.writes.isEmpty());
         assertEquals(new SecurityExpiration(status, Optional.ofNullable(estimate).map(Instant::parse)),
                 tasks.expiration(result));
@@ -51,26 +55,40 @@ class Ntcip1218SecurityTasksTest {
                 tasks.expiration(run(new Agent())));
     }
 
-    @Test void rejectsInconsistentColumns() throws InterruptedException {
+    @Test void rejectsOutOfRangeExpirationEvenWhenAnotherRowIsValid() throws InterruptedException {
         var agent = new Agent();
-        agent.data.put(REQUEST.append(1), new SnmpValue.IntegerValue(168));
+        agent.data.put(EXPIRATION.append(1), new SnmpValue.IntegerValue(119));
+        agent.data.put(EXPIRATION.append(2), new SnmpValue.IntegerValue(256));
+
         var result = run(agent);
+
         assertEquals(SnmpTaskResult.Status.FAILED, result.status());
         assertEquals(SnmpException.Kind.INVALID_OUTPUT, result.failure().kind());
         assertThrows(IllegalStateException.class, () -> tasks.expiration(result));
     }
 
-    @Test void preservesFailureFromTheSecondWalk() throws InterruptedException {
+    @Test void preservesWalkFailure() throws InterruptedException {
         var agent = new Agent() {
             @Override public List<SnmpBinding> walk(SnmpTarget target, SnmpOid root) {
-                if (root.equals(EXPIRATION)) throw new SnmpException(SnmpException.Kind.AUTHENTICATION, false);
-                return super.walk(target, root);
+                throw new SnmpException(SnmpException.Kind.AUTHENTICATION, false);
             }
         };
         var result = run(agent);
         assertEquals(SnmpTaskResult.Status.FAILED, result.status());
         assertEquals(SnmpException.Kind.AUTHENTICATION, result.failure().kind());
         assertThrows(IllegalStateException.class, () -> tasks.expiration(result));
+    }
+
+    @Test void countsQueuedCoverageAfterAnExpiredFirstRowWithoutRequestSettings() throws InterruptedException {
+        var agent = new Agent();
+        agent.data.put(EXPIRATION.append(1), new SnmpValue.IntegerValue(255));
+        agent.data.put(EXPIRATION.append(2), new SnmpValue.IntegerValue(119));
+        agent.data.put(EXPIRATION.append(3), new SnmpValue.IntegerValue(254));
+
+        var result = run(agent);
+
+        assertEquals(new SecurityExpiration(SecurityExpiration.Status.ESTIMATED,
+                Optional.of(Instant.parse("2024-02-11T11:00:00Z"))), tasks.expiration(result));
     }
 
     private SnmpTaskResult run(Agent agent) throws InterruptedException {

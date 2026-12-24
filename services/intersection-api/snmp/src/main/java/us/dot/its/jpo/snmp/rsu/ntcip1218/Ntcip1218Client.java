@@ -28,6 +28,7 @@ import static us.dot.its.jpo.snmp.client.SnmpException.Kind.*;
 public final class Ntcip1218Client {
     private static final Logger log = LoggerFactory.getLogger(Ntcip1218Client.class);
     private static final String ROOT = "1.3.6.1.4.1.1206.4.2.18.";
+    private static final long SCMS_CERTIFICATE_HOURS = 7 * 24L;
     private static final EndpointLocks LOCKS = new EndpointLocks();
     private final SnmpClient client;
     private final Clock clock;
@@ -373,28 +374,29 @@ public final class Ntcip1218Client {
     public Map<Integer, Integer> readCertificateRequestHours(Ntcip1218Device device) { return hours(device, "8.10.1.5", 65535); }
 
     /**
-     * Reads the application-certificate columns and calculates an hour-granularity UTC estimate
-     * using the CV Manager renewal-window calculation.
-     * @throws SnmpException if either read fails or the columns contain inconsistent rows
+     * Estimates when the RSU will exhaust its provisioned SCMS signing certificates at UTC hour precision.
+     * Assumes the non-expired rows represent consecutive one-week certificates in row-index order.
+     * @throws SnmpException if the walk fails or a certificate expiration row is malformed
      */
     public SecurityExpiration readSecurityExpiration(Ntcip1218Device device) {
         return exclusive(device, "SECURITY_EXPIRATION_READ", false, trace -> {
-            trace.step("read_certificate_request_hours");
-            var requestHours = readCertificateRequestHours(device);
             trace.step("read_certificate_expiration_hours");
             var expirationHours = readCertificateExpirationHours(device);
-            if (!requestHours.keySet().equals(expirationHours.keySet())) throw new SnmpException(INVALID_OUTPUT, false);
             if (expirationHours.isEmpty()) {
                 return new SecurityExpiration(SecurityExpiration.Status.NO_DATA, Optional.empty());
             }
 
-            int firstRow = expirationHours.keySet().stream().min(Integer::compareTo).orElseThrow();
-            int remaining = expirationHours.get(firstRow);
-            if (remaining == 255) return new SecurityExpiration(SecurityExpiration.Status.EXPIRED, Optional.empty());
+            var unexpiredRows = expirationHours.keySet().stream()
+                    .filter(row -> expirationHours.get(row) != 255)
+                    .sorted()
+                    .toList();
+            if (unexpiredRows.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.EXPIRED, Optional.empty());
+            }
 
-            // Replace the first row's full renewal window with its remaining hours.
-            long hours = requestHours.values().stream().mapToLong(Integer::longValue).sum()
-                    - requestHours.get(firstRow) + remaining;
+            int remaining = expirationHours.get(unexpiredRows.getFirst());
+            // Each subsequent provisioned certificate adds a full week of signing coverage.
+            long hours = remaining + (unexpiredRows.size() - 1) * SCMS_CERTIFICATE_HOURS;
             var estimate = clock.instant().plus(hours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
             var status = remaining == 254 ? SecurityExpiration.Status.AT_LEAST : SecurityExpiration.Status.ESTIMATED;
             return new SecurityExpiration(status, Optional.of(estimate));
