@@ -28,6 +28,7 @@ import static us.dot.its.jpo.snmp.client.SnmpException.Kind.*;
 public final class Ntcip1218Client {
     private static final Logger log = LoggerFactory.getLogger(Ntcip1218Client.class);
     private static final String ROOT = "1.3.6.1.4.1.1206.4.2.18.";
+    private static final long SCMS_CERTIFICATE_HOURS = 7 * 24L;
     private static final EndpointLocks LOCKS = new EndpointLocks();
     private final SnmpClient client;
     private final Clock clock;
@@ -35,7 +36,7 @@ public final class Ntcip1218Client {
     /**
      * Borrows a generic client; this helper does not close it or own its transports.
      * @param client shared client for direct calls, or the current task's scoped client
-     * @param clock clock used for UTC forwarding schedules
+     * @param clock clock used for UTC forwarding schedules and certificate expiration estimates
      */
     public Ntcip1218Client(SnmpClient client, Clock clock) {
         this.client = Objects.requireNonNull(client);
@@ -371,6 +372,36 @@ public final class Ntcip1218Client {
      * @return immutable row-index/lead-time map
      */
     public Map<Integer, Integer> readCertificateRequestHours(Ntcip1218Device device) { return hours(device, "8.10.1.5", 65535); }
+
+    /**
+     * Estimates when the RSU will exhaust its provisioned SCMS signing certificates at UTC hour precision.
+     * Assumes the non-expired rows represent consecutive one-week certificates in row-index order.
+     * @throws SnmpException if the walk fails or a certificate expiration row is malformed
+     */
+    public SecurityExpiration readSecurityExpiration(Ntcip1218Device device) {
+        return exclusive(device, "SECURITY_EXPIRATION_READ", false, trace -> {
+            trace.step("read_certificate_expiration_hours");
+            var expirationHours = readCertificateExpirationHours(device);
+            if (expirationHours.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.NO_DATA, Optional.empty());
+            }
+
+            var unexpiredRows = expirationHours.keySet().stream()
+                    .filter(row -> expirationHours.get(row) != 255)
+                    .sorted()
+                    .toList();
+            if (unexpiredRows.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.EXPIRED, Optional.empty());
+            }
+
+            int remaining = expirationHours.get(unexpiredRows.getFirst());
+            // Each subsequent provisioned certificate adds a full week of signing coverage.
+            long hours = remaining + (unexpiredRows.size() - 1) * SCMS_CERTIFICATE_HOURS;
+            var estimate = clock.instant().plus(hours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+            var status = remaining == 254 ? SecurityExpiration.Status.AT_LEAST : SecurityExpiration.Status.ESTIMATED;
+            return new SecurityExpiration(status, Optional.of(estimate));
+        });
+    }
 
     private Map<Integer, Integer> hours(Ntcip1218Device device, String suffix, int maximum) {
         SnmpOid root = new SnmpOid(ROOT + suffix);
