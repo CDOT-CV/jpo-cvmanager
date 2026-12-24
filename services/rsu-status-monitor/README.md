@@ -1,44 +1,56 @@
 # RSU Status Monitor
 
-## Overview
+The Spring service reads the CV Manager RSU inventory from PostgreSQL and polls
+NTCIP 1218 devices over SNMPv3 using the shared `jpo-snmp` client and task executor.
+A polling cycle submits bounded batches and waits for their results before scheduling
+the next cycle.
 
-The RSU Status Monitor is a service designed to track and report the operational status of Roadside Units (RSUs) within a connected vehicle environment. It collects status data, performs health checks, and provides alerts for any detected issues.
+- Operational metrics reads request uptime, internal temperature, and operating mode in one GET.
+  The service publishes usable measurements to the existing Kafka status topic, with
+  nulls for missing measurements. It skips publication when no measurement is usable.
+  Status records carry a schema version so CV Manager can distinguish a valid
+  `-1 °C` reading from the missing-temperature sentinel in older records.
+- The `rsu.snmp.poll` metric tracks results by operation and outcome. Operational metrics use
+  the `operational_metrics` label. SNMP failures
+  are logged with the RSU ID, task status, and failure category.
+- The `rsu.kafka.delivery` metric counts successful and failed status sends
+  separately from the SNMP poll outcome.
 
-## Features
+## Polling settings
 
-### Core Monitoring Capabilities
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `RSU_STATUS_MONITOR_ENABLE_MONITORING` | `true` | Enable scheduled polling |
+| `INTERSECTION_API_MONITOR_INTERVAL` | `300000` | Delay in milliseconds between operational metrics cycles |
+| `RSU_STATUS_MONITOR_SNMP_PORT` | `161` | Device UDP port |
+| `RSU_STATUS_MONITOR_SNMP_CONCURRENCY` | `24` | Maximum SNMP tasks running at once |
+| `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
+| `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
 
-- **Real-time RSU Status Monitoring**: Continuously monitors all accessible Roadside Units (RSUs) in the deployment detailed by the CV Manager PostgreSQL database
-- **Scheduled Data Collection**: Configurable monitoring intervals with fixed rate execution
-- **Parallel Processing**: Utilizes a fixed thread pool (10 threads) with CompletableFuture for concurrent RSU querying
+## Local Compose setup
 
-### SNMP Integration
+With the regular CV Manager profiles active, add `rsu_status_monitor` to
+`COMPOSE_PROFILES` or enable it on startup. Compose provisions the Kafka topic
+and MongoDB sink before starting the monitor.
 
-- **SNMP v2 & v3 Support**: Communicates with RSUs using both SNMP v2c (community-based) and SNMP v3 (username/password with authentication and encryption)
-- **Security Protocols**: Implements SHA authentication and AES-128 encryption for secure SNMP v3 communications
-- **Comprehensive OID Mapping**: Supports extensive NTCIP 1218 standard Object Identifiers (OIDs) including:
-  - System status and operational modes
-  - GPS/GNSS positioning data
-  - Temperature and environmental sensors
-  - Message forwarding configurations
-  - Firmware and MIB version information
-  - Clock source and synchronization status
+```sh
+docker compose --profile rsu_status_monitor up -d --build
+```
 
-### Statistical Data Collection
+For the charts, set `ENABLE_RSU_STATUS_MONITOR_FEATURES=true` in the local
+`.env` before building the webapp. Register an NTCIP 1218 RSU with valid SNMPv3
+credentials in CV Manager. After the first poll, the **RSU Status** action in the
+admin RSU table can display the readings.
 
-The application collects and reports the following RSU statistics:
+## Build and verify
 
-- **Uptime**: Time in seconds since the RSU last rebooted (`rsuTimeSincePowerOn`)
-- **Temperature**: Internal temperature readings of the RSU hardware (`rsuIntTemp`)
-- **Mode Status**: Operational state including Operational (4), Standby (2), and Off (16) modes (`rsuModeStatus`)
-- **Timestamp**: UTC millisecond-precision timestamps for all collected data
+Run from the repository root using Java 22 and Maven. The second command requires
+access to the project's Maven packages.
 
-### Database and Event Streaming Integration
-
-- **PostgreSQL Integration**: Retrieves RSU credentials and configuration from a PostgreSQL database using JPA/Hibernate
-- **Multi-RSU Support**: Queries all RSUs with their associated SNMP credentials, intersection mappings, and protocol configurations
-- **Intersection Correlation**: Links RSU data with intersection identifiers for geographic context
-- **Kafka Producer**: Publishes RSU status updates to Kafka topics for downstream processing and analytics
+```sh
+mvn -f services/intersection-api/snmp/pom.xml install -Dmaven.test.skip=true
+mvn -f services/rsu-status-monitor/rsu-status-monitor/pom.xml clean verify
+```
 
 ## License Information
 

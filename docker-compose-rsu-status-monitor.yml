@@ -1,4 +1,48 @@
 services:
+  # Reuse the shared setup jobs while keeping RSU provisioning opt-in.
+  rsu-status-topic-setup:
+    extends:
+      file: ./jpo-utils/docker-compose-kafka.yml
+      service: kafka-setup
+    profiles: !override
+      - rsu_status_monitor
+    restart: "no"
+    environment:
+      KAFKA_TOPIC_CREATE_ODE: "false"
+      KAFKA_TOPIC_CREATE_GEOJSONCONVERTER: "false"
+      KAFKA_TOPIC_CREATE_CONFLICTMONITOR: "false"
+      KAFKA_TOPIC_CREATE_DEDUPLICATOR: "false"
+      KAFKA_TOPIC_CREATE_MECDEPOSIT: "false"
+      KAFKA_TOPIC_CREATE_INTERSECTION_API: "false"
+      KAFKA_TOPIC_CREATE_RSUSTATUSMONITOR: "true"
+
+  rsu-status-sink-setup:
+    extends:
+      file: ./jpo-utils/docker-compose-connect.yml
+      service: kafka-connect-setup
+    profiles: !override
+      - rsu_status_monitor
+    restart: "no"
+    environment:
+      CONNECT_URL: ${CONNECT_URL:-http://kafka-connect:8083}
+      CONNECT_CREATE_ODE: "false"
+      CONNECT_CREATE_GEOJSONCONVERTER: "false"
+      CONNECT_CREATE_CONFLICTMONITOR: "false"
+      CONNECT_CREATE_INTERSECTION_API: "false"
+      CONNECT_CREATE_DEDUPLICATOR: "false"
+      CONNECT_CREATE_MECDEPOSIT: "false"
+      CONNECT_CREATE_RSUSTATUSMONITOR: "true"
+      MONGO_DB_NAME: ${CM_DATABASE_NAME:-CV}
+    depends_on:
+      kafka-setup:
+        condition: service_completed_successfully
+        required: false
+      mongo-setup:
+        condition: service_completed_successfully
+        required: false
+      rsu-status-topic-setup:
+        condition: service_completed_successfully
+
   rsu_status_monitor:
     profiles:
       - rsu_status_monitor
@@ -13,20 +57,26 @@ services:
       - '8086:8080'
       - '42300:42300/udp'
     environment:
-      LOGGING_LEVEL: ${RSU_STATUS_LOGGING_LEVEL}
+      LOGGING_LEVEL: ${RSU_STATUS_LOGGING_LEVEL:-INFO}
       KAFKA_CONCURRENCY: ${KAFKA_CONCURRENCY:-1}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
-      POSTGRES_SERVER_URL: jdbc:postgresql://${PG_DB_HOST}
+      POSTGRES_SERVER_URL: jdbc:postgresql://${PG_DB_HOST:-cvmanager_postgres:5432}
       POSTGRES_DB: ${PG_DB_NAME:-postgres}
       POSTGRES_USER: ${PG_DB_USER:-postgres}
       POSTGRES_PASSWORD: ${PG_DB_PASS:-postgres}
       RSU_STATUS_MONITOR_ENABLE_MONITORING: ${RSU_STATUS_MONITOR_ENABLE_MONITORING:-true}
+      RSU_STATUS_MONITOR_SNMP_PORT: ${RSU_STATUS_MONITOR_SNMP_PORT:-161}
+      RSU_STATUS_MONITOR_SNMP_CONCURRENCY: ${RSU_STATUS_MONITOR_SNMP_CONCURRENCY:-24}
+      RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS: ${RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS:-5000}
+      RSU_STATUS_MONITOR_SNMP_RETRY: ${RSU_STATUS_MONITOR_SNMP_RETRY:-2}
       INTERSECTION_API_MONITOR_INTERVAL: ${INTERSECTION_API_MONITOR_INTERVAL:-300000}
     depends_on:
       cvmanager_postgres:
         required: false
-        condition: service_started
-      kafka-setup:
+        condition: service_healthy
+      flyway:
         required: false
-        condition: service_started
+        condition: service_completed_successfully
+      rsu-status-sink-setup:
+        condition: service_completed_successfully

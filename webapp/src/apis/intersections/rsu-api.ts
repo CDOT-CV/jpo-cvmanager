@@ -5,9 +5,9 @@ export type RsuState = {
   timestamp: number
   intersectionID: string
   rsuIP: string
-  temperature: number
-  uptime: number
-  mode: number
+  temperature: number | null
+  uptime: number | null
+  mode: number | null
 }
 
 class RsuApi {
