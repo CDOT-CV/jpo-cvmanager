@@ -73,3 +73,42 @@ it('should take a snapshot with historical data', async () => {
 
   expect(replaceChaoticIds(document.body)).toMatchSnapshot()
 })
+
+it.each([
+  { temperature: null, uptime: 3600, shown: 'Uptime', missing: 'Temperature' },
+  { temperature: 35, uptime: null, shown: 'Temperature', missing: 'Uptime' },
+])('renders only the $shown chart when $missing is missing', async ({ temperature, uptime, shown, missing }) => {
+  const reading: RsuState = {
+    timestamp: Date.parse('2025-12-05T00:00:00Z'),
+    intersectionID: '12109',
+    rsuIP: '10.0.0.180',
+    temperature,
+    uptime,
+    mode: 3,
+  }
+  vi.spyOn(RsuApi, 'getLatestRsuStatus').mockResolvedValue(reading)
+  vi.spyOn(RsuApi, 'getAggregatedRsuStatus').mockResolvedValue([reading])
+  const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 300))
+
+  try {
+    render(
+      <ThemeProvider theme={testTheme}>
+        <Provider store={setupStore({ user: { value: { authLoginData: { token: '' } } } })}>
+          <RsuStatusDialog open onClose={() => {}} rsuIp={reading.rsuIP} token="test-token" />
+        </Provider>
+      </ThemeProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    expect(await screen.findByRole('heading', { name: new RegExp(shown + ' for') })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: new RegExp(missing + ' for') })).not.toBeInTheDocument()
+    if (uptime === null) expect(screen.getByText('No RSU reboot data.')).toBeInTheDocument()
+    await waitFor(() => {
+      const marker = document.querySelector('.recharts-scatter-symbol path[fill="currentColor"]')
+      expect(marker?.getAttribute('transform')).toMatch(/translate\([\d.]+,\s*[\d.]+\)/)
+    })
+  } finally {
+    bounds.mockRestore()
+  }
+})

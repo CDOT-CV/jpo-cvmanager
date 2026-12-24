@@ -24,7 +24,7 @@ public class RsuState {
     /**
      * Internal Temperature of the RSU Unit
      */
-    public double temperature;
+    public Double temperature;
 
     /**
      * Time in seconds since the RSU unit last rebooted

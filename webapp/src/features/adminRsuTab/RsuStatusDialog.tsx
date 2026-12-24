@@ -103,15 +103,17 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
 
   const temperatureData = useMemo(
     () =>
-      historicalData?.map((data) => ({
-        time: data.timestamp,
-        value: parseFloat((data.temperature * (9 / 5) + 32).toFixed(1)),
-      })) || [],
+      historicalData?.flatMap(({ timestamp, temperature }) =>
+        temperature == null ? [] : [{ time: timestamp, value: Number((temperature * (9 / 5) + 32).toFixed(1)) }]
+      ) ?? [],
     [historicalData]
   )
 
   const uptimeData = useMemo(
-    () => historicalData?.map((data) => ({ time: data.timestamp, value: data.uptime })) || [],
+    () =>
+      historicalData?.flatMap(({ timestamp, uptime }) =>
+        uptime == null || uptime < 0 ? [] : [{ time: timestamp, value: uptime }]
+      ) ?? [],
     [historicalData]
   )
 
@@ -120,10 +122,9 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
     if (temperatureData.length === 0) {
       return [0, 0] // Default domain when no data is available
     }
-    return [
-      Math.floor(Math.min(...temperatureData.map((d) => d.value)) / 5) * 5,
-      Math.ceil(Math.max(...temperatureData.map((d) => d.value)) / 5) * 5,
-    ]
+    const minimum = Math.floor(Math.min(...temperatureData.map((d) => d.value)) / 5) * 5
+    const maximum = Math.ceil(Math.max(...temperatureData.map((d) => d.value)) / 5) * 5
+    return minimum === maximum ? [minimum - 5, maximum + 5] : [minimum, maximum]
   }, [temperatureData])
 
   const uptimeDomain = useMemo(() => {
@@ -137,11 +138,14 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
   }, [uptimeData])
 
   const timeDomain = useMemo(() => {
-    if (temperatureData.length === 0) {
-      return [0, 0] // Default domain when no data is available
-    }
-    return [Math.min(...temperatureData.map((d) => d.time)), Math.max(...temperatureData.map((d) => d.time))]
-  }, [temperatureData])
+    const times = [...temperatureData, ...uptimeData].map(({ time }) => time)
+    if (times.length === 0) return [0, 0]
+
+    const first = Math.min(...times)
+    const last = Math.max(...times)
+    // Pad the time axis when only one sample is available.
+    return first === last ? [first - 60_000, last + 60_000] : [first, last]
+  }, [temperatureData, uptimeData])
 
   // Updated formatTimestamp to include hours and minutes for X-axis
   const formatTimestamp = (unixTime: number) => {
@@ -307,7 +311,7 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
             : 'No RSU status data.'}
         </Typography>
         <Typography variant="subtitle2">
-          {latestRsuState
+          {latestRsuState?.uptime != null && latestRsuState.uptime >= 0
             ? `Last reboot: ${new Date(
                 latestRsuState.timestamp - latestRsuState.uptime * 1000
               ).toUTCString()} (${formatUptime(
@@ -366,146 +370,153 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
             </Button>
           </div>
         </div>
-        {hasGenerated && (temperatureData.length === 0 || uptimeData.length === 0) ? (
+        {hasGenerated && (temperatureData.length === 0 && uptimeData.length === 0) ? (
           <Typography variant="subtitle2">No data available for the selected time range.</Typography>
         ) : (
           showCharts && (
             <>
-              <Typography variant="h6">{formatChartTitle(chartStartDate, chartEndDate, 'Temperature')}</Typography>
-              <ResponsiveContainer width="100%" height={300}>
-                <ScatterChart margin={{ top: 10, right: 10, bottom: 20, left: 10 }}>
-                  <defs>
-                    <linearGradient id="temperatureGradient" x1="0" y1="0" x2="0" y2="1">
-                      {yellowTempTarget < temperatureDomain[1] && <stop offset={`${redOffset}`} stopColor="#ca8282" />}
-                      <stop offset={`${yellowOffset}`} stopColor="#f0e68c" />
-                      {yellowTempTarget > temperatureDomain[0] && (
-                        <stop offset={`${greenOffset}`} stopColor="#82ca9d" />
+              {temperatureData.length > 0 && (
+                <>
+                  <Typography variant="h6">{formatChartTitle(chartStartDate, chartEndDate, 'Temperature')}</Typography>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <ScatterChart margin={{ top: 10, right: 10, bottom: 20, left: 10 }}>
+                      <defs>
+                        <linearGradient id="temperatureGradient" x1="0" y1="0" x2="0" y2="1">
+                          {yellowTempTarget < temperatureDomain[1] && <stop offset={`${redOffset}`} stopColor="#ca8282" />}
+                          <stop offset={`${yellowOffset}`} stopColor="#f0e68c" />
+                          {yellowTempTarget > temperatureDomain[0] && (
+                            <stop offset={`${greenOffset}`} stopColor="#82ca9d" />
+                          )}
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="time"
+                        domain={timeDomain}
+                        name="Time"
+                        tickFormatter={formatTimestamp}
+                        type="number"
+                        label={{ value: 'Time (UTC)', position: 'insideBottom', offset: -5 }}
+                        ticks={xAxisTicks} // Use calculated ticks including start and end
+                      />
+                      <YAxis
+                        dataKey="value"
+                        domain={temperatureDomain}
+                        name="Temperature"
+                        label={{ value: 'Temperature (°F)', angle: -90, position: 'center', dx: -20 }}
+                        ticks={Array.from(
+                          { length: (temperatureDomain[1] - temperatureDomain[0]) / 5 + 1 },
+                          (_, i) => temperatureDomain[0] + i * 5
+                        )}
+                      />
+                      <Tooltip isAnimationActive={false} formatter={formatTooltip} />
+                      <Scatter
+                        data={temperatureData}
+                        line={{ stroke: 'url(#temperatureGradient)', strokeWidth: 3 }}
+                        fill={temperatureData.length === 1 ? 'currentColor' : 'transparent'}
+                        lineJointType="monotoneX"
+                      />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </>
+              )}
+              {uptimeData.length > 0 && (
+                <>
+                  <Typography variant="h6">{formatChartTitle(chartStartDate, chartEndDate, 'Uptime')}</Typography>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <ScatterChart margin={{ top: 10, right: 10, bottom: 20, left: 10 }}>
+                      <defs>
+                        <linearGradient id="uptimeGradient" x1="0" y1="0" x2="0" y2="1">
+                          {yellowUptimeTarget <= uptimeDomain[1] && (
+                            <stop offset={`${yellowUptimeOffset}`} stopColor="#f0e68c" />
+                          )}
+                          {yellowUptimeTarget >= uptimeDomain[0] && (
+                            <stop offset={`${greenUptimeOffset}`} stopColor="#82ca9d" />
+                          )}
+                          <stop offset={`${greenUptimeOffset}`} stopColor="#82ca9d" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="time"
+                        domain={timeDomain}
+                        name="Time"
+                        tickFormatter={formatTimestamp}
+                        type="number"
+                        label={{ value: 'Time (UTC)', position: 'insideBottom', offset: -5 }}
+                        ticks={xAxisTicks} // Use calculated ticks including start and end
+                      />
+                      <YAxis
+                        dataKey="value"
+                        domain={uptimeDomain}
+                        name="Uptime"
+                        label={{ value: 'Uptime', angle: -90, position: 'center', dx: -40 }}
+                        tickFormatter={(value) => formatUptime(value)}
+                        ticks={Array.from(
+                          { length: 3 },
+                          (_, i) => uptimeDomain[0] + (i * (uptimeDomain[1] - uptimeDomain[0])) / 2
+                        )}
+                        width={85}
+                      />
+                      <Tooltip isAnimationActive={false} formatter={formatTooltip} />
+                      {/* Render shaded areas for reboot zones with labels starting at the right end */}
+                      {rebootZones.map((zone, index) => (
+                        <ReferenceArea
+                          key={index}
+                          x1={zone.start}
+                          x2={zone.end}
+                          stroke="red"
+                          strokeOpacity={0.3}
+                          fill="red"
+                          fillOpacity={0.1}
+                          label={{
+                            value: zone.label,
+                            position: 'insideRight',
+                            fill: 'red',
+                            fontSize: 14,
+                            angle: 90,
+                            dy: 0,
+                            dx: 20,
+                          }}
+                        />
+                      ))}
+                      <Scatter
+                        data={uptimeData}
+                        line={{ stroke: 'url(#uptimeGradient)', strokeWidth: 3 }}
+                        fill={uptimeData.length === 1 ? 'currentColor' : 'transparent'}
+                        lineJointType="monotoneX"
+                      />
+                      {/* Conditional textbox for warning */}
+                      {yellowUptimeTarget < uptimeDomain[1] && (
+                        <foreignObject x={warningBoxX} y={warningBoxY} width={warningBoxWidth} height={warningBoxHeight}>
+                          <div
+                            style={{
+                              border: `2px solid ${
+                                window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black'
+                              }`,
+                              backgroundColor: window.matchMedia('(prefers-color-scheme: dark)').matches
+                                ? 'black'
+                                : 'white',
+                              padding: '5px',
+                              borderRadius: '5px',
+                              fontSize: '14px',
+                              fontWeight: 'bold',
+                              whiteSpace: 'pre-wrap',
+                              color: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black',
+                            }}
+                          >
+                            Yellow indicates more
+                            <br />
+                            than 90 days since
+                            <br />
+                            previous reboot.
+                          </div>
+                        </foreignObject>
                       )}
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="time"
-                    domain={timeDomain}
-                    name="Time"
-                    tickFormatter={formatTimestamp}
-                    type="number"
-                    label={{ value: 'Time (UTC)', position: 'insideBottom', offset: -5 }}
-                    ticks={xAxisTicks} // Use calculated ticks including start and end
-                  />
-                  <YAxis
-                    dataKey="value"
-                    domain={temperatureDomain}
-                    name="Temperature"
-                    label={{ value: 'Temperature (°F)', angle: -90, position: 'center', dx: -20 }}
-                    ticks={Array.from(
-                      { length: (temperatureDomain[1] - temperatureDomain[0]) / 5 + 1 },
-                      (_, i) => temperatureDomain[0] + i * 5
-                    )}
-                  />
-                  <Tooltip isAnimationActive={false} formatter={formatTooltip} />
-                  <Scatter
-                    data={temperatureData}
-                    line={{ stroke: 'url(#temperatureGradient)', strokeWidth: 3 }}
-                    fill="rgba(0, 0, 0, 0)"
-                    lineJointType="monotoneX"
-                  />
-                </ScatterChart>
-              </ResponsiveContainer>
-
-              <Typography variant="h6">{formatChartTitle(chartStartDate, chartEndDate, 'Uptime')}</Typography>
-              <ResponsiveContainer width="100%" height={300}>
-                <ScatterChart margin={{ top: 10, right: 10, bottom: 20, left: 10 }}>
-                  <defs>
-                    <linearGradient id="uptimeGradient" x1="0" y1="0" x2="0" y2="1">
-                      {yellowUptimeTarget <= uptimeDomain[1] && (
-                        <stop offset={`${yellowUptimeOffset}`} stopColor="#f0e68c" />
-                      )}
-                      {yellowUptimeTarget >= uptimeDomain[0] && (
-                        <stop offset={`${greenUptimeOffset}`} stopColor="#82ca9d" />
-                      )}
-                      <stop offset={`${greenUptimeOffset}`} stopColor="#82ca9d" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="time"
-                    domain={timeDomain}
-                    name="Time"
-                    tickFormatter={formatTimestamp}
-                    type="number"
-                    label={{ value: 'Time (UTC)', position: 'insideBottom', offset: -5 }}
-                    ticks={xAxisTicks} // Use calculated ticks including start and end
-                  />
-                  <YAxis
-                    dataKey="value"
-                    domain={uptimeDomain}
-                    name="Uptime"
-                    label={{ value: 'Uptime', angle: -90, position: 'center', dx: -40 }}
-                    tickFormatter={(value) => formatUptime(value)}
-                    ticks={Array.from(
-                      { length: 3 },
-                      (_, i) => uptimeDomain[0] + (i * (uptimeDomain[1] - uptimeDomain[0])) / 2
-                    )}
-                    width={85}
-                  />
-                  <Tooltip isAnimationActive={false} formatter={formatTooltip} />
-                  {/* Render shaded areas for reboot zones with labels starting at the right end */}
-                  {rebootZones.map((zone, index) => (
-                    <ReferenceArea
-                      key={index}
-                      x1={zone.start}
-                      x2={zone.end}
-                      stroke="red"
-                      strokeOpacity={0.3}
-                      fill="red"
-                      fillOpacity={0.1}
-                      label={{
-                        value: zone.label,
-                        position: 'insideRight',
-                        fill: 'red',
-                        fontSize: 14,
-                        angle: 90,
-                        dy: 0,
-                        dx: 20,
-                      }}
-                    />
-                  ))}
-                  <Scatter
-                    data={uptimeData}
-                    line={{ stroke: 'url(#uptimeGradient)', strokeWidth: 3 }}
-                    fill="rgba(0, 0, 0, 0)"
-                    lineJointType="monotoneX"
-                  />
-                  {/* Conditional textbox for warning */}
-                  {yellowUptimeTarget < uptimeDomain[1] && (
-                    <foreignObject x={warningBoxX} y={warningBoxY} width={warningBoxWidth} height={warningBoxHeight}>
-                      <div
-                        style={{
-                          border: `2px solid ${
-                            window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black'
-                          }`,
-                          backgroundColor: window.matchMedia('(prefers-color-scheme: dark)').matches
-                            ? 'black'
-                            : 'white',
-                          padding: '5px',
-                          borderRadius: '5px',
-                          fontSize: '14px',
-                          fontWeight: 'bold',
-                          whiteSpace: 'pre-wrap',
-                          color: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black',
-                        }}
-                      >
-                        Yellow indicates more
-                        <br />
-                        than 90 days since
-                        <br />
-                        previous reboot.
-                      </div>
-                    </foreignObject>
-                  )}
-                </ScatterChart>
-              </ResponsiveContainer>
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </>
+              )}
             </>
           )
         )}
