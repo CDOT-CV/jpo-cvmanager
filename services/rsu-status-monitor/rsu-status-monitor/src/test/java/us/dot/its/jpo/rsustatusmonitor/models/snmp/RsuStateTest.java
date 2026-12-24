@@ -1,10 +1,24 @@
 package us.dot.its.jpo.rsustatusmonitor.models.snmp;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class RsuStateTest {
+
+    @Test
+    void serializesMinusOneCelsiusAsAVersionedReading() {
+        var state = new RsuState();
+        state.setTemperature(-1.0);
+        state.setUptime(700L);
+
+        var json = new ObjectMapper().valueToTree(state);
+
+        assertEquals(1, json.get("statusSchemaVersion").intValue());
+        assertEquals(-1.0, json.get("temperature").doubleValue());
+        assertEquals(700L, json.get("uptime").longValue());
+    }
 
     @Test
     public void testGettersAndSetters() {

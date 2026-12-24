@@ -35,12 +35,7 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
 
     @Override
     public List<RsuState> retrieveRsuStateWithinTimeInterval(String rsuIP, long start, long end) {
-        Criteria criteria = Criteria.where("rsuIP").is(rsuIP)
-                .and("timestamp").gte(new Date(start)).lte(new Date(end))
-                .andOperator(
-                        Criteria.where("uptime").ne(-1),
-                        Criteria.where("temperature").ne(-1));
-        Query query = Query.query(criteria).with(Sort.by(Sort.Direction.ASC, "timestamp"));
+        Query query = Query.query(statusInWindow(rsuIP, start, end)).with(Sort.by(Sort.Direction.ASC, "timestamp"));
         return mongoTemplate.find(query, RsuState.class, collectionName);
     }
 
@@ -48,14 +43,8 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
     public List<RsuState> retrieveRsuStateWithinTimeInterval(String rsuIP, long start, long end, int intervalMinutes) {
         long intervalMs = TimeUnit.MINUTES.toMillis(intervalMinutes);
 
-        Criteria criteria = Criteria.where("rsuIP").is(rsuIP)
-                .and("timestamp").gte(new Date(start)).lte(new Date(end))
-                .andOperator(
-                        Criteria.where("uptime").ne(-1),
-                        Criteria.where("temperature").ne(-1));
-
         Aggregation aggregation = Aggregation.newAggregation(
-                Aggregation.match(criteria), // filter by rsuIP and timestamp
+                Aggregation.match(statusInWindow(rsuIP, start, end)),
                 Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode")
                         .andExpression("{$convert: {input: \"$timestamp\", to: \"long\"}}").as("timestampMillis"),
                 Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode", "timestampMillis")
@@ -73,6 +62,16 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
                 .getMappedResults();
 
         return results;
+    }
+
+    private Criteria statusInWindow(String rsuIP, long start, long end) {
+        // Versioned records use null for missing readings. Unversioned records used -1 as a sentinel.
+        var temperature = new Criteria().orOperator(
+                Criteria.where("temperature").ne(-1),
+                Criteria.where("statusSchemaVersion").gte(1));
+        return Criteria.where("rsuIP").is(rsuIP)
+                .and("timestamp").gte(new Date(start)).lte(new Date(end))
+                .andOperator(Criteria.where("uptime").ne(-1), temperature);
     }
 
     @Override

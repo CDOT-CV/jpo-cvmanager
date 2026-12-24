@@ -8,6 +8,8 @@ the next cycle.
 - Operational metrics reads request uptime, internal temperature, and operating mode in one GET.
   The service publishes usable measurements to the existing Kafka status topic, with
   nulls for missing measurements. It skips publication when no measurement is usable.
+  Status records carry a schema version so CV Manager can distinguish a valid
+  `-1 °C` reading from the missing-temperature sentinel in older records.
 - The `rsu.snmp.poll` metric tracks results by operation and outcome. Operational metrics use
   the `operational_metrics` label. SNMP failures
   are logged with the RSU ID, task status, and failure category.
