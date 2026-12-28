@@ -26,6 +26,7 @@ the next cycle. Operational metrics and SCMS expiration reads have separate sche
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `RSU_STATUS_MONITOR_ENABLE_MONITORING` | `true` | Enable scheduled polling |
+| `RSU_STATUS_MONITOR_ENABLE_OPERATIONAL_METRICS` | `true` | Collect uptime, temperature, and operating mode |
 | `INTERSECTION_API_MONITOR_INTERVAL` | `300000` | Delay in milliseconds between operational metrics cycles |
 | `RSU_STATUS_MONITOR_ENABLE_SCMS` | `false` | Enable the SCMS PostgreSQL writer |
 | `RSU_STATUS_MONITOR_SCMS_INTERVAL_MS` | `3600000` | Delay in milliseconds between SCMS cycles |
@@ -33,6 +34,12 @@ the next cycle. Operational metrics and SCMS expiration reads have separate sche
 | `RSU_STATUS_MONITOR_SNMP_CONCURRENCY` | `24` | Maximum SNMP tasks running across both schedules |
 | `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
 | `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
+
+Enable either poll or both. The global monitoring switch controls both schedules.
+Both polls share the same task executor, session cache, and concurrency limit.
+The executor runs at most one task at a time per RSU endpoint. Add operational
+scalars with the same cadence to the grouped GET. Use the shared fleet polling
+path for table reads and recipes that need their own cadence or result handling.
 
 Enable the SCMS writer when it is the intended source for the RSUs in the
 deployment. Existing SCMS collectors can write to the same table, which CV Manager
