@@ -71,8 +71,7 @@ class RsuSnmpPollingTasksTest {
     }
 
     private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor) {
-        var properties = new SnmpProperties();
-        properties.setConcurrency(2);
+        var properties = new SnmpProperties(2, 5000, 161, 2);
         return new RsuSnmpPollingTasks(postgres, new RsuSnmpPollService(kafka),
                 executor, properties, meters);
     }

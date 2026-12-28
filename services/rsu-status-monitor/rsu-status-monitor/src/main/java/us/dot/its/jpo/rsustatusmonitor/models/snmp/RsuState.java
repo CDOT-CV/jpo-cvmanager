@@ -6,7 +6,11 @@ import lombok.Setter;
 @Setter
 @Getter
 public class RsuState {
-    public final int statusSchemaVersion = 1;
+    private static final int STATUS_SCHEMA_VERSION = 1;
+
+    public int getStatusSchemaVersion() {
+        return STATUS_SCHEMA_VERSION;
+    }
 
     /**
      * Time in UTC Milliseconds that the RSU State was generated

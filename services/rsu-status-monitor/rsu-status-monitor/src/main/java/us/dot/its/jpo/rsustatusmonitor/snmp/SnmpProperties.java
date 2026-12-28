@@ -1,18 +1,13 @@
 package us.dot.its.jpo.rsustatusmonitor.snmp;
 
-import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/**
- * Configuration for scheduled SNMP reads.
- */
-@Configuration
+/** Configuration for scheduled SNMP reads. */
 @ConfigurationProperties(prefix = "rsu-status-monitor.snmp")
-@Data
-public class SnmpProperties {
-    private int retries = 2;
-    private int timeout = 5000;
-    private int port = 161;
-    private int concurrency = 24;
+public record SnmpProperties(
+        @DefaultValue("2") int retries,
+        @DefaultValue("5000") int timeout,
+        @DefaultValue("161") int port,
+        @DefaultValue("24") int concurrency) {
 }

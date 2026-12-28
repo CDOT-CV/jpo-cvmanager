@@ -1,5 +1,6 @@
 package us.dot.its.jpo.rsustatusmonitor.config;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -9,6 +10,7 @@ import us.dot.its.jpo.snmp.snmp4j.Snmp4jClient;
 import us.dot.its.jpo.rsustatusmonitor.snmp.SnmpProperties;
 
 @Configuration
+@EnableConfigurationProperties(SnmpProperties.class)
 public class PollingConfig {
 
     @Bean
@@ -18,7 +20,7 @@ public class PollingConfig {
 
     @Bean
     public SnmpTaskExecutor snmpTaskExecutor(Snmp4jClient client, SnmpProperties properties) {
-        int concurrency = properties.getConcurrency();
+        int concurrency = properties.concurrency();
 
         return new SnmpTaskExecutor(client, new SnmpExecutorOptions(concurrency,
                 concurrency, SnmpExecutorOptions.defaults().shutdownTimeout()));

@@ -48,7 +48,7 @@ public class RsuSnmpPollingTasks {
         this.meters = meters;
 
         var defaults = SnmpTaskOptions.defaults();
-        var policy = new SnmpRequestPolicy(Duration.ofMillis(properties.getTimeout()), properties.getRetries(), true);
+        var policy = new SnmpRequestPolicy(Duration.ofMillis(properties.timeout()), properties.retries(), true);
         options = new SnmpTaskOptions(defaults.queueTimeout(), defaults.executionTimeout(), policy, defaults.maxRequests());
     }
 
@@ -67,21 +67,14 @@ public class RsuSnmpPollingTasks {
 
         try {
             for (var rows : inventory.values()) {
-                var rsu = rows.getFirst();
-                Ntcip1218Device device;
-
-                try {
-                    var credentials = new SnmpCredentials(rsu.getUsername(), rsu.getPassword(), rsu.getEncrypt_password());
-                    device = new Ntcip1218Device(rsu.getIpv4_address(), properties.getPort(), credentials);
-                } catch (IllegalArgumentException e) {
-                    recordOutcome(operation, "invalid_target");
-                    log.warn("Cannot schedule {} SNMP poll for RSU {}: invalid endpoint or credentials", operation, rsu.getRsu_id());
+                var device = createDevice(operation, rows.getFirst());
+                if (device == null) {
                     continue;
                 }
 
                 // Submit the whole batch before waiting so independent endpoints can run concurrently.
                 pending.add(new PendingPoll(rows, executor.submit(buildTask.apply(device), options)));
-                if (pending.size() == properties.getConcurrency()) {
+                if (pending.size() == properties.concurrency()) {
                     awaitBatch(operation, pending, onSuccess);
                     pending.clear();
                 }
@@ -91,6 +84,17 @@ public class RsuSnmpPollingTasks {
         } catch (InterruptedException e) {
             pending.forEach(poll -> poll.handle().cancel());
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private Ntcip1218Device createDevice(String operation, RsuSnmpCredentials rsu) {
+        try {
+            var credentials = new SnmpCredentials(rsu.getUsername(), rsu.getPassword(), rsu.getEncrypt_password());
+            return new Ntcip1218Device(rsu.getIpv4_address(), properties.port(), credentials);
+        } catch (IllegalArgumentException e) {
+            recordOutcome(operation, "invalid_target");
+            log.warn("Cannot schedule {} SNMP poll for RSU {}: invalid endpoint or credentials", operation, rsu.getRsu_id());
+            return null;
         }
     }
 
