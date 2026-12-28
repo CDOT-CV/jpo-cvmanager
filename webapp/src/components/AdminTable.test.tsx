@@ -72,7 +72,7 @@ it('preserves selected rows across server-side pages', async () => {
           actions={[
             {
               icon: () => null,
-              iconProps: { itemType: 'contained', title: 'Selection Action' },
+              iconProps: { itemType: 'contained', title: 'Delete Selected RSUs' },
               position: 'toolbarOnSelect',
               onClick: () => {},
             },
@@ -108,7 +108,9 @@ it('preserves selected rows across server-side pages', async () => {
   selectVisibleRow('rsu-1')
   await waitFor(() => expect(screen.getByTestId('selected-rows').textContent).toBe('rsu-1'))
   expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Selection Action' })).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('button', { name: 'Delete Selected RSUs' })).getByTestId('DeleteOutlineIcon')
+  ).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
   await screen.findByText('rsu-2')
@@ -116,10 +118,37 @@ it('preserves selected rows across server-side pages', async () => {
   selectVisibleRow('rsu-2')
   await waitFor(() => expect(screen.getByTestId('selected-rows').textContent).toBe('rsu-1,rsu-2'))
   expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Selection Action' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Delete Selected RSUs' })).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Previous Page' }))
   await screen.findByText('rsu-1')
   const row = screen.getByText('rsu-1').closest('tr')
   expect(row && within(row).getByRole('checkbox')).toBeChecked()
+
+  selectVisibleRow('rsu-1')
+  expect(screen.getByTestId('selected-rows')).toHaveTextContent(/^rsu-2$/)
+  fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+  const secondRow = (await screen.findByRole('cell', { name: 'rsu-2' })).closest('tr')!
+  expect(within(secondRow).getByRole('checkbox')).toBeChecked()
+})
+
+it('reports the selected rows when no selection key is configured', () => {
+  const onSelectionChange = vi.fn()
+  render(
+    <ThemeProvider theme={testTheme}>
+      <AdminTable
+        actions={[]}
+        columns={[{ title: 'Name', field: 'name' }]}
+        data={[{ id: 1, name: 'First' }]}
+        onSelectionChange={onSelectionChange}
+        title=""
+      />
+    </ThemeProvider>
+  )
+
+  const row = screen.getByText('First').closest('tr')!
+  fireEvent.click(within(row).getByRole('checkbox'))
+  expect(onSelectionChange).toHaveBeenLastCalledWith([expect.objectContaining({ id: 1, name: 'First' })])
+  fireEvent.click(within(row).getByRole('checkbox'))
+  expect(onSelectionChange).toHaveBeenLastCalledWith([])
 })

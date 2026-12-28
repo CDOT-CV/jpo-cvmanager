@@ -224,6 +224,8 @@ describe('AdminOrganizationTabUser', () => {
       const options = await confirmYes(1, [allSelectedRows[1]])
       expect(options.message).toContain('delete 2 user(s)')
       expect(mocks.patch).toHaveBeenCalledWith({ id: 1, users_to_remove: ['b@test.com', 'c@test.com'] })
+      expect(mocks.tableProps.current.selectedRows).toEqual([])
+      expect(actions()[1].disabled).toBe(true)
     })
 
     it('row delete action asks for a single user and calls userOnDelete on Yes', async () => {
@@ -271,7 +273,11 @@ describe('AdminOrganizationTabUser', () => {
   describe('userOnDelete', () => {
     it('removes a user that belongs to multiple organizations', async () => {
       renderComponent()
-      await confirmYes(0, row('b@test.com'))
+      const removed = row('b@test.com')
+      const remaining = row('c@test.com')
+      act(() => mocks.tableProps.current.onSelectionChange([removed, remaining]))
+      await confirmYes(0, removed)
+      expect(mocks.tableProps.current.selectedRows).toEqual([remaining])
       expect(mocks.toast.loading).toHaveBeenCalledWith('Deleting User b@test.com...')
       expect(mocks.dispatch).not.toHaveBeenCalled()
     })
@@ -480,9 +486,11 @@ describe('AdminOrganizationTabUser', () => {
     })
   })
 
-  it('clears the pending users when the selected organization changes', () => {
+  it('clears pending additions and hides selected users when switching organizations', () => {
     const { rerender } = renderComponent()
     selectUsers([{ id: 'u1', email: 'a@test.com', role: 'user' }])
+    act(() => mocks.tableProps.current.onSelectionChange([row('b@test.com')]))
+    expect(actions()[1].disabled).toBe(false)
     expect(screen.getByText(/New User:/)).toBeTruthy()
     rerender(
       <ThemeProvider theme={testTheme}>
@@ -492,5 +500,7 @@ describe('AdminOrganizationTabUser', () => {
       </ThemeProvider>
     )
     expect(screen.queryByText(/New User:/)).toBeNull()
+    expect(mocks.tableProps.current.selectedRows).toEqual([])
+    expect(actions()[1].disabled).toBe(true)
   })
 })
