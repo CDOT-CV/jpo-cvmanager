@@ -71,7 +71,7 @@ enable:
   scms-monitoring: ${RSU_STATUS_MONITOR_ENABLE_SCMS:false}
   scms-retention: ${RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION:${enable.scms-monitoring}}
   icmp-monitoring: ${RSU_STATUS_MONITOR_ENABLE_ICMP:false}
-  ping-retention: ${RSU_STATUS_MONITOR_ENABLE_PING_RETENTION:false}
+  ping-retention: ${RSU_STATUS_MONITOR_ENABLE_PING_RETENTION:${enable.icmp-monitoring}}
 
 monitor:
   interval: ${INTERSECTION_API_MONITOR_INTERVAL:300000}
@@ -81,4 +81,4 @@ monitor:
   icmp-max-concurrency: ${RSU_STATUS_MONITOR_ICMP_MAX_CONCURRENCY:120}
   icmp-timeout-seconds: ${RSU_STATUS_MONITOR_ICMP_TIMEOUT_SECONDS:2}
   icmp-attempts: ${RSU_STATUS_MONITOR_ICMP_ATTEMPTS:2}
-  ping-retention-hours: ${STALE_PERIOD:24}
+  ping-retention-hours: ${STALE_PERIOD:168}

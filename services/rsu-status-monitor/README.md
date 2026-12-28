@@ -11,11 +11,13 @@ defaults for its schedule and other tuning settings.
 | Operational metrics | On | `RSU_STATUS_MONITOR_ENABLE_OPERATIONAL_METRICS=true` | [SNMP polling settings](#polling-settings) |
 | SCMS expiration | Off | `RSU_STATUS_MONITOR_ENABLE_SCMS=true` | [SNMP polling settings](#polling-settings) |
 | ICMP reachability | Off | `RSU_STATUS_MONITOR_ENABLE_ICMP=true` | [ICMP and retention settings](#icmp-reachability-and-ping-retention) |
-| Ping retention | Off | `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION=true` | [ICMP and retention settings](#icmp-reachability-and-ping-retention) |
+| Ping retention | Follows ICMP | `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION=true` | [ICMP and retention settings](#icmp-reachability-and-ping-retention) |
+| SCMS retention | Follows SCMS | `RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION=true` | [SNMP polling settings](#polling-settings) |
 
 Set any feature flag to `false` to disable that feature. The global switch
-`RSU_STATUS_MONITOR_ENABLE_MONITORING` defaults to `true` and controls all four
-jobs. Operational metrics and SCMS use the RSUs' configured SNMPv3 credentials.
+`RSU_STATUS_MONITOR_ENABLE_MONITORING` defaults to `true` and controls all three
+collectors and both retention jobs. Operational metrics and SCMS use the RSUs'
+configured SNMPv3 credentials.
 
 ## How SNMP polling works
 
@@ -68,6 +70,12 @@ deployment. Existing SCMS collectors can write to the same table, which CV Manag
 reads by most recent observation. The other Python addon jobs can continue to
 run independently.
 
+SCMS retention runs at midnight UTC by default when the SCMS collector is
+enabled. It keeps seven days of observations and each RSU's latest observation,
+even if the certificate is expired. Set `RSU_STATUS_MONITOR_SCMS_RETENTION_HOURS`
+to change the window or `RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION=false` to
+disable cleanup.
+
 ## ICMP reachability and ping retention
 
 With the monitor profile running, set `RSU_STATUS_MONITOR_ENABLE_ICMP=true` to
@@ -81,8 +89,8 @@ device times out on both attempts, plus process and database overhead. ICMP uses
 its own worker pool and runs without SNMP credentials. Local probe errors leave
 the RSU's previous observation in place.
 
-Set `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION=true` to run the retention job daily
-at midnight UTC. It removes readings older than the retention period while
+Ping retention runs daily at midnight UTC by default when ICMP is enabled.
+It removes readings older than seven days by default while
 preserving each RSU's most recent successful ping for the last-online display.
 Recent failed samples stay in the retention window even for long-offline RSUs.
 Disable the equivalent Python ping collector and purger when handing those jobs
@@ -95,18 +103,12 @@ over to Java. Keep the incumbent retention job enabled until the handover.
 | `RSU_STATUS_MONITOR_ICMP_MAX_CONCURRENCY` | `120` | Cap on concurrent probes. The pool scales with fleet size, using 75 slots for 600 RSUs at the default cap |
 | `RSU_STATUS_MONITOR_ICMP_TIMEOUT_SECONDS` | `2` | Reply window per attempt, from 1 to 30 seconds |
 | `RSU_STATUS_MONITOR_ICMP_ATTEMPTS` | `2` | Total attempts per RSU, from 1 to 5 |
-| `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION` | `false` | Enable daily ping retention independently of the collector |
-| `STALE_PERIOD` | `24` | Raw ping retention hours, matching the Python addon's setting |
+| `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION` | Follows ICMP | Override the daily ping cleanup setting |
+| `STALE_PERIOD` | `168` | Raw ping retention in hours. An existing explicit value still applies |
 
 The monitor image includes Linux `iputils-ping`. The runtime needs permission to
 send ICMP echo requests. The `rsu.icmp.probe` metric distinguishes reachable,
 unreachable, and local probe errors.
-
-SCMS retention runs at midnight UTC by default when the SCMS collector is
-enabled. It keeps seven days of observations and each RSU's latest observation,
-even if the certificate is expired. Set `RSU_STATUS_MONITOR_SCMS_RETENTION_HOURS`
-to change the window or `RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION=false` to
-disable cleanup.
 
 ## Local Compose setup
 
