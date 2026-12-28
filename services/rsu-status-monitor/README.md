@@ -102,6 +102,12 @@ The monitor image includes Linux `iputils-ping`. The runtime needs permission to
 send ICMP echo requests. The `rsu.icmp.probe` metric distinguishes reachable,
 unreachable, and local probe errors.
 
+SCMS retention runs at midnight UTC by default when the SCMS collector is
+enabled. It keeps seven days of observations and each RSU's latest observation,
+even if the certificate is expired. Set `RSU_STATUS_MONITOR_SCMS_RETENTION_HOURS`
+to change the window or `RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION=false` to
+disable cleanup.
+
 ## Local Compose setup
 
 With the regular CV Manager profiles active, add `rsu_status_monitor` to

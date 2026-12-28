@@ -69,12 +69,14 @@ enable:
   monitoring: ${RSU_STATUS_MONITOR_ENABLE_MONITORING:true}
   operational-metrics: ${RSU_STATUS_MONITOR_ENABLE_OPERATIONAL_METRICS:true}
   scms-monitoring: ${RSU_STATUS_MONITOR_ENABLE_SCMS:false}
+  scms-retention: ${RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION:${enable.scms-monitoring}}
   icmp-monitoring: ${RSU_STATUS_MONITOR_ENABLE_ICMP:false}
   ping-retention: ${RSU_STATUS_MONITOR_ENABLE_PING_RETENTION:false}
 
 monitor:
   interval: ${INTERSECTION_API_MONITOR_INTERVAL:300000}
   scms-interval: ${RSU_STATUS_MONITOR_SCMS_INTERVAL_MS:3600000}
+  scms-retention-hours: ${RSU_STATUS_MONITOR_SCMS_RETENTION_HOURS:168}
   icmp-interval: ${RSU_STATUS_MONITOR_ICMP_INTERVAL_MS:60000}
   icmp-max-concurrency: ${RSU_STATUS_MONITOR_ICMP_MAX_CONCURRENCY:120}
   icmp-timeout-seconds: ${RSU_STATUS_MONITOR_ICMP_TIMEOUT_SECONDS:2}

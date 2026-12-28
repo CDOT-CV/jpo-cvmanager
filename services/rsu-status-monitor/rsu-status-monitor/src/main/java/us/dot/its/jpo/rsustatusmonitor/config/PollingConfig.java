@@ -37,8 +37,8 @@ public class PollingConfig {
     @Bean
     public ThreadPoolTaskScheduler taskScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
-        // The two SNMP polls, ICMP cycle and daily retention job can run independently.
-        scheduler.setPoolSize(4);
+        // Allow the three collectors and two retention jobs to run independently.
+        scheduler.setPoolSize(5);
         scheduler.setThreadNamePrefix("rsu-poll-");
         return scheduler;
     }
