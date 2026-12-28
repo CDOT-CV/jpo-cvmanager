@@ -1,5 +1,24 @@
 # RSU Status Monitor
 
+## Quick start
+
+Enable the [`rsu_status_monitor` Compose profile](#local-compose-setup). Set any
+feature flags you need in `.env` before starting the service. Each feature has
+defaults for its schedule and other tuning settings.
+
+| Feature | Default | Setting to enable | Configuration |
+| --- | --- | --- | --- |
+| Operational metrics | On | `RSU_STATUS_MONITOR_ENABLE_OPERATIONAL_METRICS=true` | [SNMP polling settings](#polling-settings) |
+| SCMS expiration | Off | `RSU_STATUS_MONITOR_ENABLE_SCMS=true` | [SNMP polling settings](#polling-settings) |
+| ICMP reachability | Off | `RSU_STATUS_MONITOR_ENABLE_ICMP=true` | [ICMP and retention settings](#icmp-reachability-and-ping-retention) |
+| Ping retention | Off | `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION=true` | [ICMP and retention settings](#icmp-reachability-and-ping-retention) |
+
+Set any feature flag to `false` to disable that feature. The global switch
+`RSU_STATUS_MONITOR_ENABLE_MONITORING` defaults to `true` and controls all four
+jobs. Operational metrics and SCMS use the RSUs' configured SNMPv3 credentials.
+
+## How SNMP polling works
+
 The Spring service reads the CV Manager RSU inventory from PostgreSQL and polls
 NTCIP 1218 devices over SNMPv3 using the shared `jpo-snmp` client and task executor.
 A polling cycle submits bounded batches and waits for their results before scheduling
@@ -35,16 +54,53 @@ the next cycle. Operational metrics and SCMS expiration reads have separate sche
 | `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
 | `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
 
-Enable either poll or both. The global monitoring switch controls both schedules.
-Both polls share the same task executor, session cache, and concurrency limit.
+Operational metrics wait five minutes between cycles by default. SCMS waits
+one hour between cycles, which matches the hour resolution of the certificate
+expiration data. Both polls share the same task executor, session cache, and
+24-task default concurrency limit. Each SNMP request has a five-second timeout
+and up to two retries by default.
 The executor runs at most one task at a time per RSU endpoint. Add operational
 scalars with the same cadence to the grouped GET. Use the shared fleet polling
 path for table reads and recipes that need their own cadence or result handling.
 
 Enable the SCMS writer when it is the intended source for the RSUs in the
 deployment. Existing SCMS collectors can write to the same table, which CV Manager
-reads by most recent observation. ICMP and the rest of the Python addon continue
-to run independently.
+reads by most recent observation. The other Python addon jobs can continue to
+run independently.
+
+## ICMP reachability and ping retention
+
+With the monitor profile running, set `RSU_STATUS_MONITOR_ENABLE_ICMP=true` to
+start polling the existing RSU inventory and writing to `public.ping`. The global
+monitoring switch is on by default. The ICMP tuning settings below are optional.
+
+The default polls once a minute and allows two attempts of up to two seconds
+each, matching the Python collector's reply window and retry behavior. At 600
+RSUs, 75 concurrent probes give an estimated 32 seconds of reply wait if every
+device times out on both attempts, plus process and database overhead. ICMP uses
+its own worker pool and runs without SNMP credentials. Local probe errors leave
+the RSU's previous observation in place.
+
+Set `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION=true` to run the retention job daily
+at midnight UTC. It removes readings older than the retention period while
+preserving each RSU's most recent successful ping for the last-online display.
+Recent failed samples stay in the retention window even for long-offline RSUs.
+Disable the equivalent Python ping collector and purger when handing those jobs
+over to Java. Keep the incumbent retention job enabled until the handover.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `RSU_STATUS_MONITOR_ENABLE_ICMP` | `false` | Enable direct ICMP echo polling |
+| `RSU_STATUS_MONITOR_ICMP_INTERVAL_MS` | `60000` | Start-to-start cadence. Cycles never overlap |
+| `RSU_STATUS_MONITOR_ICMP_MAX_CONCURRENCY` | `120` | Cap on concurrent probes. The pool scales with fleet size, using 75 slots for 600 RSUs at the default cap |
+| `RSU_STATUS_MONITOR_ICMP_TIMEOUT_SECONDS` | `2` | Reply window per attempt, from 1 to 30 seconds |
+| `RSU_STATUS_MONITOR_ICMP_ATTEMPTS` | `2` | Total attempts per RSU, from 1 to 5 |
+| `RSU_STATUS_MONITOR_ENABLE_PING_RETENTION` | `false` | Enable daily ping retention independently of the collector |
+| `STALE_PERIOD` | `24` | Raw ping retention hours, matching the Python addon's setting |
+
+The monitor image includes Linux `iputils-ping`. The runtime needs permission to
+send ICMP echo requests. The `rsu.icmp.probe` metric distinguishes reachable,
+unreachable, and local probe errors.
 
 ## Local Compose setup
 
