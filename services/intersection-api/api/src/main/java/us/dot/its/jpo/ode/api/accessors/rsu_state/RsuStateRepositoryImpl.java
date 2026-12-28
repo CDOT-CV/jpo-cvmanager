@@ -25,6 +25,11 @@ import java.time.ZoneOffset;
 @Component
 public class RsuStateRepositoryImpl implements RsuStateRepository {
 
+    private static final String TIMESTAMP = "timestamp";
+    private static final String RSU_IP = "rsuIP";
+    private static final String TEMPERATURE = "temperature";
+    private static final String UPTIME = "uptime";
+
     private final MongoTemplate mongoTemplate;
     private final String collectionName = "RmMonitoringStatusRecords";
 
@@ -35,7 +40,7 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
 
     @Override
     public List<RsuState> retrieveRsuStateWithinTimeInterval(String rsuIP, long start, long end) {
-        Query query = Query.query(statusInWindow(rsuIP, start, end)).with(Sort.by(Sort.Direction.ASC, "timestamp"));
+        Query query = Query.query(statusInWindow(rsuIP, start, end)).with(Sort.by(Sort.Direction.ASC, TIMESTAMP));
         return mongoTemplate.find(query, RsuState.class, collectionName);
     }
 
@@ -45,17 +50,17 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
 
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(statusInWindow(rsuIP, start, end)),
-                Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode")
+                Aggregation.project(TIMESTAMP, RSU_IP, TEMPERATURE, UPTIME, "mode")
                         .andExpression("{$convert: {input: \"$timestamp\", to: \"long\"}}").as("timestampMillis"),
-                Aggregation.project("timestamp", "rsuIP", "temperature", "uptime", "mode", "timestampMillis")
+                Aggregation.project(TIMESTAMP, RSU_IP, TEMPERATURE, UPTIME, "mode", "timestampMillis")
                         .andExpression("timestampMillis - (timestampMillis % [0])", intervalMs).as("interval"),
                 Aggregation.group("interval") // Group by interval
-                        .avg("temperature").as("temperature")
-                        .avg("uptime").as("uptime")
-                        .first("rsuIP").as("rsuIP")
+                        .avg(TEMPERATURE).as(TEMPERATURE)
+                        .avg(UPTIME).as(UPTIME)
+                        .first(RSU_IP).as(RSU_IP)
                         .first("mode").as("mode")
-                        .first("timestamp").as("timestamp"),
-                Aggregation.sort(Sort.by(Sort.Direction.ASC, "timestamp")) // Sort by timestamp
+                        .first(TIMESTAMP).as(TIMESTAMP),
+                Aggregation.sort(Sort.by(Sort.Direction.ASC, TIMESTAMP)) // Sort by timestamp
         );
 
         List<RsuState> results = mongoTemplate.aggregate(aggregation, collectionName, RsuState.class)
@@ -67,18 +72,18 @@ public class RsuStateRepositoryImpl implements RsuStateRepository {
     private Criteria statusInWindow(String rsuIP, long start, long end) {
         // Versioned records use null for missing readings. Unversioned records used -1 as a sentinel.
         var temperature = new Criteria().orOperator(
-                Criteria.where("temperature").ne(-1),
+                Criteria.where(TEMPERATURE).ne(-1),
                 Criteria.where("statusSchemaVersion").gte(1));
-        return Criteria.where("rsuIP").is(rsuIP)
-                .and("timestamp").gte(new Date(start)).lte(new Date(end))
-                .andOperator(Criteria.where("uptime").ne(-1), temperature);
+        return Criteria.where(RSU_IP).is(rsuIP)
+                .and(TIMESTAMP).gte(new Date(start)).lte(new Date(end))
+                .andOperator(Criteria.where(UPTIME).ne(-1), temperature);
     }
 
     @Override
     public RsuState findLatestByRsuIP(String rsuIP) {
-        Criteria criteria = Criteria.where("rsuIP").is(rsuIP);
+        Criteria criteria = Criteria.where(RSU_IP).is(rsuIP);
         Query query = Query.query(criteria)
-                .with(Sort.by(Sort.Direction.DESC, "timestamp"))
+                .with(Sort.by(Sort.Direction.DESC, TIMESTAMP))
                 .limit(1); // Limit the results to just one record
 
         return mongoTemplate.findOne(query, RsuState.class, collectionName);
