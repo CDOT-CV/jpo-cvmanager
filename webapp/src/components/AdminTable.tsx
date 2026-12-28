@@ -73,12 +73,21 @@ const useStyles = makeStyles({
   },
 })
 
+const AdminTableSelectionContext = React.createContext<any[] | undefined>(undefined)
+
 // Keep the toolbar mounted when table data refreshes.
 const AdminTableToolbar = (props: React.ComponentProps<typeof MTableToolbar>) => {
   const classes = useStyles()
+  const selectedRows = React.useContext(AdminTableSelectionContext)
+  // Material Table uses its checked rows for both the count and bulk actions.
+  const originalData =
+    selectedRows?.map((row) => ({
+      ...row,
+      tableData: { ...row.tableData, checked: true },
+    })) ?? props.originalData
   return (
     <div className={classes.toolbarWrapper}>
-      <MTableToolbar {...props} />
+      <MTableToolbar {...props} originalData={originalData} />
     </div>
   )
 }
@@ -196,9 +205,10 @@ const AdminTableAction = (actionProps: any) => {
         variant={iconProps?.itemType}
         color={iconProps?.color}
         size="small"
+        disabled={action.disabled || actionProps.disabled}
         startIcon={getActionIcon(iconProps?.title)}
         sx={{ padding: '4px 8px', margin: '0px 4px' }}
-        onClick={action?.onClick}
+        onClick={(event) => action.onClick?.(event, actionProps.data)}
       >
         <Typography className="capital-case museo-slab" fontSize="12px">
           {iconProps?.title}
@@ -282,7 +292,8 @@ const AdminTable = (props: AdminTableProps) => {
     props.onSelectionChange?.(mergedSelection)
   }
 
-  return (
+  const toolbarSelection = isServerSidePagination && props.selectionKeyField ? props.selectedRows : undefined
+  const table = (
     <Box
       sx={{
         '& .MuiTableSortLabel-root': { textTransform: 'capitalize' },
@@ -371,6 +382,9 @@ const AdminTable = (props: AdminTableProps) => {
         }}
       />
     </Box>
+  )
+  return (
+    <AdminTableSelectionContext.Provider value={toolbarSelection}>{table}</AdminTableSelectionContext.Provider>
   )
 }
 export default AdminTable

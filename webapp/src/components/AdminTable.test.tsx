@@ -57,6 +57,7 @@ it('debounces server-side search and submits only the final value', async () => 
 
 it('preserves selected rows across server-side pages', async () => {
   const rows = [{ ip: 'rsu-1' }, { ip: 'rsu-2' }]
+  const deleteSelected = vi.fn()
   const handleQueryChange = vi.fn(async (query) => ({
     data: [rows[query.page]],
     page: query.page,
@@ -74,7 +75,7 @@ it('preserves selected rows across server-side pages', async () => {
               icon: () => null,
               iconProps: { itemType: 'contained', title: 'Delete Selected RSUs' },
               position: 'toolbarOnSelect',
-              onClick: () => {},
+              onClick: deleteSelected,
             },
           ]}
           columns={[{ title: 'IP Address', field: 'ip' }]}
@@ -97,7 +98,7 @@ it('preserves selected rows across server-side pages', async () => {
   )
 
   const selectVisibleRow = (ip: string) => {
-    const row = screen.getByText(ip).closest('tr')
+    const row = screen.getByText(ip, { selector: 'td' }).closest('tr')
     if (!row) {
       throw new Error(`Could not find table row for ${ip}`)
     }
@@ -115,10 +116,13 @@ it('preserves selected rows across server-side pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
   await screen.findByText('rsu-2')
   expect(screen.getByTestId('selected-rows')).toHaveTextContent('rsu-1')
+  expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Delete Selected RSUs' })).toBeEnabled()
   selectVisibleRow('rsu-2')
   await waitFor(() => expect(screen.getByTestId('selected-rows').textContent).toBe('rsu-1,rsu-2'))
-  expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Delete Selected RSUs' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '2 row(s) selected' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Selected RSUs' }))
+  expect(deleteSelected).toHaveBeenCalledWith(expect.anything(), rows.map((row) => expect.objectContaining(row)))
 
   fireEvent.click(screen.getByRole('button', { name: 'Previous Page' }))
   await screen.findByText('rsu-1')
@@ -127,9 +131,13 @@ it('preserves selected rows across server-side pages', async () => {
 
   selectVisibleRow('rsu-1')
   expect(screen.getByTestId('selected-rows')).toHaveTextContent(/^rsu-2$/)
+  expect(screen.getByRole('heading', { name: '1 row(s) selected' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
   const secondRow = (await screen.findByRole('cell', { name: 'rsu-2' })).closest('tr')!
   expect(within(secondRow).getByRole('checkbox')).toBeChecked()
+  selectVisibleRow('rsu-2')
+  expect(screen.queryByRole('heading', { name: /row\(s\) selected/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Delete Selected RSUs' })).not.toBeInTheDocument()
 })
 
 it('reports the selected rows when no selection key is configured', () => {
