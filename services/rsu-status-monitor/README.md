@@ -46,6 +46,12 @@ deployment. Existing SCMS collectors can write to the same table, which CV Manag
 reads by most recent observation. ICMP and the rest of the Python addon continue
 to run independently.
 
+SCMS retention runs at midnight UTC by default when the SCMS collector is
+enabled. It keeps seven days of observations and each RSU's latest observation,
+even if the certificate is expired. Set `RSU_STATUS_MONITOR_SCMS_RETENTION_HOURS`
+to change the window or `RSU_STATUS_MONITOR_ENABLE_SCMS_RETENTION=false` to
+disable cleanup.
+
 ## Local Compose setup
 
 With the regular CV Manager profiles active, add `rsu_status_monitor` to

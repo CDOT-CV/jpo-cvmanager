@@ -37,8 +37,8 @@ public class PollingConfig {
     @Bean
     public ThreadPoolTaskScheduler taskScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
-        // A certificate walk can run while the operational metrics schedule is active.
-        scheduler.setPoolSize(2);
+        // Both SNMP schedules and SCMS retention can run independently.
+        scheduler.setPoolSize(3);
         scheduler.setThreadNamePrefix("rsu-poll-");
         return scheduler;
     }

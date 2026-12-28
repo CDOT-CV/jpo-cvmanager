@@ -52,6 +52,25 @@ public class PostgresService {
                 .executeUpdate();
     }
 
+    @Transactional
+    public int purgeScmsHistoryBefore(Instant cutoff) {
+        // The latest observation remains available even if the RSU stops responding.
+        return entityManager.createNativeQuery("""
+                WITH latest AS MATERIALIZED (
+                    SELECT DISTINCT ON (rsu_id) scms_health_id
+                    FROM public.scms_health
+                    ORDER BY rsu_id, timestamp DESC NULLS LAST, scms_health_id DESC
+                )
+                DELETE FROM public.scms_health history
+                WHERE history.timestamp < :cutoff
+                    AND NOT EXISTS (
+                        SELECT 1 FROM latest WHERE latest.scms_health_id = history.scms_health_id
+                    )
+                """)
+                .setParameter("cutoff", LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC))
+                .executeUpdate();
+    }
+
     public Optional<RsuSnmpCredentials> getRsuCredentialsByIp(String ipAddress) {
         TypedQuery<RsuSnmpCredentials> query = entityManager.createQuery(findRsuSnmpCredentialsByIp,
                 RsuSnmpCredentials.class);
