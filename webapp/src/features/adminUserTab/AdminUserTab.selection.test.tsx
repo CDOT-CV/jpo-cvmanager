@@ -122,3 +122,38 @@ test('hides selected users and disables bulk delete after switching organization
   expect(mocks.tableProps.current.selectedRows).toEqual([])
   expect(bulkDeleteAction().disabled).toBe(true)
 })
+
+test('deleting a user after switching organizations does not restore the old selection', async () => {
+  const { rerender } = renderTab()
+  act(() => mocks.tableProps.current.onSelectionChange([selectedUser]))
+  rerender(tab(2))
+
+  mocks.tableProps.current.actions[1].onClick({}, otherUser)
+  await confirmDeletion()
+
+  expect(mocks.deleteUser).toHaveBeenCalledWith(otherUser.email)
+  expect(mocks.tableProps.current.selectedRows).toEqual([])
+  expect(bulkDeleteAction().disabled).toBe(true)
+})
+
+test.each([1, 2])('bulk delete preserves a newer selection in organization %i', async (organization) => {
+  let finishDeletion!: () => void
+  const request = new Promise<void>((resolve) => {
+    finishDeletion = resolve
+  })
+  mocks.deleteUsers.mockReturnValueOnce({ unwrap: () => request })
+  const { rerender } = renderTab()
+  act(() => mocks.tableProps.current.onSelectionChange([selectedUser]))
+  bulkDeleteAction().onClick()
+  const deletion = confirmation().buttons!.find((button) => button.label === 'Yes')!.onClick!()
+
+  rerender(tab(organization))
+  act(() => mocks.tableProps.current.onSelectionChange([otherUser]))
+  await act(async () => {
+    finishDeletion()
+    await deletion
+  })
+
+  expect(mocks.deleteUsers).toHaveBeenCalledWith([selectedUser.email])
+  expect(mocks.tableProps.current.selectedRows).toEqual([otherUser])
+})

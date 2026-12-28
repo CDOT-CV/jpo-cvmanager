@@ -173,10 +173,11 @@ const AdminOrganizationTabIntersection = (props: AdminOrganizationTabIntersectio
           id: selectedOrgId,
           intersections_to_remove: [Number(intersection.intersection_id)],
         }).unwrap()
-        setIntersectionSelection((current) => ({
-          organizationId: selectedOrgId,
-          rows: current.rows.filter((row) => row.intersection_id !== intersection.intersection_id),
-        }))
+        setIntersectionSelection((current) =>
+          current.organizationId === selectedOrgId
+            ? { ...current, rows: current.rows.filter((row) => row.intersection_id !== intersection.intersection_id) }
+            : current
+        )
         toast.success('Intersection deleted successfully', { id: loadingToast })
       } else {
         toast.dismiss(loadingToast)
@@ -239,7 +240,11 @@ const AdminOrganizationTabIntersection = (props: AdminOrganizationTabIntersectio
         id: selectedOrgId,
         intersections_to_remove: validIntersectionIds,
       }).unwrap()
-      setIntersectionSelection({ organizationId: selectedOrgId, rows: [] })
+      setIntersectionSelection((current) =>
+        current.organizationId === selectedOrgId
+          ? { ...current, rows: current.rows.filter((row) => !validIntersectionIds.includes(Number(row.intersection_id))) }
+          : current
+      )
       toast.success('Intersection(s) deleted successfully', { id: loadingToast })
     } catch (error) {
       toast.error('Failed to delete Intersection(s) due to error: ' + error, { id: loadingToast })

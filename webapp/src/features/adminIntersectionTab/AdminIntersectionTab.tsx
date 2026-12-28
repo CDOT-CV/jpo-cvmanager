@@ -142,9 +142,18 @@ const AdminIntersectionTab = () => {
       ? (error.data as { detail?: string }).detail
       : undefined
 
+  const deleteIntersection = async (intersectionId: string) => {
+    await deleteIntersectionMutation(intersectionId).unwrap()
+    setIntersectionSelection((current) =>
+      current.organizationId === organizationId
+        ? { ...current, rows: current.rows.filter((intersection) => intersection.intersection_id !== intersectionId) }
+        : current
+    )
+  }
+
   const onDelete = async (row: AdminEditIntersectionFormType) => {
     try {
-      await toast.promise(deleteIntersectionMutation(row.intersection_id).unwrap(), {
+      await toast.promise(deleteIntersection(row.intersection_id), {
         loading: `Deleting intersection ${row.intersection_id}`,
         success: `Successfully deleted intersection ${row.intersection_id}`,
         error: (error) => {
@@ -154,17 +163,13 @@ const AdminIntersectionTab = () => {
             : `Failed to delete intersection ${row.intersection_id}`
         },
       })
-      setIntersectionSelection((current) => ({
-        organizationId,
-        rows: current.rows.filter((intersection) => intersection.intersection_id !== row.intersection_id),
-      }))
     } catch (error) {
       console.error(`Failed to delete intersection ${row.intersection_id}:`, error)
     }
   }
 
   const multiDelete = async (rows: AdminEditIntersectionFormType[]) => {
-    const deletion = Promise.all(rows.map((row) => deleteIntersectionMutation(row.intersection_id).unwrap()))
+    const deletion = Promise.all(rows.map((row) => deleteIntersection(row.intersection_id)))
     try {
       await toast.promise(deletion, {
         loading: 'Deleting selected intersections',
@@ -176,7 +181,6 @@ const AdminIntersectionTab = () => {
             : 'Failed to delete one or more Intersection(s)'
         },
       })
-      setIntersectionSelection({ organizationId, rows: [] })
       handleRefresh()
     } catch (error) {
       console.error('Failed to delete selected intersections:', error)

@@ -139,10 +139,11 @@ const AdminUserTab = () => {
     const loadingToast = toast.loading(`Deleting User ${row.email}...`)
     try {
       await deleteUserApi(row.email).unwrap()
-      setUserSelection((current) => ({
-        organization,
-        rows: current.rows.filter((user) => user.email !== row.email),
-      }))
+      setUserSelection((current) =>
+        current.organization === organization
+          ? { ...current, rows: current.rows.filter((user) => user.email !== row.email) }
+          : current
+      )
       handleRefresh()
       toast.success('User Deleted Successfully', { id: loadingToast })
     } catch (error) {
@@ -153,8 +154,13 @@ const AdminUserTab = () => {
   const multiDelete = async (rows: AdminUserWithId[]) => {
     const loadingToast = toast.loading(`Deleting ${rows.length} Users...`)
     try {
-      await deleteMultipleUsersApi(rows.map((row) => row.email)).unwrap()
-      setUserSelection({ organization, rows: [] })
+      const emails = rows.map((row) => row.email)
+      await deleteMultipleUsersApi(emails).unwrap()
+      setUserSelection((current) =>
+        current.organization === organization
+          ? { ...current, rows: current.rows.filter((user) => !emails.includes(user.email)) }
+          : current
+      )
       handleRefresh()
       toast.success('Users Deleted Successfully', { id: loadingToast })
     } catch (error) {

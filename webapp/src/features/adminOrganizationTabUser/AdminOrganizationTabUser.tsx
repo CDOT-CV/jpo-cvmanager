@@ -244,10 +244,11 @@ const AdminOrganizationTabUser = (props: AdminOrganizationTabUserProps) => {
           id: selectedOrgId,
           users_to_remove: [row.email],
         }).unwrap()
-        setUserSelection((current) => ({
-          organizationId: selectedOrgId,
-          rows: current.rows.filter((user) => user.email !== row.email),
-        }))
+        setUserSelection((current) =>
+          current.organizationId === selectedOrgId
+            ? { ...current, rows: current.rows.filter((user) => user.email !== row.email) }
+            : current
+        )
         toast.success('User deleted successfully', { id: loadingToast })
         if (row.email === authLoginData?.data?.email) {
           dispatch(deleteOrgAssociationByOrgId(props.selectedOrgId))
@@ -296,7 +297,11 @@ const AdminOrganizationTabUser = (props: AdminOrganizationTabUserProps) => {
         id: selectedOrgId,
         users_to_remove: validEmails,
       }).unwrap()
-      setUserSelection({ organizationId: selectedOrgId, rows: [] })
+      setUserSelection((current) =>
+        current.organizationId === selectedOrgId
+          ? { ...current, rows: current.rows.filter((user) => !validEmails.includes(user.email)) }
+          : current
+      )
       for (const user of rows) {
         if (user.email === authLoginData?.data?.email) {
           dispatch(deleteOrgAssociationByOrgId(props.selectedOrgId))

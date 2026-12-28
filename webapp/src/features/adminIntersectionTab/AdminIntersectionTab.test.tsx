@@ -122,6 +122,32 @@ test('removes a successfully deleted intersection from the current selection', a
   expect(mocks.tableProps.current.selectedRows).toEqual([secondIntersection])
 })
 
+test('removes successful deletions even when another request in the same batch fails first', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let finishDeletion!: () => void
+  const request = new Promise<void>((resolve) => {
+    finishDeletion = resolve
+  })
+  mocks.deleteIntersection
+    .mockReturnValueOnce({ unwrap: () => request })
+    .mockReturnValueOnce({ unwrap: () => Promise.reject(new Error('request failed')) })
+  const newlySelectedIntersection = { ...firstIntersection, intersection_id: '789' }
+  renderTab()
+  act(() => mocks.tableProps.current.onSelectionChange([firstIntersection, secondIntersection]))
+  bulkDeleteAction().onClick()
+  await confirmDeletion()
+
+  act(() =>
+    mocks.tableProps.current.onSelectionChange([firstIntersection, secondIntersection, newlySelectedIntersection])
+  )
+  await act(async () => {
+    finishDeletion()
+    await request
+  })
+
+  expect(mocks.tableProps.current.selectedRows).toEqual([secondIntersection, newlySelectedIntersection])
+})
+
 test.each([
   ['row', { data: { detail: 'Intersection is in use' } }, 'Failed to delete intersection 123: Intersection is in use'],
   ['row', new Error('Network error'), 'Failed to delete intersection 123'],

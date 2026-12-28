@@ -244,10 +244,11 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
           id: selectedOrgId,
           rsus_to_remove: [rsu.ip],
         }).unwrap()
-        setRsuSelection((current) => ({
-          organizationId: selectedOrgId,
-          rows: current.rows.filter((row) => row.ip !== rsu.ip),
-        }))
+        setRsuSelection((current) =>
+          current.organizationId === selectedOrgId
+            ? { ...current, rows: current.rows.filter((row) => row.ip !== rsu.ip) }
+            : current
+        )
         toast.success('RSU deleted successfully', { id: loadingToast })
       } else {
         toast.dismiss(loadingToast)
@@ -292,7 +293,11 @@ const AdminOrganizationTabRsu = (props: AdminOrganizationTabRsuProps) => {
         id: selectedOrgId,
         rsus_to_remove: validRsuIps,
       }).unwrap()
-      setRsuSelection({ organizationId: selectedOrgId, rows: [] })
+      setRsuSelection((current) =>
+        current.organizationId === selectedOrgId
+          ? { ...current, rows: current.rows.filter((row) => !validRsuIps.includes(row.ip)) }
+          : current
+      )
       toast.success('RSU(s) deleted successfully', { id: loadingToast })
     } catch (error) {
       toast.error('Failed to delete RSU(s) due to error: ' + error, { id: loadingToast })
