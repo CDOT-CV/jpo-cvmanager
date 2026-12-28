@@ -43,10 +43,10 @@ class WzdxFeedControllerTest {
     private static final String FEED = "{\"type\":\"FeatureCollection\",\"features\":[]}";
 
     @Test
-    @DisplayName("GET /wzdx-feed returns 403 when unauthenticated")
-    void unauthenticated_returns403() throws Exception {
+    @DisplayName("GET /wzdx-feed returns 401 when unauthenticated")
+    void unauthenticated_returns401() throws Exception {
         mockMvc.perform(get("/wzdx-feed"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
