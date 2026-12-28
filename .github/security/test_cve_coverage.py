@@ -65,6 +65,20 @@ class CoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             coverage.matrix([self.target, self.target], [], False)
 
+    def test_rsu_status_monitor_scan_build_installs_its_local_snmp_dependency(self):
+        target = next(t for t in json.loads(coverage.INVENTORY.read_text(encoding="utf-8"))
+                      if t["id"] == "rsu-status-monitor")
+        root = Path(__file__).resolve().parents[2]
+        ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+        prerequisite = ET.parse(root / target["maven_prerequisite"] / "pom.xml")
+        application = ET.parse(root / target["maven_context"] / "pom.xml")
+        coordinates = ("groupId", "artifactId", "version")
+        artifact = tuple(prerequisite.findtext(f"m:{field}", namespaces=ns) for field in coordinates)
+        dependencies = application.findall("m:dependencies/m:dependency", ns)
+        self.assertEqual(artifact[1], "jpo-snmp")
+        self.assertIn(artifact, [tuple(dep.findtext(f"m:{field}", namespaces=ns) for field in coordinates)
+                                 for dep in dependencies])
+
     def test_authentication_changes_only_authenticated_target_eligibility(self):
         items = [{"id": "public"}, {"id": "private", "requires_auth": True}]
         self.assertEqual([t["enabled"] for t in coverage.matrix(items, [], False)["include"]], [True, False])
