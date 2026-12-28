@@ -28,6 +28,7 @@ FROM eclipse-temurin:22-jre-noble
 # --pull/--no-cache so a cached layer does not keep stale packages.
 RUN apt-get update \
 	&& apt-get upgrade -y --no-install-recommends \
+	&& apt-get install -y --no-install-recommends iputils-ping \
 	&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /home
