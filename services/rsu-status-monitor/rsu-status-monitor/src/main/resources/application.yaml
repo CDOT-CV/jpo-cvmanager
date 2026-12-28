@@ -67,6 +67,7 @@ spring:
 
 enable:
   monitoring: ${RSU_STATUS_MONITOR_ENABLE_MONITORING:true}
+  operational-metrics: ${RSU_STATUS_MONITOR_ENABLE_OPERATIONAL_METRICS:true}
   scms-monitoring: ${RSU_STATUS_MONITOR_ENABLE_SCMS:false}
 
 monitor:

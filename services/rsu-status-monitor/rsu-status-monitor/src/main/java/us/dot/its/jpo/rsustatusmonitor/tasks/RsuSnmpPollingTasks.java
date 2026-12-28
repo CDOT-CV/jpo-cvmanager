@@ -38,16 +38,20 @@ public class RsuSnmpPollingTasks {
     private final SnmpTaskExecutor executor;
     private final SnmpProperties properties;
     private final MeterRegistry meters;
+    private final boolean operationalMetricsEnabled;
     private final boolean scmsEnabled;
     private final SnmpTaskOptions options;
 
     public RsuSnmpPollingTasks(PostgresService postgres, RsuSnmpPollService pollService, SnmpTaskExecutor executor,
-            SnmpProperties properties, MeterRegistry meters, @Value("${enable.scms-monitoring:false}") boolean scmsEnabled) {
+            SnmpProperties properties, MeterRegistry meters,
+            @Value("${enable.operational-metrics:true}") boolean operationalMetricsEnabled,
+            @Value("${enable.scms-monitoring:false}") boolean scmsEnabled) {
         this.postgres = postgres;
         this.pollService = pollService;
         this.executor = executor;
         this.properties = properties;
         this.meters = meters;
+        this.operationalMetricsEnabled = operationalMetricsEnabled;
         this.scmsEnabled = scmsEnabled;
 
         var defaults = SnmpTaskOptions.defaults();
@@ -57,7 +61,9 @@ public class RsuSnmpPollingTasks {
 
     @Scheduled(fixedDelayString = "${monitor.interval}")
     public void pollRsuOperationalMetrics() {
-        pollFleet("operational_metrics", pollService::buildOperationalMetricsTask, pollService::publishOperationalMetrics);
+        if (operationalMetricsEnabled) {
+            pollFleet("operational_metrics", pollService::buildOperationalMetricsTask, pollService::publishOperationalMetrics);
+        }
     }
 
     @Scheduled(fixedDelayString = "${monitor.scms-interval}")

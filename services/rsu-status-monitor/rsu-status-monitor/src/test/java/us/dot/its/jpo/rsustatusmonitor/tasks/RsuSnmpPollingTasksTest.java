@@ -45,11 +45,12 @@ class RsuSnmpPollingTasksTest {
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final Agent agent = new Agent();
 
-    @Test void appendsEverySuccessfulEstimateAndSkipsExpiredMissingAndFailedReads() {
+    @Test void scmsOnlyAppendsEverySuccessfulEstimateAndSkipsExpiredMissingAndFailedReads() {
         when(postgres.getRsusWithCredentials()).thenReturn(List.of(
                 rsu(1, "101"), rsu(1, "102"), rsu(2, null), rsu(3, null), rsu(4, null), rsu(5, null)));
         try (var executor = executor()) {
-            var task = monitor(executor, true);
+            var task = monitor(executor, false, true);
+            task.pollRsuOperationalMetrics();
             task.pollScmsExpiration();
             task.pollScmsExpiration();
         }
@@ -62,6 +63,7 @@ class RsuSnmpPollingTasksTest {
         assertEquals(2, outcome("scms_expiration", "no_data"));
         assertEquals(2, outcome("scms_expiration", "timeout"));
         assertEquals(2, outcome("scms_expiration", "at_least"));
+        assertEquals(0, agent.gets.get());
         verifyNoInteractions(kafka);
     }
 
@@ -70,7 +72,7 @@ class RsuSnmpPollingTasksTest {
                 new RsuSnmpCredentials(2, "192.0.2.2", null, null, null, "1218", null),
                 new RsuSnmpCredentials(3, "192.0.2.3", "user", "fixture-password", null, "41", null)));
         try (var executor = executor()) {
-            monitor(executor, false).pollRsuOperationalMetrics();
+            monitor(executor).pollRsuOperationalMetrics();
         }
 
         assertEquals(1, agent.gets.get());
@@ -88,7 +90,7 @@ class RsuSnmpPollingTasksTest {
 
     @Test void disabledScmsDoesNotPollInventory() {
         try (var executor = executor()) {
-            monitor(executor, false).pollScmsExpiration();
+            monitor(executor).pollScmsExpiration();
         }
         verifyNoInteractions(postgres, kafka);
     }
@@ -97,7 +99,7 @@ class RsuSnmpPollingTasksTest {
         when(postgres.getRsusWithCredentials()).thenReturn(List.of(rsu(1, null), rsu(2, null)));
         agent.operationalMetricPeers = new CountDownLatch(2);
         try (var executor = executor()) {
-            monitor(executor, false).pollRsuOperationalMetrics();
+            monitor(executor).pollRsuOperationalMetrics();
         }
 
         assertEquals(2, outcome("operational_metrics", "partial"));
@@ -137,14 +139,14 @@ class RsuSnmpPollingTasksTest {
     }
 
     private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor) {
-        return monitor(executor, false);
+        return monitor(executor, true, false);
     }
 
-    private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor, boolean enabled) {
+    private RsuSnmpPollingTasks monitor(SnmpTaskExecutor executor, boolean operationalMetricsEnabled, boolean scmsEnabled) {
         var properties = new SnmpProperties(2, 5000, 161, 2);
         var security = new Ntcip1218SecurityTasks(Clock.fixed(Instant.parse("2026-12-03T12:34:00Z"), ZoneOffset.UTC));
         return new RsuSnmpPollingTasks(postgres, new RsuSnmpPollService(kafka, postgres, security),
-                executor, properties, meters, enabled);
+                executor, properties, meters, operationalMetricsEnabled, scmsEnabled);
     }
 
     private double outcome(String operation, String outcome) {
