@@ -24,7 +24,7 @@
         
         <!-- CVE overrides (https://github.com/CDOT-CV/jpo-cvmanager/pull/435): remove once SpringBoot updates its dependencies to these minimum versions -->
         <spring-framework.version>7.0.9</spring-framework.version>
-        <tomcat.version>11.0.25</tomcat.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <!-- End of CVE overrides -->
 
         <!-- CVE overrides for remaining Trivy findings; remove once resolved dependencies are patched upstream. -->

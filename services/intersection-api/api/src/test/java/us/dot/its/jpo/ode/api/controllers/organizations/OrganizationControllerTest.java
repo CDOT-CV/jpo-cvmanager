@@ -226,12 +226,12 @@ class OrganizationControllerTest {
     class ModifyOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(patch("/organizations")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validPatch)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -339,10 +339,10 @@ class OrganizationControllerTest {
     class GetOrganizations {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -412,11 +412,11 @@ class OrganizationControllerTest {
     class GetRsuIpsByOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/rsus")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -480,10 +480,10 @@ class OrganizationControllerTest {
     class GetRsuOrganizationAssignments {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/rsus/192.168.1.1"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -548,11 +548,11 @@ class OrganizationControllerTest {
     class GetRsuIpsNotInOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/rsus/available")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -600,11 +600,11 @@ class OrganizationControllerTest {
     class GetUserEmailsByOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/users")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -666,10 +666,10 @@ class OrganizationControllerTest {
     class GetUserOrganizationAssignments {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/users/user@example.com"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -708,11 +708,11 @@ class OrganizationControllerTest {
     class GetUserEmailsNotInOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/organizations/users/available")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -761,10 +761,10 @@ class OrganizationControllerTest {
     class DeleteOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(delete("/organizations/1"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test

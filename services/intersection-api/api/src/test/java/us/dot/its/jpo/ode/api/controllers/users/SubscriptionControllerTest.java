@@ -61,7 +61,7 @@ public class SubscriptionControllerTest {
 
     private CvManagerAuthToken authToken;
 
-    private static final String email = "user@example.com";
+    private static final String EMAIL = "user@example.com";
 
     private static final List<UserEmailNotificationDto> validSubscriptionsList = Arrays.asList(
             new UserEmailNotificationDto("Support Requests", "Test Org", 1, "Receive support requests from users", "admin", true,
@@ -106,11 +106,11 @@ public class SubscriptionControllerTest {
     class GetAllSubscriptions {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             // Spring Security filter runs before argument binding; unauthenticated → 403
             mockMvc.perform(get("/users/subscriptions/email-subscriptions"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -131,10 +131,10 @@ public class SubscriptionControllerTest {
             when(permissionService.isSuperUser()).thenReturn(false);
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenReturn(false);
-            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.USER)));
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(EMAIL, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.USER)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(EMAIL,
                     orgRoles(orgRole(1, "Test Organization", UserRole.USER)), false))
                     .thenReturn(validSubscriptionsList);
 
@@ -142,7 +142,7 @@ public class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.subscriptions").isArray())
                     .andExpect(jsonPath("$.subscriptions[0].category").value("Support Requests"))
                     .andExpect(jsonPath("$.subscriptions[1].category").value("Firmware Upgrade Failures"))
-                    .andExpect(jsonPath("$.email").value(email));
+                    .andExpect(jsonPath("$.email").value(EMAIL));
         }
 
         @Test
@@ -152,10 +152,10 @@ public class SubscriptionControllerTest {
             when(permissionService.isSuperUser()).thenReturn(false);
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenReturn(false);
-            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR)));
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(EMAIL, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(EMAIL,
                     orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR)), false))
                     .thenReturn(validSubscriptionsList);
 
@@ -164,7 +164,7 @@ public class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.subscriptions").isArray())
                     .andExpect(jsonPath("$.subscriptions[0].category").value("Support Requests"))
                     .andExpect(jsonPath("$.subscriptions[1].category").value("Firmware Upgrade Failures"))
-                    .andExpect(jsonPath("$.email").value(email));
+                    .andExpect(jsonPath("$.email").value(EMAIL));
         }
 
         @Test
@@ -174,10 +174,10 @@ public class SubscriptionControllerTest {
             when(permissionService.isSuperUser()).thenReturn(false);
             when(permissionService.hasRole(UserRole.USER)).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenReturn(false);
-            when(emailService.getOrgRolesForUser(email, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR), orgRole(2, "Admin Organization", UserRole.ADMIN)));
-            when(emailService.getAllEmailSubscriptionOptionsForUser(email,
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(EMAIL, false)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR), orgRole(2, "Admin Organization", UserRole.ADMIN)));
+            when(emailService.getAllEmailSubscriptionOptionsForUser(EMAIL,
                     orgRoles(orgRole(1, "Test Organization", UserRole.OPERATOR), orgRole(2, "Admin Organization", UserRole.ADMIN)), false))
                     .thenReturn(validSubscriptionsList);
 
@@ -186,7 +186,7 @@ public class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.subscriptions").isArray())
                     .andExpect(jsonPath("$.subscriptions[0].category").value("Support Requests"))
                     .andExpect(jsonPath("$.subscriptions[1].category").value("Firmware Upgrade Failures"))
-                    .andExpect(jsonPath("$.email").value(email));
+                    .andExpect(jsonPath("$.email").value(EMAIL));
         }
     }
 
@@ -195,13 +195,13 @@ public class SubscriptionControllerTest {
     class UpdateAllSubscriptions {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
-            // Spring Security filter runs before argument binding; unauthenticated → 403
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
+            // Spring Security filter runs before argument binding; unauthenticated → 401
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSubscriptionsList)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -223,16 +223,16 @@ public class SubscriptionControllerTest {
         void superUser_returns200() throws Exception {
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenReturn(true);
-            when(emailService.getOrgRolesForUser(email, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenReturn(true);
+            when(emailService.getOrgRolesForUser(EMAIL, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSubscriptionsList)))
                     .andExpect(status().isOk());
 
-            verify(emailService).updateEmailSubscriptions(email,
+            verify(emailService).updateEmailSubscriptions(EMAIL,
                     orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)), true, validSubscriptionsList);
         }
 
@@ -244,17 +244,17 @@ public class SubscriptionControllerTest {
             // Test Organization; both have since been revoked in the database
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
+            when(authToken.getEmail()).thenReturn(EMAIL);
             when(authToken.getOrgRoles()).thenReturn(Map.of(1, Pair.of(operatorOrg, UserRole.ADMIN)));
-            when(emailService.isSuperUser(email)).thenReturn(false);
-            when(emailService.getOrgRolesForUser(email, false)).thenReturn(Map.of());
+            when(emailService.isSuperUser(EMAIL)).thenReturn(false);
+            when(emailService.getOrgRolesForUser(EMAIL, false)).thenReturn(Map.of());
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validSubscriptionsList)))
                     .andExpect(status().isOk());
 
-            verify(emailService).updateEmailSubscriptions(email, Map.of(), false, validSubscriptionsList);
+            verify(emailService).updateEmailSubscriptions(EMAIL, Map.of(), false, validSubscriptionsList);
         }
 
         @Test
@@ -263,8 +263,8 @@ public class SubscriptionControllerTest {
         void deletedUser_returns403() throws Exception {
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenThrow(new AccessDeniedException("User not found"));
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenThrow(new AccessDeniedException("User not found"));
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -278,9 +278,9 @@ public class SubscriptionControllerTest {
         void superUser_returns400() throws Exception {
             when(permissionService.isSuperUser()).thenReturn(true);
             when(permissionService.getCvManagerAuthToken()).thenReturn(authToken);
-            when(authToken.getEmail()).thenReturn(email);
-            when(emailService.isSuperUser(email)).thenReturn(true);
-            when(emailService.getOrgRolesForUser(email, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
+            when(authToken.getEmail()).thenReturn(EMAIL);
+            when(emailService.isSuperUser(EMAIL)).thenReturn(true);
+            when(emailService.getOrgRolesForUser(EMAIL, true)).thenReturn(orgRoles(orgRole(1, "Test Organization", UserRole.ADMIN)));
 
             mockMvc.perform(post("/users/subscriptions/email-subscriptions")
                     .contentType(MediaType.APPLICATION_JSON)

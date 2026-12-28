@@ -161,12 +161,12 @@ class AdminIntersectionControllerTest {
     class GetAllIntersections {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
-            // Spring Security filter runs before argument binding; unauthenticated → 403
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
+            // Spring Security filter runs before argument binding; unauthenticated → 401
             mockMvc.perform(get("/admin/intersections")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -261,10 +261,10 @@ class AdminIntersectionControllerTest {
     class GetSingleIntersection {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/admin/intersections/12109"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -331,12 +331,12 @@ class AdminIntersectionControllerTest {
     class PatchIntersection {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(patch("/admin/intersections/12109")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validPatch)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -611,10 +611,10 @@ class AdminIntersectionControllerTest {
     class DeleteIntersection {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(delete("/admin/intersections/12109"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -681,10 +681,10 @@ class AdminIntersectionControllerTest {
     class GetAllowedSelections {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/admin/intersections/allowed-selections"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -740,11 +740,11 @@ class AdminIntersectionControllerTest {
     class GetIntersectionsNotInOrganization {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted (unauthenticated)")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted (unauthenticated)")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(get("/admin/intersections/available")
                     .header("Organization", 1))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -854,12 +854,12 @@ class AdminIntersectionControllerTest {
     class PostIntersection {
 
         @Test
-        @DisplayName("returns 403 when no permissions are granted")
-        void noPermissions_returns403() throws Exception {
+        @DisplayName("returns 401 when no permissions are granted")
+        void noPermissions_returns401() throws Exception {
             mockMvc.perform(post("/admin/intersections")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validCreate)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test

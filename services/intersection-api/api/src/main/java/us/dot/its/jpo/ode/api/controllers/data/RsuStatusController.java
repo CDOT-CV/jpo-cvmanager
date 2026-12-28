@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import us.dot.its.jpo.ode.api.models.snmp.RsuState;
-import us.dot.its.jpo.ode.api.accessors.rsuState.RsuStateRepository;
+import us.dot.its.jpo.ode.api.accessors.rsu_state.RsuStateRepository;
 
 import java.util.List;
 

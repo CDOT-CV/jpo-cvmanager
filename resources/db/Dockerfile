@@ -1,4 +1,5 @@
-FROM flyway/flyway:13.13.0-alpine
+# This image includes HttpClient 5.6.4, which fixes CVE-2026-71290.
+FROM flyway/flyway:13.15.0-alpine@sha256:56ecd1448d433845255ef64c7f467bc549c6ede036dcdd25761e8b1f6598662d
 
 # Create a non-root user to run Flyway migrations
 RUN addgroup -S flyway && adduser -S -G flyway flyway \
