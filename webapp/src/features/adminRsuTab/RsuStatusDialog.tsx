@@ -46,6 +46,58 @@ export const getChartExtent = (points: ChartPoint[], field: keyof ChartPoint) =>
   return [minimum, maximum]
 }
 
+const getTimeAxisTicks = (start: number, end: number) => {
+  // Calculate ticks at 6-hour intervals and include start and end of the time domain
+  const sixHoursInMs = 6 * 60 * 60 * 1000 // 6 hours in milliseconds
+  const startOfFirstInterval = Math.ceil(start / sixHoursInMs) * sixHoursInMs // Align to the next 6-hour mark
+  const xAxisTicks = []
+
+  // Add 6-hour interval ticks
+  for (let tick = startOfFirstInterval; tick <= end; tick += sixHoursInMs) {
+    xAxisTicks.push(tick)
+  }
+
+  // Ensure start and end of the time domain are included
+  if (!xAxisTicks.includes(start)) {
+    xAxisTicks.unshift(start)
+  }
+  if (!xAxisTicks.includes(end)) {
+    xAxisTicks.push(end)
+  }
+
+  return xAxisTicks
+}
+
+const UPTIME_WARNING_WIDTH = 160
+
+const renderUptimeWarning = (x: number | string) => {
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  const foreground = dark ? 'white' : 'black'
+
+  return (
+    <foreignObject x={x} y={20} width={UPTIME_WARNING_WIDTH} height={80}>
+      <div
+        style={{
+          border: `2px solid ${foreground}`,
+          backgroundColor: dark ? 'black' : 'white',
+          padding: '5px',
+          borderRadius: '5px',
+          fontSize: '14px',
+          fontWeight: 'bold',
+          whiteSpace: 'pre-wrap',
+          color: foreground,
+        }}
+      >
+        Yellow indicates more
+        <br />
+        than 90 days since
+        <br />
+        previous reboot.
+      </div>
+    </foreignObject>
+  )
+}
+
 const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp, token }) => {
   const [latestRsuState, setLatestRsuState] = useState<RsuState | null>(null)
   const [historicalData, setHistoricalData] = useState<RsuState[] | null>(null)
@@ -267,34 +319,9 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
   // Calculate whether to position the box in the top right corner
   const isEarlyReboot = rebootPoints.some((time) => time < timeDomain[0] + (timeDomain[1] - timeDomain[0]) * 0.4)
 
-  // Set the warning box position dynamically to one of the top corners of the chart
-  const warningBoxWidth = 160 // Width of the warning box in pixels
-  const warningBoxHeight = 80 // Height of the warning box in pixels
-  const warningBoxX = isEarlyReboot ? `calc(98% - ${warningBoxWidth}px)` : 100
-  const warningBoxY = 20 // Keep the Y position constant
+  const warningBoxX = isEarlyReboot ? `calc(98% - ${UPTIME_WARNING_WIDTH}px)` : 100
 
-  // Adjust the position to align the top-right corner of the box
-
-  // Calculate ticks at 6-hour intervals and include start and end of the time domain
-  const sixHoursInMs = 6 * 60 * 60 * 1000 // 6 hours in milliseconds
-  const startOfFirstInterval = Math.ceil(timeDomain[0] / sixHoursInMs) * sixHoursInMs // Align to the next 6-hour mark
-  const xAxisTicks = []
-
-  // Add 6-hour interval ticks
-  for (let tick = startOfFirstInterval; tick <= timeDomain[1]; tick += sixHoursInMs) {
-    xAxisTicks.push(tick)
-  }
-
-  // Ensure start and end of the time domain are included
-  if (!xAxisTicks.includes(timeDomain[0])) {
-    xAxisTicks.unshift(timeDomain[0])
-  }
-  if (!xAxisTicks.includes(timeDomain[1])) {
-    xAxisTicks.push(timeDomain[1])
-  }
-
-  // Sort ticks to maintain order
-  xAxisTicks.sort((a, b) => a - b)
+  const xAxisTicks = getTimeAxisTicks(timeDomain[0], timeDomain[1])
 
   const formatChartTitle = (startDate: string, endDate: string, label: string) => {
     const [start, end] = new Date(startDate) <= new Date(endDate) ? [startDate, endDate] : [endDate, startDate]
@@ -500,33 +527,7 @@ const RsuStatusDialog: React.FC<RsuStatusDialogProps> = ({ open, onClose, rsuIp,
                         fill={uptimeData.length === 1 ? 'currentColor' : 'transparent'}
                         lineJointType="monotoneX"
                       />
-                      {/* Conditional textbox for warning */}
-                      {yellowUptimeTarget < uptimeDomain[1] && (
-                        <foreignObject x={warningBoxX} y={warningBoxY} width={warningBoxWidth} height={warningBoxHeight}>
-                          <div
-                            style={{
-                              border: `2px solid ${
-                                window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black'
-                              }`,
-                              backgroundColor: window.matchMedia('(prefers-color-scheme: dark)').matches
-                                ? 'black'
-                                : 'white',
-                              padding: '5px',
-                              borderRadius: '5px',
-                              fontSize: '14px',
-                              fontWeight: 'bold',
-                              whiteSpace: 'pre-wrap',
-                              color: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'white' : 'black',
-                            }}
-                          >
-                            Yellow indicates more
-                            <br />
-                            than 90 days since
-                            <br />
-                            previous reboot.
-                          </div>
-                        </foreignObject>
-                      )}
+                      {yellowUptimeTarget < uptimeDomain[1] && renderUptimeWarning(warningBoxX)}
                     </ScatterChart>
                   </ResponsiveContainer>
                 </>
