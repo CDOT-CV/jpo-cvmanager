@@ -243,16 +243,6 @@ const AdminTable = (props: AdminTableProps) => {
     selectedRows.current = props.selectedRows ?? []
   }, [props.selectedRows])
 
-  // Function to check if a row is missing organizations
-  const isMissingOrganizations = (rowData: any) => {
-    try {
-      return Array.isArray(rowData?.organizations) && rowData?.organizations?.length === 0
-    } catch (e) {
-      console.error('Error checking if row is missing organizations:', e)
-      return false
-    }
-  }
-
   // Determine if server-side pagination is enabled
   const isServerSidePagination = props.handleQueryChange !== undefined
   const handleServerQueryChange = async (query: Query<any>) => {
