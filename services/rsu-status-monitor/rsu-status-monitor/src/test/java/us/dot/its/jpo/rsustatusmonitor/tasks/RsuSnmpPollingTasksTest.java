@@ -4,10 +4,15 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigInteger;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.mockito.ArgumentCaptor;
+import us.dot.its.jpo.geojsonconverter.partitioner.RsuIntersectionKey;
 import us.dot.its.jpo.rsustatusmonitor.models.postgres.derived.RsuSnmpCredentials;
 import us.dot.its.jpo.rsustatusmonitor.models.snmp.RsuState;
 import us.dot.its.jpo.rsustatusmonitor.services.KafkaProducerService;
@@ -28,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@Timeout(15)
 class RsuSnmpPollingTasksTest {
     private final PostgresService postgres = mock(PostgresService.class);
     private final KafkaProducerService kafka = mock(KafkaProducerService.class);
@@ -66,6 +72,34 @@ class RsuSnmpPollingTasksTest {
         verify(kafka, times(2)).sendRsuStatus(any(), any());
     }
 
+    @Test
+    void publishesAHealthyDeviceInTheNextBatchAfterTimeoutAndEmptyResponse() {
+        when(postgres.getRsusWithCredentials()).thenReturn(List.of(rsu(1, null), rsu(2, null), rsu(3, null)));
+        var missing = new SnmpValue.ExceptionValue(SnmpValue.ExceptionValue.Kind.NO_SUCH_INSTANCE);
+        agent.unreachable = Set.of("192.0.2.1");
+        agent.readings = Map.of(
+                "192.0.2.2", List.of(missing, missing, missing),
+                "192.0.2.3", List.of(new SnmpValue.IntegerValue(120), new SnmpValue.IntegerValue(-1),
+                        new SnmpValue.IntegerValue(3)));
+
+        try (var executor = executor()) {
+            monitor(executor).pollRsuOperationalMetrics();
+        }
+
+        var key = ArgumentCaptor.forClass(RsuIntersectionKey.class);
+        var state = ArgumentCaptor.forClass(RsuState.class);
+        verify(kafka).sendRsuStatus(key.capture(), state.capture());
+        assertEquals("192.0.2.3", key.getValue().getRsuId());
+        assertEquals(-1, key.getValue().getIntersectionId());
+        assertEquals("192.0.2.3", state.getValue().getRsuIP());
+        assertEquals(120L, state.getValue().getUptime());
+        assertEquals(-1.0, state.getValue().getTemperature());
+        assertEquals(3, state.getValue().getMode());
+        assertEquals(1, outcome("operational_metrics", "timeout"));
+        assertEquals(1, outcome("operational_metrics", "no_data"));
+        assertEquals(1, outcome("operational_metrics", "succeeded"));
+    }
+
     private SnmpTaskExecutor executor() {
         return new SnmpTaskExecutor(agent, new SnmpExecutorOptions(2, 4, Duration.ofSeconds(2)));
     }
@@ -87,6 +121,8 @@ class RsuSnmpPollingTasksTest {
     private static class Agent implements SnmpClient {
         private final AtomicInteger gets = new AtomicInteger();
         private CountDownLatch operationalMetricPeers;
+        private Set<String> unreachable = Set.of();
+        private Map<String, List<SnmpValue>> readings = Map.of();
 
         @Override public SnmpClient scoped(SnmpCallContext scope) { return this; }
         @Override public int concurrencyLimit() { return 2; }
@@ -96,6 +132,7 @@ class RsuSnmpPollingTasksTest {
             if (operationalMetricPeers != null) {
                 operationalMetricPeers.countDown();
                 try {
+                    // The second request releases both workers. The timeout only guards against serial execution.
                     if (!operationalMetricPeers.await(5, TimeUnit.SECONDS)) throw new SnmpException(SnmpException.Kind.TIMEOUT, false);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -104,6 +141,14 @@ class RsuSnmpPollingTasksTest {
             }
             assertEquals(List.of("1.3.6.1.4.1.1206.4.2.18.12.1.0", "1.3.6.1.4.1.1206.4.2.18.12.2.0",
                     "1.3.6.1.4.1.1206.4.2.18.16.3.0"), oids.stream().map(SnmpOid::value).toList());
+            if (unreachable.contains(target.address())) {
+                throw new SnmpException(SnmpException.Kind.TIMEOUT, false);
+            }
+            var values = readings.get(target.address());
+            if (values != null) {
+                return List.of(new SnmpBinding(oids.get(0), values.get(0)),
+                        new SnmpBinding(oids.get(1), values.get(1)), new SnmpBinding(oids.get(2), values.get(2)));
+            }
             return List.of(new SnmpBinding(oids.get(0),
                             new SnmpValue.UnsignedValue(SnmpValue.UnsignedValue.Kind.COUNTER32, BigInteger.valueOf(4_000_000_000L))),
                     new SnmpBinding(oids.get(1), new SnmpValue.ExceptionValue(SnmpValue.ExceptionValue.Kind.NO_SUCH_INSTANCE)),
