@@ -114,7 +114,7 @@ services:
     profiles:
       - basic
       - cvmanager_postgres
-    image: postgis/postgis:15-master
+    image: postgis/postgis:15-3.7@sha256:d502e894101e8b0283ce7add27db965d15afd487414ed6ff52d59a7ee8fe5150
     restart: always
     ports:
       - "5432:5432"

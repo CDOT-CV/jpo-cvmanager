@@ -406,13 +406,53 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+  build_psql_client_image:
+    needs: [test_change_limit, validate_migrations]
+    if: ${{ !cancelled() && needs.validate_migrations.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/cvmanager-psql-client
+          tags: |
+            type=sha
+            type=ref,event=branch
+
+      - name: Build and push psql-client image
+        uses: docker/build-push-action@v6
+        with:
+          context: resources/db/
+          file: resources/db/Dockerfile.psql-client
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
   validate_migrations:
     needs: test_change_limit
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgis/postgis:15-3.4
+        image: postgis/postgis:15-3.7@sha256:d502e894101e8b0283ce7add27db965d15afd487414ed6ff52d59a7ee8fe5150
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -451,6 +491,15 @@ jobs:
             -user=postgres \
             -password=postgres \
             info
+
+      - name: Verify psql-client connectivity, migration check, and spatial queries
+        run: |
+          docker build -f resources/db/Dockerfile.psql-client -t cvmanager-psql-client:ci resources/db/
+          docker run --rm --network host -e PGPASSWORD=postgres cvmanager-psql-client:ci \
+            psql -h localhost -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "SELECT 1 FROM flyway_schema_history WHERE success = true LIMIT 1;" \
+            -c "SELECT PostGIS_Version(), COUNT(geography), MIN(ST_SRID(geography::geometry)) FROM rsus;" \
+            -c "SELECT r.rsu_id, i.intersection_id, ROUND(ST_Distance(r.geography, i.ref_pt)::numeric, 2) AS dist_m FROM rsus r JOIN intersections i ON ST_DWithin(r.geography, i.ref_pt, 50000) LIMIT 5;"
 
   sonar:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

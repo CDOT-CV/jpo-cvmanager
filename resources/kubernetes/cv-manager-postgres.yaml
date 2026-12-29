@@ -77,8 +77,10 @@ spec:
       containers:
         - name: 'cv-manager-postgis'
           imagePullPolicy: Always
-          # Do not update this postgis image, this is using the official image
-          image: postgis/postgis:latest
+          # Pinned official PostGIS 15-3.7 image for dev/test.
+          # For prod (PostgreSQL 16), use postgis/postgis:16-3.7@sha256:7c8b8ae51a120441fc62a8ff5a3109dd9d8f5f118394092b43d35615bc42bfbf
+          # See docs/postgis-upgrade-runbook.md for backup/restore and collation checks before upgrading.
+          image: postgis/postgis:15-3.7@sha256:d502e894101e8b0283ce7add27db965d15afd487414ed6ff52d59a7ee8fe5150
           resources:
             requests:
               memory: '4Gi'

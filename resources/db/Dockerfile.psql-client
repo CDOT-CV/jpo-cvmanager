@@ -1,0 +1,11 @@
+# Minimal PostgreSQL 15 client image for the cv-manager-api wait-for-migrations init container.
+# Avoids the Go-compiled gosu binary shipped in official postgres:* server images.
+# Alpine 3.22 is the active Alpine release that packages postgresql15-client (15.20).
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+
+RUN apk upgrade --no-cache \
+    && apk add --no-cache postgresql15-client \
+    && addgroup -S psql \
+    && adduser -S -G psql psql
+
+USER psql

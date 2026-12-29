@@ -14,6 +14,8 @@ resources/db/
     V{N}__*.sql        # Subsequent versioned migrations (sequential integers)
     R__sample_data.sql # Dev seed data -- re-runs when checksum changes
   flyway.toml               # Shared Flyway configuration
+  Dockerfile                # Flyway migration Job image
+  Dockerfile.psql-client    # Minimal PG 15 client image for wait-for-migrations
   README.md                 # This file
 ```
 
@@ -111,9 +113,9 @@ Table descriptions are stored as SQL comments in the database (applied by migrat
 
 ## Kubernetes deployment
 
-The Flyway image for Kubernetes is built and pushed to GHCR automatically by CI on every
+The Flyway image (`resources/db/Dockerfile`) and PostgreSQL 15 client image (`resources/db/Dockerfile.psql-client`) for Kubernetes are built and pushed to GHCR automatically by CI on every
 merge to `develop` or `cdot-release*`. See `resources/kubernetes/README.md` for how to
-identify the correct image tag and apply the migration Job.
+identify the correct image tags and apply the migration Job, and see [`docs/postgis-upgrade-runbook.md`](../../docs/postgis-upgrade-runbook.md) for the tested PostGIS upgrade and backup/restore procedure.
 
 **Views**
 

@@ -83,7 +83,8 @@ spec:
     spec:
       initContainers:
         - name: wait-for-migrations
-          image: postgres:15-alpine
+          # Replace with the pinned image built from resources/db/Dockerfile.psql-client (published to GHCR by CI)
+          image: ghcr.io/<github-org>/cvmanager-psql-client:sha-<short-sha>
           command:
             - sh
             - -c

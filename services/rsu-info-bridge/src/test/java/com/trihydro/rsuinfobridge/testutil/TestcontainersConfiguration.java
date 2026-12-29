@@ -13,7 +13,7 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfiguration {
 
     private static final DockerImageName POSTGIS_IMAGE = DockerImageName
-            .parse("postgis/postgis:15-3.4-alpine")
+            .parse("postgis/postgis:15-3.7-alpine@sha256:c217861d2d86ee28f713e011d4b67708e8b8bd99192fcc0cb1b70cb3ff6aeeee")
             .asCompatibleSubstituteFor("postgres");
 
     @Bean
