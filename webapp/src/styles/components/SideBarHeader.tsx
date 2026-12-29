@@ -9,12 +9,18 @@ type SideBarHeaderProps = {
   children?: ReactNode
   mapHeading?: boolean
   closeButtonLabel?: string
+  closeDisabled?: boolean
 }
 
 export const SideBarHeader = (props: SideBarHeaderProps) => {
   const theme = useTheme()
   const closeButton = (
-    <IconButton onClick={props.onClick} aria-label={props.closeButtonLabel} sx={{ color: theme.palette.text.primary }}>
+    <IconButton
+      onClick={props.onClick}
+      aria-label={props.closeButtonLabel}
+      disabled={props.closeDisabled}
+      sx={{ color: theme.palette.text.primary }}
+    >
       <CloseIcon />
     </IconButton>
   )

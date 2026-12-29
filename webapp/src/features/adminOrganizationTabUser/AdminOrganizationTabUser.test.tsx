@@ -41,7 +41,7 @@ vi.mock('../../generalSlices/userSlice', async (importOriginal) => ({
   selectLoadingGlobal: () => mocks.loadingGlobal.value,
   selectAuthLoginData: () => ({ data: { email: mocks.authEmail.value } }),
   selectEmail: () => mocks.authEmail.value,
-  addOrModifyOrgAssociationByOrgName: (payload: any) => ({ type: 'addOrModify', payload }),
+  addOrModifyOrgAssociationByOrgId: (payload: any) => ({ type: 'addOrModifyById', payload }),
 }))
 vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/organizationApiSlice')>()),
@@ -314,7 +314,10 @@ describe('AdminOrganizationTabUser', () => {
         await actions()[3].onClick()
       })
       expect(mocks.dispatch).toHaveBeenCalledTimes(1)
-      expect(mocks.dispatch.mock.calls[0][0].payload).toEqual({ name: 'Org', role: 'admin' })
+      expect(mocks.dispatch.mock.calls[0][0]).toEqual({
+        type: 'addOrModifyById',
+        payload: { name: 'Org', organization: 1, role: 'admin' },
+      })
     })
 
     it('shows an error toast and keeps the selection when the patch fails', async () => {
@@ -365,7 +368,10 @@ describe('AdminOrganizationTabUser', () => {
       })
       await waitFor(() => expect(mocks.toast.success).toHaveBeenCalled())
       expect(mocks.dispatch).toHaveBeenCalledTimes(1)
-      expect(mocks.dispatch.mock.calls[0][0].payload).toEqual({ name: 'Org', role: 'admin' })
+      expect(mocks.dispatch.mock.calls[0][0]).toEqual({
+        type: 'addOrModifyById',
+        payload: { name: 'Org', organization: 1, role: 'admin' },
+      })
     })
 
     it('shows an error toast when the patch fails', async () => {

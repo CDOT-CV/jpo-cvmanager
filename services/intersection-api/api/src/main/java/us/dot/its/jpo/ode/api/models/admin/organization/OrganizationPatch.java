@@ -62,11 +62,11 @@ public class OrganizationPatch {
     @JsonProperty("intersections_to_remove")
     private List<Integer> intersectionsToRemove;
 
-    @Schema(description = "When non-null, bulk-apply this TIM deposit setting to all RSUs currently in the organization")
+    @Schema(description = "When non-null, bulk-apply this TIM deposit setting to RSUs owned by the organization")
     @JsonProperty("tim_deposit")
     private Boolean timDeposit;
 
-    @Schema(description = "When non-null, bulk-apply this SNMP monitoring setting to all RSUs currently in the organization")
+    @Schema(description = "When non-null, bulk-apply this SNMP monitoring setting to RSUs owned by the organization")
     @JsonProperty("snmp_monitoring")
     private Boolean snmpMonitoring;
 }
