@@ -47,7 +47,9 @@ Update the `image:` field in `cv-manager-flyway.yaml` to match the pushed tag be
    ```sh
    kubectl wait --for=condition=complete job/cv-manager-flyway-migrate --timeout=120s
    ```
-3. Apply remaining services. The `cv-manager-api` Deployment includes an init container that polls `flyway_schema_history` and will not start until migrations succeed.
+3. Apply remaining services. The `cv-manager-api` Deployment includes a `wait-for-migrations` init container built from `resources/db/Dockerfile.psql-client` (`ghcr.io/<github-org>/cvmanager-psql-client:sha-<short-sha>`) that polls `flyway_schema_history` and will not start until migrations succeed.
+
+For PostGIS image upgrades, vulnerability scans, extension/collation compatibility checks, and the tested backup/restore procedure, see [`docs/postgis-upgrade-runbook.md`](../../docs/postgis-upgrade-runbook.md).
 
 **Adding a new migration:**
 
