@@ -147,6 +147,24 @@ describe('AdminOrganizationTabIntersection', () => {
     expect(actions()).toHaveLength(4)
     expect(mocks.tableProps.current.handleQueryChange).toBeTypeOf('function')
     expect(mocks.tableProps.current.tableRef).toBeTruthy()
+    expect(mocks.tableProps.current.selectionKeyField).toBe('intersection_id')
+    expect(mocks.tableProps.current.selectedRows).toEqual([])
+  })
+
+  it('keeps multi-select and bulk delete selections across server pages', async () => {
+    renderComponent()
+    const firstPageRows = [row('10')]
+    const allSelectedRows = [...firstPageRows, row('20')]
+
+    act(() => mocks.tableProps.current.onSelectionChange(firstPageRows))
+    act(() => mocks.tableProps.current.onSelectionChange(allSelectedRows))
+
+    expect(mocks.tableProps.current.selectedRows).toEqual(allSelectedRows)
+    expect(actions()[1].disabled).toBe(false)
+
+    const options = await confirmYes(1, [allSelectedRows[1]])
+    expect(options.message).toContain('delete 2 Intersection(s)')
+    expect(mocks.patch).toHaveBeenCalledWith({ id: 1, intersections_to_remove: [10, 20] })
   })
 
   it('fetches the requested server-side page', async () => {
@@ -248,10 +266,14 @@ describe('AdminOrganizationTabIntersection', () => {
   })
 
   describe('intersectionOnDelete', () => {
-    it('shows a loading toast with the id', async () => {
+    it('shows a loading toast and removes only the deleted intersection from the selection', async () => {
       renderComponent()
-      await confirmYes(0, row('10'))
+      const removed = row('10')
+      const remaining = row('20')
+      act(() => mocks.tableProps.current.onSelectionChange([removed, remaining]))
+      await confirmYes(0, removed)
       expect(mocks.toast.loading).toHaveBeenCalledWith('Deleting Intersection 10...')
+      expect(mocks.tableProps.current.selectedRows).toEqual([remaining])
     })
 
     it('alerts and does not patch when it belongs to only one organization', async () => {
@@ -381,7 +403,7 @@ describe('AdminOrganizationTabIntersection', () => {
       expect((actions()[2].icon() as ReactElement<any>).props.value).toHaveLength(1)
     })
 
-    it('clears the selection when the organization changes', () => {
+    it('clears pending additions and hides selected intersections when switching organizations', () => {
       const ui = (id: number, name: string) => (
         <ThemeProvider theme={testTheme}>
           <Provider store={setupStore({})}>
@@ -391,10 +413,14 @@ describe('AdminOrganizationTabIntersection', () => {
       )
       const { rerender } = render(ui(1, 'Org'))
       selectIntersections([row('30')])
+      act(() => mocks.tableProps.current.onSelectionChange([row('10')]))
+      expect(actions()[1].disabled).toBe(false)
       expect((actions()[2].icon() as ReactElement<any>).props.value).toHaveLength(1)
 
       rerender(ui(2, 'Other'))
       expect((actions()[2].icon() as ReactElement<any>).props.value).toHaveLength(0)
+      expect(mocks.tableProps.current.selectedRows).toEqual([])
+      expect(actions()[1].disabled).toBe(true)
     })
   })
 })

@@ -47,6 +47,9 @@ interface AdminTableProps {
   handleQueryChange?: (query: Query<any>) => Promise<QueryResult<any>>
   isLoading?: boolean
   tableRef?: React.MutableRefObject<any>
+  selectionKeyField?: string
+  selectedRows?: any[]
+  onSelectionChange?: (selectedRows: any[]) => void
 }
 
 const useStyles = makeStyles({
@@ -70,17 +73,30 @@ const useStyles = makeStyles({
   },
 })
 
+const AdminTableSelectionContext = React.createContext<any[] | undefined>(undefined)
+
 // Keep the toolbar mounted when table data refreshes.
 const AdminTableToolbar = (props: React.ComponentProps<typeof MTableToolbar>) => {
   const classes = useStyles()
+  const selectedRows = React.useContext(AdminTableSelectionContext)
+  // Material Table uses its checked rows for both the count and bulk actions.
+  const originalData =
+    selectedRows?.map((row) => ({
+      ...row,
+      tableData: { ...row.tableData, checked: true },
+    })) ?? props.originalData
   return (
     <div className={classes.toolbarWrapper}>
-      <MTableToolbar {...props} />
+      <MTableToolbar {...props} originalData={originalData} />
     </div>
   )
 }
 
 const getActionIcon = (title: string) => {
+  if (title.startsWith('Delete')) {
+    return <DeleteOutline color="primary" />
+  }
+
   switch (title) {
     case 'New':
       return <AddCircleOutline />
@@ -92,8 +108,6 @@ const getActionIcon = (title: string) => {
       return <AddCircleOutline />
     case 'Refresh':
       return <Refresh />
-    case 'Delete':
-      return <DeleteOutline color="primary" />
     case 'Edit':
       return <ModeEditOutline color="primary" />
     default:
@@ -191,9 +205,10 @@ const AdminTableAction = (actionProps: any) => {
         variant={iconProps?.itemType}
         color={iconProps?.color}
         size="small"
+        disabled={action.disabled || actionProps.disabled}
         startIcon={getActionIcon(iconProps?.title)}
         sx={{ padding: '4px 8px', margin: '0px 4px' }}
-        onClick={action?.onClick}
+        onClick={(event) => action.onClick?.(event, actionProps.data)}
       >
         <Typography className="capital-case museo-slab" fontSize="12px">
           {iconProps?.title}
@@ -222,11 +237,53 @@ const AdminTableAction = (actionProps: any) => {
 
 const AdminTable = (props: AdminTableProps) => {
   const theme = useTheme()
+  const currentPageRows = React.useRef<any[]>([])
+  const selectedRows = React.useRef(props.selectedRows ?? [])
+  React.useEffect(() => {
+    selectedRows.current = props.selectedRows ?? []
+  }, [props.selectedRows])
 
   // Determine if server-side pagination is enabled
   const isServerSidePagination = props.handleQueryChange !== undefined
+  const handleServerQueryChange = async (query: Query<any>) => {
+    const result = await props.handleQueryChange!(query)
+    if (!props.selectionKeyField) {
+      return result
+    }
 
-  return (
+    currentPageRows.current = result.data
+    const selectedKeys = new Set(selectedRows.current.map((row) => row[props.selectionKeyField!]))
+    return {
+      ...result,
+      data: result.data.map((row) => ({
+        ...row,
+        tableData: {
+          ...row.tableData,
+          checked: selectedKeys.has(row[props.selectionKeyField!]),
+        },
+      })),
+    }
+  }
+
+  const handleSelectionChange = (pageSelection: any[]) => {
+    if (!props.selectionKeyField) {
+      props.onSelectionChange?.(pageSelection)
+      return
+    }
+
+    const keyField = props.selectionKeyField
+    const currentPageKeys = new Set(currentPageRows.current.map((row) => row[keyField]))
+    const selectionByKey = new Map(
+      selectedRows.current.filter((row) => !currentPageKeys.has(row[keyField])).map((row) => [row[keyField], row])
+    )
+    pageSelection.forEach((row) => selectionByKey.set(row[keyField], row))
+    const mergedSelection = Array.from(selectionByKey.values())
+    selectedRows.current = mergedSelection
+    props.onSelectionChange?.(mergedSelection)
+  }
+
+  const toolbarSelection = isServerSidePagination && props.selectionKeyField ? props.selectedRows : undefined
+  const table = (
     <Box
       sx={{
         '& .MuiTableSortLabel-root': { textTransform: 'capitalize' },
@@ -273,14 +330,16 @@ const AdminTable = (props: AdminTableProps) => {
           ...column,
         }))}
         // Use data function for server-side, data array for client-side
-        data={isServerSidePagination ? props.handleQueryChange! : (props.data ?? [])}
+        data={isServerSidePagination ? handleServerQueryChange : (props.data ?? [])}
         title={props.title}
         editable={props.editable}
         isLoading={props.isLoading}
         tableRef={props.tableRef}
+        onSelectionChange={props.onSelectionChange ? handleSelectionChange : undefined}
         options={{
           selection: props.selection === undefined ? true : props.selection,
           selectionProps: props.selectionProps,
+          ...(props.selectionKeyField ? { idSynonym: props.selectionKeyField } : {}),
           ...(props.mapPanelStyle && { draggable: false, overflowY: 'visible' }),
           searchFieldAlignment: 'left',
           actionsColumnIndex: -1,
@@ -291,7 +350,9 @@ const AdminTable = (props: AdminTableProps) => {
             backgroundColor: isMissingOrganizations(rowData) ? theme.palette.custom.tableErrorBackground : 'inherit',
           }),
           headerStyle: {
-            backgroundColor: props.mapPanelStyle ? theme.palette.custom.tableHeaderBackground : theme.palette.background.paper,
+            backgroundColor: props.mapPanelStyle
+              ? theme.palette.custom.tableHeaderBackground
+              : theme.palette.background.paper,
           },
           pageSize: props.defaultPageSize ?? 25,
           pageSizeOptions: props.pageSizeOptions === undefined ? [5, 25, 50, 100] : props.pageSizeOptions,
@@ -311,6 +372,9 @@ const AdminTable = (props: AdminTableProps) => {
         }}
       />
     </Box>
+  )
+  return (
+    <AdminTableSelectionContext.Provider value={toolbarSelection}>{table}</AdminTableSelectionContext.Provider>
   )
 }
 export default AdminTable

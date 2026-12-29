@@ -159,6 +159,25 @@ describe('AdminOrganizationTabRsu', () => {
     expect(mocks.tableProps.current.isLoading).toBeDefined()
   })
 
+  it('keeps multi-select and bulk delete selections across server pages', async () => {
+    renderComponent()
+    const firstPageRows = [rsu('1.1.1.1')]
+    const allSelectedRows = [...firstPageRows, rsu('2.2.2.2')]
+
+    expect(mocks.tableProps.current.selectionKeyField).toBe('ip')
+    act(() => mocks.tableProps.current.onSelectionChange(firstPageRows))
+    act(() => mocks.tableProps.current.onSelectionChange(allSelectedRows))
+
+    expect(mocks.tableProps.current.selectedRows).toEqual(allSelectedRows)
+    expect(actions()[1].disabled).toBe(false)
+
+    const options = await confirmYes(1, [allSelectedRows[1]])
+    expect(options.message).toContain('delete 2 RSU(s)')
+    expect(mocks.patch).toHaveBeenCalledWith({ id: 1, rsus_to_remove: ['1.1.1.1', '2.2.2.2'] })
+    expect(mocks.tableProps.current.selectedRows).toEqual([])
+    expect(actions()[1].disabled).toBe(true)
+  })
+
   describe('TIM deposit and SNMP monitoring status', () => {
     it('shows the organization aggregate even when every visible RSU is enabled', () => {
       mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Mixed', snmp_monitoring: 'Disabled' } })
@@ -238,7 +257,11 @@ describe('AdminOrganizationTabRsu', () => {
   describe('rsuOnDelete', () => {
     it('removes an RSU that belongs to multiple organizations', async () => {
       renderComponent()
-      await confirmYes(0, rsu('1.1.1.1'))
+      const removed = rsu('1.1.1.1')
+      const remaining = rsu('2.2.2.2')
+      act(() => mocks.tableProps.current.onSelectionChange([removed, remaining]))
+      await confirmYes(0, removed)
+      expect(mocks.tableProps.current.selectedRows).toEqual([remaining])
       expect(mocks.toast.loading).toHaveBeenCalledWith('Deleting RSU 1.1.1.1...')
       expect(mocks.toast.success).toHaveBeenCalledWith('RSU deleted successfully', { id: 'toast-id' })
     })
@@ -417,9 +440,11 @@ describe('AdminOrganizationTabRsu', () => {
     })
   })
 
-  it('clears the pending RSUs when the selected organization changes', async () => {
+  it('clears pending additions and hides selected rows when switching organizations', async () => {
     const { rerender } = renderComponent()
     selectRsus([rsu('3.3.3.3')])
+    act(() => mocks.tableProps.current.onSelectionChange([rsu('1.1.1.1')]))
+    expect(actions()[1].disabled).toBe(false)
     rerender(
       <ThemeProvider theme={testTheme}>
         <Provider store={setupStore({})}>
@@ -427,6 +452,8 @@ describe('AdminOrganizationTabRsu', () => {
         </Provider>
       </ThemeProvider>
     )
+    expect(mocks.tableProps.current.selectedRows).toEqual([])
+    expect(actions()[1].disabled).toBe(true)
     await act(async () => {
       await actions()[3].onClick()
     })
