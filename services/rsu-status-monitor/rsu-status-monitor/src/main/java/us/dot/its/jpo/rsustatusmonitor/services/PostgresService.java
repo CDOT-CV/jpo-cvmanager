@@ -43,10 +43,10 @@ public class PostgresService {
     public void appendScmsExpiration(int rsuId, Instant observedAt, Instant expiration) {
         entityManager.createNativeQuery("""
                 INSERT INTO public.scms_health (timestamp, health, expiration, rsu_id)
-                VALUES (:observedAt, CAST(:health AS bit(1)), :expiration, :rsuId)
+                VALUES (:observedAt, :health, :expiration, :rsuId)
                 """)
                 .setParameter("observedAt", LocalDateTime.ofInstant(observedAt, ZoneOffset.UTC))
-                .setParameter("health", expiration.isAfter(observedAt) ? 1 : 0)
+                .setParameter("health", expiration.isAfter(observedAt))
                 .setParameter("expiration", LocalDateTime.ofInstant(expiration, ZoneOffset.UTC))
                 .setParameter("rsuId", rsuId)
                 .executeUpdate();
