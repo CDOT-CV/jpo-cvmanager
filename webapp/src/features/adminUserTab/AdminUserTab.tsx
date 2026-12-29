@@ -139,11 +139,10 @@ const AdminUserTab = () => {
     const loadingToast = toast.loading(`Deleting User ${row.email}...`)
     try {
       await deleteUserApi(row.email).unwrap()
-      setUserSelection((current) =>
-        current.organization === organization
-          ? { ...current, rows: current.rows.filter((user) => user.email !== row.email) }
-          : current
-      )
+      setUserSelection((current) => ({
+        ...current,
+        rows: current.rows.filter((user) => user.email !== row.email),
+      }))
       handleRefresh()
       toast.success('User Deleted Successfully', { id: loadingToast })
     } catch (error) {
@@ -156,11 +155,10 @@ const AdminUserTab = () => {
     try {
       const emails = rows.map((row) => row.email)
       await deleteMultipleUsersApi(emails).unwrap()
-      setUserSelection((current) =>
-        current.organization === organization
-          ? { ...current, rows: current.rows.filter((user) => !emails.includes(user.email)) }
-          : current
-      )
+      setUserSelection((current) => ({
+        ...current,
+        rows: current.rows.filter((user) => !emails.includes(user.email)),
+      }))
       handleRefresh()
       toast.success('Users Deleted Successfully', { id: loadingToast })
     } catch (error) {

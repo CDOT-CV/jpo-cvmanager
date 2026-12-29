@@ -144,11 +144,10 @@ const AdminIntersectionTab = () => {
 
   const deleteIntersection = async (intersectionId: string) => {
     await deleteIntersectionMutation(intersectionId).unwrap()
-    setIntersectionSelection((current) =>
-      current.organizationId === organizationId
-        ? { ...current, rows: current.rows.filter((intersection) => intersection.intersection_id !== intersectionId) }
-        : current
-    )
+    setIntersectionSelection((current) => ({
+      ...current,
+      rows: current.rows.filter((intersection) => intersection.intersection_id !== intersectionId),
+    }))
   }
 
   const onDelete = async (row: AdminEditIntersectionFormType) => {

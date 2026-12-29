@@ -122,7 +122,7 @@ test('removes a successfully deleted intersection from the current selection', a
   expect(mocks.tableProps.current.selectedRows).toEqual([secondIntersection])
 })
 
-test('removes successful deletions even when another request in the same batch fails first', async () => {
+test.each([1, 2])('removes successful deletions from organization %i even when another request fails first', async (organization) => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   let finishDeletion!: () => void
   const request = new Promise<void>((resolve) => {
@@ -132,11 +132,12 @@ test('removes successful deletions even when another request in the same batch f
     .mockReturnValueOnce({ unwrap: () => request })
     .mockReturnValueOnce({ unwrap: () => Promise.reject(new Error('request failed')) })
   const newlySelectedIntersection = { ...firstIntersection, intersection_id: '789' }
-  renderTab()
+  const { rerender } = renderTab()
   act(() => mocks.tableProps.current.onSelectionChange([firstIntersection, secondIntersection]))
   bulkDeleteAction().onClick()
   await confirmDeletion()
 
+  rerender(tab(organization))
   act(() =>
     mocks.tableProps.current.onSelectionChange([firstIntersection, secondIntersection, newlySelectedIntersection])
   )

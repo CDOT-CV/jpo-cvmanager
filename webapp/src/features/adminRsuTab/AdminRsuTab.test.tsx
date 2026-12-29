@@ -12,6 +12,8 @@ import { replaceChaoticIds } from '../../utils/test-utils'
 const mockNavigate = vi.fn()
 const deleteRsu = vi.fn()
 const deleteMultipleRsus = vi.fn()
+const emptyRsuPage = { content: [], totalElements: 0 }
+const fetchRsuPage = () => ({ unwrap: async () => emptyRsuPage })
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
   return { ...actual, useNavigate: () => mockNavigate }
@@ -21,6 +23,8 @@ vi.mock('react-confirm-alert', () => ({ confirmAlert: vi.fn() }))
 
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
+  useGetAllRsusQuery: () => ({ data: emptyRsuPage }),
+  useLazyGetAllRsusQuery: () => [fetchRsuPage],
   useDeleteRsuMutation: () => [deleteRsu],
   useDeleteMultipleRsusMutation: () => [deleteMultipleRsus],
 }))
@@ -198,6 +202,40 @@ describe('AdminRsuTab deletion with selected rows', () => {
 
     expect(tableProps.selectedRows).toEqual([])
     expect(bulkDeleteAction().disabled).toBe(true)
+  })
+
+  it('removes a globally deleted RSU from a selection saved in another organization', async () => {
+    const { rerender } = selectRsus()
+    rerender(tab(true, 2))
+    resolveRowAction('Delete RSU', ownedRow).onClick(null, ownedRow)
+    await confirmDeletion()
+
+    expect(tableProps.selectedRows).toEqual([])
+    rerender(tab(true))
+    expect(tableProps.selectedRows).toEqual([viewerRow])
+  })
+
+  it('removes bulk-deleted RSUs from the selection made while the request was pending', async () => {
+    let finishDeletion!: () => void
+    const request = new Promise<void>((resolve) => {
+      finishDeletion = resolve
+    })
+    deleteMultipleRsus.mockReturnValueOnce({ unwrap: () => request })
+    const { rerender } = renderTab(true)
+    act(() => tableProps.onSelectionChange([ownedRow]))
+    bulkDeleteAction().onClick()
+    const { buttons } = vi.mocked(confirmAlert).mock.lastCall![0]
+    const deletion = buttons!.find((button) => button.label === 'Yes')!.onClick!()
+
+    rerender(tab(true, 2))
+    act(() => tableProps.onSelectionChange([ownedRow, viewerRow]))
+    await act(async () => {
+      finishDeletion()
+      await deletion
+    })
+
+    expect(deleteMultipleRsus).toHaveBeenCalledWith([ownedRow.ip])
+    expect(tableProps.selectedRows).toEqual([viewerRow])
   })
 })
 

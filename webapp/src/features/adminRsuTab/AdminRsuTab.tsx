@@ -229,11 +229,10 @@ const AdminRsuTab = () => {
     const loadingToast = toast.loading(`Deleting RSU ${row.ip}...`)
     try {
       await deleteRsuApi(row.ip).unwrap()
-      setRsuSelection((current) =>
-        current.organizationId === organizationId
-          ? { ...current, rows: current.rows.filter((rsu) => rsu.ip !== row.ip) }
-          : current
-      )
+      setRsuSelection((current) => ({
+        ...current,
+        rows: current.rows.filter((rsu) => rsu.ip !== row.ip),
+      }))
       toast.success('RSU Deleted Successfully', { id: loadingToast })
     } catch (error) {
       toast.error('Failed to delete RSU due to error: ' + error, { id: loadingToast })
@@ -245,11 +244,10 @@ const AdminRsuTab = () => {
     try {
       const ips = rows.map((row) => row.ip)
       await deleteMultipleRsusApi(ips).unwrap()
-      setRsuSelection((current) =>
-        current.organizationId === organizationId
-          ? { ...current, rows: current.rows.filter((rsu) => !ips.includes(rsu.ip)) }
-          : current
-      )
+      setRsuSelection((current) => ({
+        ...current,
+        rows: current.rows.filter((rsu) => !ips.includes(rsu.ip)),
+      }))
       toast.success('RSUs Deleted Successfully', { id: loadingToast })
     } catch (error) {
       toast.error('Failed to delete RSUs due to error: ' + error, { id: loadingToast })

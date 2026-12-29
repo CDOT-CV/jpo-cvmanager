@@ -136,6 +136,19 @@ test('deleting a user after switching organizations does not restore the old sel
   expect(bulkDeleteAction().disabled).toBe(true)
 })
 
+test('global user deletion removes the deleted email from a selection saved in another organization', async () => {
+  const { rerender } = renderTab()
+  act(() => mocks.tableProps.current.onSelectionChange([selectedUser, otherUser]))
+  rerender(tab(2))
+
+  mocks.tableProps.current.actions[1].onClick({}, selectedUser)
+  await confirmDeletion()
+
+  expect(mocks.tableProps.current.selectedRows).toEqual([])
+  rerender(tab())
+  expect(mocks.tableProps.current.selectedRows).toEqual([otherUser])
+})
+
 test.each([1, 2])('bulk delete preserves a newer selection in organization %i', async (organization) => {
   let finishDeletion!: () => void
   const request = new Promise<void>((resolve) => {
@@ -148,7 +161,7 @@ test.each([1, 2])('bulk delete preserves a newer selection in organization %i', 
   const deletion = confirmation().buttons!.find((button) => button.label === 'Yes')!.onClick!()
 
   rerender(tab(organization))
-  act(() => mocks.tableProps.current.onSelectionChange([otherUser]))
+  act(() => mocks.tableProps.current.onSelectionChange([selectedUser, otherUser]))
   await act(async () => {
     finishDeletion()
     await deletion
