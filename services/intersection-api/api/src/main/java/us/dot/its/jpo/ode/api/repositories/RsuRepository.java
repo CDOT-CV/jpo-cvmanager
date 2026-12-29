@@ -15,12 +15,24 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import jakarta.transaction.Transactional;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.postgres.projections.RsuOnlineStatusProjection;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Rsu;
 
 @Repository
 public interface RsuRepository extends JpaRepository<Rsu, Integer> {
+    @Query("""
+            SELECT new us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary(
+                count(r), count(case when opt.timDeposit = true then 1 end),
+                count(case when opt.timDeposit = false then 1 end),
+                count(case when opt.snmpMonitoring = true then 1 end),
+                count(case when opt.snmpMonitoring = false then 1 end))
+            FROM Rsu r JOIN r.rsuOrganizations ro LEFT JOIN r.rsuOption opt
+            WHERE ro.organization = :organization
+            """)
+    RsuOptionSummary summarizeOptions(@Param("organization") Organization organization);
+
     @Query("select count(rsu) > 0 from Rsu rsu where rsu.firmwareVersion.id in :ids or rsu.targetFirmwareVersion.id in :ids")
     boolean referencesFirmwareImages(@Param("ids") Collection<Integer> ids);
 

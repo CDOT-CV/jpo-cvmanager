@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { confirmAlert } from 'react-confirm-alert'
 import { Options } from '../../components/AdminDeletionOptions'
-import AdminTable, { AdminTableAction, buildAdminTableQueryParams, rowAction } from '../../components/AdminTable'
+import AdminTable, { AdminTableAction, rowAction } from '../../components/AdminTable'
 import { selectIsSuperUser, selectOrganizationId, selectToken } from '../../generalSlices/userSlice'
 import AdminAddRsu from '../adminAddRsu/AdminAddRsu'
 import AdminEditRsu, { AdminEditRsuFormType } from '../adminEditRsu/AdminEditRsu'
@@ -16,7 +16,7 @@ import toast from 'react-hot-toast'
 import { useSelector } from 'react-redux'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import { applyFlagsToList } from '../../feature-flags'
-import { useAdminTableQuerySync } from '../../hooks/useAdminTableQuerySync'
+import { useServerPagedAdminTable } from '../../hooks/useServerPagedAdminTable'
 import { NotFound } from '../../pages/404'
 import {
   useDeleteMultipleRsusMutation,
@@ -33,28 +33,6 @@ const AdminRsuTab = () => {
   const token = useSelector(selectToken)
   const organizationId = useSelector(selectOrganizationId)
   const isSuperUser = useSelector(selectIsSuperUser)
-
-  const tableRef = useRef<any>(null)
-  const [isRefreshing, setIsRefreshing] = useState(false)
-  const [currentParams, setCurrentParams] = useState({
-    page: 0,
-    size: 20,
-    sort: 'ip,asc',
-    search: '',
-    organization: organizationId || -1,
-  })
-
-  const [trigger] = useLazyGetAllRsusQuery()
-  const { data: subscribedData } = useGetAllRsusQuery(currentParams, {
-    skip: !organizationId,
-  })
-  const { currentQueryRef, markTableRenderedData, handleRefresh } = useAdminTableQuerySync({
-    organization: organizationId,
-    tableRef,
-    isRefreshing,
-    currentPage: currentParams.page,
-    subscribedData,
-  })
 
   const [deleteRsuApi] = useDeleteRsuMutation()
   const [deleteMultipleRsusApi] = useDeleteMultipleRsusMutation()
@@ -130,6 +108,15 @@ const AdminRsuTab = () => {
     ],
     [theme, isSuperUser, isViewerRsu]
   )
+
+  const { tableRef, isRefreshing, handleQueryChange, handleRefresh } = useServerPagedAdminTable({
+    organization: organizationId,
+    columns,
+    defaultSortField: 'ip',
+    entityName: 'RSUs',
+    useQuery: useGetAllRsusQuery,
+    useLazyQuery: useLazyGetAllRsusQuery,
+  })
 
   const handleStatusClick = (rowData: AdminEditRsuFormType) => {
     setSelectedRsuIp(rowData.ip)
@@ -230,47 +217,6 @@ const AdminRsuTab = () => {
       },
     },
   ]
-
-  const handleQueryChange = useCallback(
-    async (query) => {
-      setIsRefreshing(true)
-
-      try {
-        const params = buildAdminTableQueryParams(query, columns, organizationId, 'ip', 'asc')
-
-        // Check if organization changed - if so, reset to page 0
-        if (currentQueryRef.current && currentQueryRef.current.organization !== params.organization) {
-          params.page = 0
-          query.page = 0
-        }
-
-        // Store current query for comparison
-        currentQueryRef.current = params
-        setCurrentParams(params)
-
-        // Trigger the query and await the result
-        const result = await trigger(params).unwrap()
-        markTableRenderedData(params, result)
-
-        return {
-          data: result.content || [],
-          page: params.page,
-          totalCount: result.totalElements || 0,
-        }
-      } catch (error) {
-        console.error('Failed to fetch rsus:', error)
-        toast.error('Failed to fetch RSUs')
-        return {
-          data: [],
-          page: query.page,
-          totalCount: 0,
-        }
-      } finally {
-        setIsRefreshing(false)
-      }
-    },
-    [columns, trigger, organizationId, currentQueryRef, markTableRenderedData]
-  )
 
   const onEdit = (row: AdminEditRsuFormType) => {
     navigate('editRsu/' + row.ip)

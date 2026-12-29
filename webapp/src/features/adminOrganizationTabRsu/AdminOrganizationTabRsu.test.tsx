@@ -13,9 +13,10 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   getRsuOrgs: vi.fn(),
   fetchOrgRsus: vi.fn(),
+  fetchRsuPage: vi.fn(),
+  summary: vi.fn(),
   confirmAlert: vi.fn(),
   loadingGlobal: { value: false },
-  rsus: { value: [] as any[] },
   toast: {
     loading: vi.fn(() => 'toast-id'),
     success: vi.fn(),
@@ -26,7 +27,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-hot-toast', () => ({ default: mocks.toast }))
 vi.mock('react-confirm-alert', () => ({ confirmAlert: mocks.confirmAlert }))
-vi.mock('../../components/AdminTable', () => ({
+vi.mock('../../components/AdminTable', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/AdminTable')>()),
   default: (props: any) => {
     mocks.tableProps.current = props
     return <div data-testid="admin-table" />
@@ -44,8 +46,10 @@ vi.mock('../api/organizationApiSlice', async (importOriginal) => ({
 }))
 vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/rsuApiSlice')>()),
-  useGetAllRsusQuery: () => ({ currentData: { content: mocks.rsus.value } }),
+  useGetAllRsusQuery: () => ({}),
+  useGetRsuOptionSummaryQuery: mocks.summary,
   useLazyGetAllOrgRsusQuery: () => [mocks.fetchOrgRsus],
+  useLazyGetAllRsusQuery: () => [mocks.fetchRsuPage],
 }))
 
 const ok = (value: any = undefined) => ({ unwrap: () => Promise.resolve(value) })
@@ -113,7 +117,7 @@ describe('AdminOrganizationTabRsu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.loadingGlobal.value = false
-    mocks.rsus.value = [rsu('1.1.1.1'), rsu('2.2.2.2')]
+    mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Enabled', snmp_monitoring: 'Enabled' } })
     mocks.patch.mockReturnValue(ok())
     mocks.getRsuOrgs.mockReturnValue(orgsResult(2))
     mocks.fetchOrgRsus.mockReturnValue(orgRsusResult([ownedRsu('1.1.1.1'), ownedRsu('2.2.2.2')]))
@@ -131,24 +135,47 @@ describe('AdminOrganizationTabRsu', () => {
     expect(screen.queryByTestId('admin-table')).toBeNull()
   })
 
-  describe('TIM deposit and SNMP monitoring status', () => {
-    it.each([
-      ['all enabled', [rsu('a', true, true), rsu('b', true, true)], 'Enabled'],
-      ['all disabled', [rsu('a', false, false), rsu('b', false, false)], 'Disabled'],
-      ['mixed', [rsu('a', true, false), rsu('b', false, true)], 'Mixed'],
-      ['no rsus', [], 'Disabled'],
-    ])('%s', (_name, list, expected) => {
-      mocks.rsus.value = list
-      renderComponent()
-      expect(screen.getByText(`TIM Deposit: ${expected}`)).toBeTruthy()
-      expect(screen.getByText(`SNMP Monitoring: ${expected}`)).toBeTruthy()
+  it('uses server-side paging for the organization RSU table', async () => {
+    const content = [rsu('1.1.1.1'), rsu('2.2.2.2')]
+    const totalElements = 52
+    mocks.fetchRsuPage.mockReturnValueOnce(ok({ content, totalElements }))
+    renderComponent()
+    const query = { page: 2, pageSize: 25, search: 'route', orderByCollection: [] }
+
+    let result: any
+    await act(async () => {
+      result = await mocks.tableProps.current.handleQueryChange(query)
     })
 
-    it('computes TIM and SNMP independently', () => {
-      mocks.rsus.value = [rsu('a', true, false), rsu('b', true, false)]
+    expect(mocks.fetchRsuPage).toHaveBeenCalledWith({
+      page: 2,
+      size: 25,
+      sort: 'ip,asc',
+      search: 'route',
+      organization: 1,
+    })
+    expect(result).toEqual({ data: content, page: 2, totalCount: totalElements })
+    expect(mocks.tableProps.current.tableRef).toBeTruthy()
+    expect(mocks.tableProps.current.isLoading).toBeDefined()
+  })
+
+  describe('TIM deposit and SNMP monitoring status', () => {
+    it('shows the organization aggregate even when every visible RSU is enabled', () => {
+      mocks.summary.mockReturnValue({ currentData: { tim_deposit: 'Mixed', snmp_monitoring: 'Disabled' } })
       renderComponent()
-      expect(screen.getByText('TIM Deposit: Enabled')).toBeTruthy()
+      expect(mocks.summary).toHaveBeenCalledWith(1)
+      expect(screen.getByText('TIM Deposit: Mixed')).toBeTruthy()
       expect(screen.getByText('SNMP Monitoring: Disabled')).toBeTruthy()
+    })
+
+    it.each([
+      [false, 'Loading...'],
+      [true, 'Unavailable'],
+    ])('does not report missing data as disabled (error=%s)', (isError, label) => {
+      mocks.summary.mockReturnValue({ isError })
+      renderComponent()
+      expect(screen.getByText(`TIM Deposit: ${label}`)).toBeTruthy()
+      expect(screen.getByText(`SNMP Monitoring: ${label}`)).toBeTruthy()
     })
   })
 
@@ -419,7 +446,6 @@ describe('AdminOrganizationTabRsu org-wide RSU option ownership', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.loadingGlobal.value = false
-    mocks.rsus.value = []
     mocks.patch.mockReturnValue(ok())
   })
 

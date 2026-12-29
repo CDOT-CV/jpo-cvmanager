@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import us.dot.its.jpo.ode.api.mappers.RsuInfoMapper;
 import us.dot.its.jpo.ode.api.mappers.RsuPatchMapper;
+import us.dot.its.jpo.ode.api.models.devices.RsuOptionSummary;
 import us.dot.its.jpo.ode.api.models.devices.RsuInfoDto;
 import us.dot.its.jpo.ode.api.models.devices.management.ModifyRsuAllowedSelections;
 import us.dot.its.jpo.ode.api.models.devices.management.RsuPatch;
@@ -67,6 +68,10 @@ public class RsuManagementService {
     public RsuInfoDto getRsuInfo(String ipv4Address) {
         Rsu rsu = rsuRepository.findByIpv4Address(toIpv4Address(ipv4Address));
         return rsu != null ? rsuMapper.toDto(rsu) : null;
+    }
+
+    public RsuOptionSummary getOptionSummary(Organization organization) {
+        return rsuRepository.summarizeOptions(organization);
     }
 
     public Page<RsuInfoDto> getAllRsuInfo(Organization organization, String search, Pageable pageable) {
