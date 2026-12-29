@@ -206,13 +206,13 @@ public class OrganizationController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Create Organization", description = "Creates a new organization with the specified details.")
+    @Operation(summary = "Create Organization", description = "Creates a new organization. Requires the SUPER_USER role.")
     @PostMapping(path = "", produces = "application/json")
     @PreAuthorize("@PermissionService.isSuperUser()")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created"),
             @ApiResponse(responseCode = "400", description = "Bad Request - Validation failed for the provided organization details"),
-                    @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER role"),
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SUPER_USER role"),
             @ApiResponse(responseCode = "404", description = "Not Found - Organization not found"),
             @ApiResponse(responseCode = "409", description = "Conflict - Organization with the same name already exists"),
     })

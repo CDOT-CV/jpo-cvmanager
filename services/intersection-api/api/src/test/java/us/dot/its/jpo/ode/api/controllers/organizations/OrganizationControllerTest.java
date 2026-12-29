@@ -146,6 +146,20 @@ class OrganizationControllerTest {
 
         @Test
         @WithMockUser
+        @DisplayName("returns 403 when authenticated without the SUPER_USER role")
+        void nonSuperUser_returns403() throws Exception {
+            when(permissionService.isSuperUser()).thenReturn(false);
+
+            mockMvc.perform(post("/organizations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"New Org\",\"email\":\"new@org.test\"}"))
+                    .andExpect(status().isForbidden());
+
+            Mockito.verifyNoInteractions(organizationManagementService);
+        }
+
+        @Test
+        @WithMockUser
         @DisplayName("returns 201 with the created organization ID")
         void validBody_returns201WithCreatedId() throws Exception {
             Organization createdOrg = new Organization();
