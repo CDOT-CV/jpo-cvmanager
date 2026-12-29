@@ -16,6 +16,7 @@ Java SNMP library for Connected Vehicle devices.
 | Read a table                  | [`SnmpClient.walk(target, root)`](src/main/java/us/dot/its/jpo/snmp/client/SnmpClient.java) |
 | Queue and track device work   | [`SnmpTaskExecutor`](src/main/java/us/dot/its/jpo/snmp/execution/SnmpTaskExecutor.java)              |
 | Add/delete message forwarding | [`Ntcip1218ForwardingTasks`](src/main/java/us/dot/its/jpo/snmp/rsu/ntcip1218/Ntcip1218ForwardingTasks.java)      |
+| Read SCMS certificate expiration | [`Ntcip1218SecurityTasks`](src/main/java/us/dot/its/jpo/snmp/rsu/ntcip1218/Ntcip1218SecurityTasks.java) |
 
 A **recipe** builds a [`SnmpTask`](src/main/java/us/dot/its/jpo/snmp/execution/SnmpTask.java): named steps for one device. The executor runs it.
 
@@ -85,6 +86,30 @@ and `rsu.ntcip1218`, plus `java.time` and `java.util`.
 - Each entry has `table()`, `index()`, optional `destination()`/`port()`, and `validationError()`.
   Use these values with the table/index delete overload; unreadable guards require separate repair.
 - Diagnostic rows must not replace the database snapshot. Walk failures still fail the whole inspection.
+
+## Read SCMS certificate expiration
+
+Reuse the client and executor as in the forwarding example.
+
+```java
+var securityTasks = new Ntcip1218SecurityTasks(Clock.systemUTC());
+var result = executor.submit(securityTasks.readExpiration(device), SnmpTaskOptions.defaults()).await();
+if (result.status() == SnmpTaskResult.Status.SUCCEEDED) {
+    var expiration = securityTasks.expiration(result);
+    System.out.println(expiration);
+}
+```
+
+The recipe estimates when the RSU will exhaust its provisioned SCMS signing
+certificates and need to replenish them. It assumes consecutive one-week
+certificates in row-index order. It uses the lowest-index unexpired row's
+remaining hours and adds 168 hours for each later unexpired row. The
+`rsuSecAppCertReq` setting controls when to request a renewal, so changing it
+does not change the estimate. The result is rounded down to the UTC hour.
+`AT_LEAST` means the first unexpired row reported 254 hours or longer. `EXPIRED`
+means every row reported 255, and `NO_DATA` means the walk returned no rows.
+These last two statuses have no estimated timestamp. A failed walk or malformed
+row produces a task failure.
 
 ## Read status values
 

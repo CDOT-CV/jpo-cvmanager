@@ -28,6 +28,8 @@ import static us.dot.its.jpo.snmp.client.SnmpException.Kind.*;
 public final class Ntcip1218Client {
     private static final Logger log = LoggerFactory.getLogger(Ntcip1218Client.class);
     private static final String ROOT = "1.3.6.1.4.1.1206.4.2.18.";
+    private static final SnmpOid APP_CERT_ENTRY = new SnmpOid(ROOT + "8.10.1");
+    private static final long SCMS_CERTIFICATE_HOURS = 7 * 24L;
     private static final EndpointLocks LOCKS = new EndpointLocks();
     private final SnmpClient client;
     private final Clock clock;
@@ -35,7 +37,7 @@ public final class Ntcip1218Client {
     /**
      * Borrows a generic client; this helper does not close it or own its transports.
      * @param client shared client for direct calls, or the current task's scoped client
-     * @param clock clock used for UTC forwarding schedules
+     * @param clock clock used for UTC forwarding schedules and certificate expiration estimates
      */
     public Ntcip1218Client(SnmpClient client, Clock clock) {
         this.client = Objects.requireNonNull(client);
@@ -95,7 +97,8 @@ public final class Ntcip1218Client {
                 if (!binding.oid().value().startsWith(prefix)) throw new IllegalArgumentException();
                 String[] suffix = binding.oid().value().substring(prefix.length()).split("\\.");
                 if (suffix.length != 2) throw new IllegalArgumentException();
-                int column = Integer.parseInt(suffix[0]), index = Integer.parseInt(suffix[1]);
+                int column = Integer.parseInt(suffix[0]);
+                int index = Integer.parseInt(suffix[1]);
                 table.cell(column, index);
                 if (rows.computeIfAbsent(index, ignored -> new LinkedHashMap<>()).put(column, binding.value()) != null) throw new IllegalArgumentException();
             }
@@ -352,7 +355,8 @@ public final class Ntcip1218Client {
     /** Reads latitude and longitude together and preserves an unknown value for either coordinate. */
     public Location readLocation(Ntcip1218Device device) {
         var result = client.get(device.target(), List.of(new SnmpOid(ROOT + "6.6.0"), new SnmpOid(ROOT + "6.7.0")));
-        int lat = integer(result.get(0).value()), lon = integer(result.get(1).value());
+        int lat = integer(result.get(0).value());
+        int lon = integer(result.get(1).value());
         if (lat < -900000000 || lat > 900000001 || lon < -1800000000 || lon > 1800000001) throw new SnmpException(INVALID_OUTPUT, false);
         return new Location(lat == 900000001 ? Optional.empty() : Optional.of(lat / 10_000_000.0),
                 lon == 1800000001 ? Optional.empty() : Optional.of(lon / 10_000_000.0));
@@ -363,23 +367,57 @@ public final class Ntcip1218Client {
      * Values remain raw: 0 means expiring that day, 254 means at least 254 hours, and 255 means expired.
      * @return immutable row-index/hour map
      */
-    public Map<Integer, Integer> readCertificateExpirationHours(Ntcip1218Device device) { return hours(device, "8.10.1.4", 255); }
+    public Map<Integer, Integer> readCertificateExpirationHours(Ntcip1218Device device) {
+        return hours(device, APP_CERT_ENTRY.append(4), 255);
+    }
 
     /**
      * Reads the configured renewal lead time in hours before certificate expiration, keyed by row.
      * Unlike expiration hours, these are plain values in 0-65535, not expiration sentinels.
      * @return immutable row-index/lead-time map
      */
-    public Map<Integer, Integer> readCertificateRequestHours(Ntcip1218Device device) { return hours(device, "8.10.1.5", 65535); }
+    public Map<Integer, Integer> readCertificateRequestHours(Ntcip1218Device device) {
+        return hours(device, APP_CERT_ENTRY.append(5), 65535);
+    }
 
-    private Map<Integer, Integer> hours(Ntcip1218Device device, String suffix, int maximum) {
-        SnmpOid root = new SnmpOid(ROOT + suffix);
+    /**
+     * Estimates when the RSU will exhaust its provisioned SCMS signing certificates at UTC hour precision.
+     * Assumes the non-expired rows represent consecutive one-week certificates in row-index order.
+     * @throws SnmpException if the walk fails or a certificate expiration row is malformed
+     */
+    public SecurityExpiration readSecurityExpiration(Ntcip1218Device device) {
+        return exclusive(device, "SECURITY_EXPIRATION_READ", false, trace -> {
+            trace.step("read_certificate_expiration_hours");
+            var expirationHours = readCertificateExpirationHours(device);
+            if (expirationHours.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.NO_DATA, Optional.empty());
+            }
+
+            var unexpiredRows = expirationHours.keySet().stream()
+                    .filter(row -> expirationHours.get(row) != 255)
+                    .sorted()
+                    .toList();
+            if (unexpiredRows.isEmpty()) {
+                return new SecurityExpiration(SecurityExpiration.Status.EXPIRED, Optional.empty());
+            }
+
+            int remaining = expirationHours.get(unexpiredRows.getFirst());
+            // Each subsequent provisioned certificate adds a full week of signing coverage.
+            long hours = remaining + (unexpiredRows.size() - 1) * SCMS_CERTIFICATE_HOURS;
+            var estimate = clock.instant().plus(hours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+            var status = remaining == 254 ? SecurityExpiration.Status.AT_LEAST : SecurityExpiration.Status.ESTIMATED;
+            return new SecurityExpiration(status, Optional.of(estimate));
+        });
+    }
+
+    private Map<Integer, Integer> hours(Ntcip1218Device device, SnmpOid root, int maximum) {
         Map<Integer, Integer> result = new LinkedHashMap<>();
         for (SnmpBinding binding : client.walk(device.target(), root)) {
             if (!binding.oid().isWithin(root)) throw new SnmpException(INVALID_OUTPUT, false);
             String index = binding.oid().value().substring(root.value().length() + 1);
             try {
-                int row = Integer.parseInt(index), value = integer(binding.value());
+                int row = Integer.parseInt(index);
+                int value = integer(binding.value());
                 if (row < 1 || value < 0 || value > maximum || result.put(row, value) != null) throw new IllegalArgumentException();
             } catch (IllegalArgumentException e) { throw new SnmpException(INVALID_OUTPUT, false); }
         }
@@ -400,14 +438,7 @@ public final class Ntcip1218Client {
         try (var trace = new OperationLog(log, target, name, write)) {
             trace.step("device_lock");
             try {
-                try (var held = LOCKS.acquire(target.agent())) {
-                    T result = action.apply(trace);
-                    trace.succeeded();
-                    return result;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new SnmpException(CANCELLED, false);
-                }
+                return runWithEndpointLock(target, trace, action);
             } catch (SnmpException failure) {
                 trace.failed(failure);
                 throw failure;
@@ -415,6 +446,17 @@ public final class Ntcip1218Client {
                 trace.failedLocally();
                 throw failure;
             }
+        }
+    }
+
+    private <T> T runWithEndpointLock(SnmpTarget target, OperationLog trace, Function<OperationLog, T> action) {
+        try (var held = LOCKS.acquire(target.agent())) {
+            T result = action.apply(trace);
+            trace.succeeded();
+            return result;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SnmpException(CANCELLED, false);
         }
     }
 }
