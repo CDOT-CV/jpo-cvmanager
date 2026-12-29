@@ -19,7 +19,7 @@ Both the 'rsu_ping_fetch' and 'rsu_pinger' services populate the CV Manager Post
 
 If you have access to a Zabbix server that is tracking RSUs, it is recommended to use the 'rsu_ping_fetch' service. However, the 'rsu_pinger' is an effective alternative.
 
-Another feature the 'rsu_status_check' application provides is a ping data purger that will remove stale ping data from the CV Manager PostgreSQL database to allow for high performance RSU ping queries. The amount of time a message needs to be in the database to be considered stale is configurable with the STALE_PERIOD environment variable. This purger will run once every 24 hours to check for stale ping data in the database.
+The ping data purger removes stale ping data from CV Manager's PostgreSQL database. It checks for stale data every 24 hours. The retention window defaults to seven days and can be adjusted with the `STALE_PERIOD` environment variable in hours.
 
 The 'rsu_msgfwd_fetch' service is used to monitor the current state of deployed RSUs' SNMP message forwarding configurations. This information is stored in PostgreSQL to allow for the CV Manager to have a historic record of the last configuration a RSU was known to have. This helps with offline RSUs and to allow a consistent performance behavior for users instead of waiting on a SNMPwalk to return. This data is monitored every 4 hours. Configurations are added, removed or left intact in the PostgreSQL database based on the results of the SNMPwalks performed by the 'rsu_msgfwd_fetch' service.
 
