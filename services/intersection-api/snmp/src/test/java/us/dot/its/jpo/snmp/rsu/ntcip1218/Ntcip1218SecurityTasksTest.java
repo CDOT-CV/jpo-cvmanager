@@ -24,21 +24,35 @@ class Ntcip1218SecurityTasksTest {
     @ParameterizedTest
     @CsvSource({
             "119, 254, ESTIMATED, 2024-02-11T11:00:00Z",
-            "119,   5, ESTIMATED, 2024-02-11T11:00:00Z",
+            "  5, 173, ESTIMATED, 2024-02-06T17:00:00Z",
             "255, 119, ESTIMATED, 2024-02-04T11:00:00Z",
-            "  0, 255, ESTIMATED, 2024-01-30T12:00:00Z",
-            "254, 254, AT_LEAST,  2024-02-17T02:00:00Z",
-            "255, 254, AT_LEAST,  2024-02-10T02:00:00Z",
+            "255,   0, ESTIMATED, 2024-01-30T12:00:00Z",
             "255, 255, EXPIRED,"
     })
     void estimatesSigningCoverageWithOneWeekPerQueuedCertificate(int firstHours, int secondHours,
             SecurityExpiration.Status status,
             String estimate) throws InterruptedException {
+        assertExpiration(firstHours, secondHours, status, estimate);
+    }
+
+    // An agent can return the wire-format sentinel even though a weekly active certificate
+    // would ordinarily report at most 168 hours. Preserve the lower-bound result in that case.
+    @ParameterizedTest
+    @CsvSource({
+            "254, 254, 2024-02-17T02:00:00Z",
+            "255, 254, 2024-02-10T02:00:00Z"
+    })
+    void reportsLowerBoundWhenFirstUnexpiredRowIsSaturated(int firstHours, int secondHours, String estimate)
+            throws InterruptedException {
+        assertExpiration(firstHours, secondHours, SecurityExpiration.Status.AT_LEAST, estimate);
+    }
+
+    private void assertExpiration(int firstHours, int secondHours, SecurityExpiration.Status status, String estimate)
+            throws InterruptedException {
         var agent = new Agent();
         agent.data.put(REQUEST.append(10), new SnmpValue.IntegerValue(48));
         agent.data.put(EXPIRATION.append(2), new SnmpValue.IntegerValue(firstHours));
         agent.data.put(EXPIRATION.append(10), new SnmpValue.IntegerValue(secondHours));
-        agent.data.put(EXPIRATION.append(11), new SnmpValue.IntegerValue(255));
 
         var result = run(agent);
 
