@@ -34,13 +34,13 @@ public class PingRepository {
         // Recheck the address and lock the inventory row against deletion while inserting the observation.
         jdbc.batchUpdate("""
                 INSERT INTO public.ping (timestamp, result, rsu_id)
-                SELECT ?, CAST(? AS bit(1)), r.rsu_id
+                SELECT ?, ?, r.rsu_id
                 FROM public.rsus r
                 WHERE r.rsu_id = ? AND host(r.ipv4_address) = ?
                 FOR SHARE OF r
                 """, observations, 250, (statement, observation) -> {
                     statement.setObject(1, LocalDateTime.ofInstant(observation.observedAt(), ZoneOffset.UTC));
-                    statement.setInt(2, observation.reachable() ? 1 : 0);
+                    statement.setBoolean(2, observation.reachable());
                     statement.setInt(3, observation.target().rsuId());
                     statement.setString(4, observation.target().address());
                 });
@@ -54,7 +54,7 @@ public class PingRepository {
                     FROM public.rsus r
                     LEFT JOIN LATERAL (
                         SELECT p.ping_id FROM public.ping p
-                        WHERE p.rsu_id = r.rsu_id AND p.result = B'1'
+                        WHERE p.rsu_id = r.rsu_id AND p.result = true
                         ORDER BY p.timestamp DESC, p.ping_id DESC
                         LIMIT 1
                     ) latest ON true
