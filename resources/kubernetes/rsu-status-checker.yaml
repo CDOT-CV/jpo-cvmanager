@@ -52,7 +52,7 @@ spec:
             - name: ZABBIX_PASSWORD
               value:
             - name: STALE_PERIOD
-              value: 24
+              value: "168"
             - name: LOGGING_LEVEL
               value: INFO
           tty: true

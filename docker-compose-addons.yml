@@ -60,7 +60,7 @@ services:
       ZABBIX_USER: ${ZABBIX_USER:-}
       ZABBIX_PASSWORD: ${ZABBIX_PASSWORD:-}
 
-      STALE_PERIOD: ${STALE_PERIOD:-24}
+      STALE_PERIOD: ${STALE_PERIOD:-168}
 
       PG_DB_HOST: ${PG_DB_HOST:-cvmanager_postgres:5432}
       PG_DB_NAME: ${PG_DB_NAME:-postgres}
