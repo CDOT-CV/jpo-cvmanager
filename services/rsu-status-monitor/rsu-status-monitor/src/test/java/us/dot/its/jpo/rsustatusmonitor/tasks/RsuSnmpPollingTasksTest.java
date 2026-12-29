@@ -39,7 +39,7 @@ import static org.mockito.Mockito.*;
 
 @Timeout(15)
 class RsuSnmpPollingTasksTest {
-    private static final Instant ESTIMATE = Instant.parse("2026-12-08T11:00:00Z");
+    private static final Instant ESTIMATE = Instant.parse("2026-12-15T11:00:00Z");
     private final PostgresService postgres = mock(PostgresService.class);
     private final KafkaProducerService kafka = mock(KafkaProducerService.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -195,11 +195,16 @@ class RsuSnmpPollingTasksTest {
         }
 
         @Override public List<SnmpBinding> walk(SnmpTarget target, SnmpOid root) {
+            if (target.address().endsWith(".1") && root.value().endsWith(".4")) {
+                return List.of(new SnmpBinding(root.append(1), new SnmpValue.IntegerValue(119)),
+                        new SnmpBinding(root.append(2), new SnmpValue.IntegerValue(254)));
+            }
             if (target.address().endsWith(".3")) return List.of();
             if (target.address().endsWith(".4")) throw new SnmpException(SnmpException.Kind.TIMEOUT, false);
             int hours = 119;
             if (root.value().endsWith(".5")) hours = 168;
             else if (target.address().endsWith(".2")) hours = 255;
+            // Exercise the monitor's handling of a lower bound from the first unexpired row.
             else if (target.address().endsWith(".5")) hours = 254;
             return List.of(new SnmpBinding(root.append(1), new SnmpValue.IntegerValue(hours)));
         }
