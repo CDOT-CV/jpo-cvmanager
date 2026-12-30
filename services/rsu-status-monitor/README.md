@@ -23,8 +23,9 @@ configured SNMPv3 credentials.
 
 The Spring service reads the CV Manager RSU inventory from PostgreSQL and polls
 NTCIP 1218 devices over SNMPv3 using the shared `jpo-snmp` client and task executor.
-A polling cycle submits bounded batches and waits for their results before scheduling
-the next cycle. Operational metrics and SCMS expiration reads have separate schedules.
+A polling cycle limits outstanding requests and refills a slot as soon as a poll
+finishes. It completes before the next cycle on that schedule can start.
+Operational metrics and SCMS expiration reads have separate schedules.
 
 - Operational metrics reads request uptime, internal temperature, and operating mode in one GET.
   The service publishes usable measurements to the existing Kafka status topic, with
@@ -61,6 +62,12 @@ one hour between cycles, which matches the hour resolution of the certificate
 expiration data. Both polls share the same task executor, session cache, and
 24-task default concurrency limit. Each SNMP request has a five-second timeout
 and up to two retries by default.
+
+SNMP polls have a shared task and transport deadline of at least 60 seconds.
+It grows with the configured attempt timeout and retry count to allow the full
+read budget plus time for engine discovery and setup. A combined budget above
+the library's one-day limit fails at startup.
+
 The executor runs at most one task at a time per RSU endpoint. Add operational
 scalars with the same cadence to the grouped GET. Use the shared fleet polling
 path for table reads and recipes that need their own cadence or result handling.
