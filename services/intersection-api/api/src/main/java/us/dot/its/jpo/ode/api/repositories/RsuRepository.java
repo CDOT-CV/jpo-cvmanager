@@ -37,6 +37,16 @@ public interface RsuRepository extends JpaRepository<Rsu, Integer> {
 
     List<Rsu> findByIpv4AddressIn(List<InetAddress> ipv4Addresses);
 
+    // FOR UPDATE also conflicts with the key-share locks taken by telemetry foreign keys.
+    @Query(value = """
+            SELECT host(ipv4_address)
+            FROM public.rsus
+            WHERE ipv4_address = ANY (CAST(string_to_array(:addresses, ',') AS inet[]))
+            ORDER BY rsu_id
+            FOR UPDATE
+            """, nativeQuery = true)
+    List<String> lockAllForDeletion(@Param("addresses") String addresses);
+
     @Query("SELECT rsu " +
             "FROM Rsu rsu " +
             "JOIN rsu.rsuOrganizations ro " +

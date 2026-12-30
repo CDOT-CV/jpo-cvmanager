@@ -366,9 +366,8 @@ public class RsuManagementService {
     public void deleteRsuByIpv4Address(String ipv4Address) {
         InetAddress inetAddress = toIpv4Address(ipv4Address);
 
-        // Check if RSU exists
-        Rsu rsu = rsuRepository.findByIpv4Address(inetAddress);
-        if (rsu == null) {
+        // Serialize with the monitor's ping writes before removing telemetry.
+        if (rsuRepository.lockAllForDeletion(inetAddress.getHostAddress()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "RSU not found with IP: " + ipv4Address);
         }
 
@@ -386,19 +385,17 @@ public class RsuManagementService {
     public void deleteMultipleRsusByIpv4Address(List<String> rsuIps) {
         List<InetAddress> inetAddresses = rsuIps.stream().map(RsuManagementService::toIpv4Address).toList();
 
-        // Check if all RSUs exist
-        List<Rsu> existingRsus = rsuRepository.findByIpv4AddressIn(inetAddresses);
-        if (existingRsus.size() != inetAddresses.size()) {
+        // Use the same row order as the monitor's batched ping writes.
+        String addressesToLock = String.join(",", inetAddresses.stream().map(InetAddress::getHostAddress).toList());
+        List<String> existingIps = rsuRepository.lockAllForDeletion(addressesToLock);
+        if (existingIps.size() != inetAddresses.size()) {
             // Find which IPs don't exist
-            List<String> existingIps = existingRsus.stream()
-                    .map(rsu -> rsu.getIpv4Address().getHostAddress())
-                    .toList();
             List<String> missingIps = rsuIps.stream()
                     .filter(ip -> !existingIps.contains(ip))
                     .toList();
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "RSU(s) not found with IP(s): " + String.join(", ", missingIps));
-        } else if (existingRsus.isEmpty()) {
+        } else if (existingIps.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No valid RSU IP addresses provided");
         }
 

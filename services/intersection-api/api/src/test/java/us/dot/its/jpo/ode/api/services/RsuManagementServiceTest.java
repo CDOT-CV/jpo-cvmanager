@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -602,15 +603,17 @@ class RsuManagementServiceTest {
     void testDeleteRsuByIpv4Address_RemovesRelatedRecordsAndRsu() throws UnknownHostException {
         String ipAddress = "192.168.1.100";
         InetAddress inetAddress = InetAddress.getByName(ipAddress);
-        when(rsuRepository.findByIpv4Address(inetAddress)).thenReturn(new Rsu());
+        when(rsuRepository.lockAllForDeletion(ipAddress)).thenReturn(List.of(ipAddress));
 
         rsuManagementService.deleteRsuByIpv4Address(ipAddress);
 
-        verify(pingRepository).removePingByIpv4Address(inetAddress);
+        var deletion = inOrder(rsuRepository, pingRepository);
+        deletion.verify(rsuRepository).lockAllForDeletion(ipAddress);
+        deletion.verify(pingRepository).removePingByIpv4Address(inetAddress);
         verify(rsuOrganizationRepository).removeRsuOrganizationByIpv4Address(inetAddress);
         verify(scmsHealthRepository).removeScmsHealthByIpv4Address(inetAddress);
         verify(rsuHealthRepository).removeRsuHealthByIpv4Address(inetAddress);
-        verify(rsuRepository).removeRsuByIpv4Address(inetAddress);
+        deletion.verify(rsuRepository).removeRsuByIpv4Address(inetAddress);
     }
 
     @Test
@@ -619,15 +622,18 @@ class RsuManagementServiceTest {
         List<InetAddress> inetAddresses = List.of(
                 InetAddress.getByName(ipAddresses.get(0)),
                 InetAddress.getByName(ipAddresses.get(1)));
-        when(rsuRepository.findByIpv4AddressIn(inetAddresses)).thenReturn(List.of(new Rsu(), new Rsu()));
+        String addressesToLock = String.join(",", ipAddresses);
+        when(rsuRepository.lockAllForDeletion(addressesToLock)).thenReturn(ipAddresses);
 
         rsuManagementService.deleteMultipleRsusByIpv4Address(ipAddresses);
 
-        verify(pingRepository).removeMultiplePingsByIpv4Address(inetAddresses);
+        var deletion = inOrder(rsuRepository, pingRepository);
+        deletion.verify(rsuRepository).lockAllForDeletion(addressesToLock);
+        deletion.verify(pingRepository).removeMultiplePingsByIpv4Address(inetAddresses);
         verify(rsuOrganizationRepository).removeMultipleRsuOrganizationsByIpv4Address(inetAddresses);
         verify(scmsHealthRepository).removeMultipleScmsHealthByIpv4Address(inetAddresses);
         verify(rsuHealthRepository).removeMultipleRsuHealthByIpv4Address(inetAddresses);
-        verify(rsuRepository).removeByIpv4AddressIn(inetAddresses);
+        deletion.verify(rsuRepository).removeByIpv4AddressIn(inetAddresses);
     }
 
     // ==================== MODIFY RSU TESTS ====================
