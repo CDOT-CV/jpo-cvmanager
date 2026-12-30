@@ -57,8 +57,8 @@ class PingRepositoryTest {
         when(statement.executeBatch()).thenReturn(new int[] {1, 1});
 
         repository.append(List.of(
-                new Observation(new Target(17, "192.0.2.17"), Instant.parse("2026-12-21T00:00:00Z"), true),
-                new Observation(new Target(42, "192.0.2.42"), Instant.parse("2026-12-21T00:00:02Z"), false)));
+                new Observation(new Target(42, "192.0.2.42"), Instant.parse("2026-12-21T00:00:02Z"), false),
+                new Observation(new Target(17, "192.0.2.17"), Instant.parse("2026-12-21T00:00:00Z"), true)));
 
         var batch = inOrder(statement);
         batch.verify(statement).setObject(1, LocalDateTime.parse("2026-12-21T00:00:00"));

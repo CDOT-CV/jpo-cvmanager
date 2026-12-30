@@ -3,6 +3,7 @@ package us.dot.its.jpo.rsustatusmonitor.services;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -31,6 +32,11 @@ public class PingRepository {
             return;
         }
 
+        // Match the lock order used by bulk RSU deletion, regardless of probe completion order.
+        var ordered = observations.stream()
+                .sorted(Comparator.comparingInt(observation -> observation.target().rsuId()))
+                .toList();
+
         // Recheck the address and lock the inventory row against deletion while inserting the observation.
         jdbc.batchUpdate("""
                 INSERT INTO public.ping (timestamp, result, rsu_id)
@@ -38,7 +44,7 @@ public class PingRepository {
                 FROM public.rsus r
                 WHERE r.rsu_id = ? AND host(r.ipv4_address) = ?
                 FOR SHARE OF r
-                """, observations, 250, (statement, observation) -> {
+                """, ordered, 250, (statement, observation) -> {
                     statement.setObject(1, LocalDateTime.ofInstant(observation.observedAt(), ZoneOffset.UTC));
                     statement.setBoolean(2, observation.reachable());
                     statement.setInt(3, observation.target().rsuId());
