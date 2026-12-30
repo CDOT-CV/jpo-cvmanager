@@ -7,11 +7,12 @@ import tempfile
 import unittest
 
 
-class SecuritySchemeDiffTest(unittest.TestCase):
+class ContractDiffTest(unittest.TestCase):
     def setUp(self):
         self.spec = {
             "openapi": "3.0.3",
             "info": {"title": "Test API", "version": "1"},
+            "servers": [{"url": "http://localhost:8089"}],
             "security": [{"oauth": []}],
             "components": {
                 "securitySchemes": {
@@ -87,6 +88,24 @@ class SecuritySchemeDiffTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_deployment_route_prefix_change_is_ignored(self):
+        self.spec["servers"][0]["url"] += "/intersection-api"
+
+        result = self.compare()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_operation_path_change_is_reported_with_deployment_prefix(self):
+        self.spec["servers"][0]["url"] += "/intersection-api"
+        paths = self.spec["paths"]
+        paths["/published"] = paths.pop("/public")
+
+        result = self.compare()
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["Removed GET /public", "Added GET /published"])
 
 
 if __name__ == "__main__":

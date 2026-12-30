@@ -1,4 +1,4 @@
-"""Compare OpenAPI operations, including transitively referenced components."""
+"""Compare OpenAPI operations and referenced components, ignoring deployment base URLs."""
 import argparse
 import json
 from pathlib import Path
@@ -8,6 +8,8 @@ def operations(path):
     spec = json.loads(path.read_text(encoding="utf-8-sig"))
     schemes = spec.get("components", {}).get("securitySchemes", {})
     result = {}
+    # OpenAPI paths are relative to the server URL. A deployment prefix in
+    # `servers` (such as INTERSECTION_API_ROUTE_PREFIX) leaves these paths intact.
     for route, item in spec["paths"].items():
         for verb, operation in item.items():
             if verb not in "get put post delete patch options head trace".split():

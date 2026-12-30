@@ -9,10 +9,11 @@ python resources/bruno/scripts/check-diff.py resources/bruno/snapshots/intersect
 ```
 
 Exit 0 means matching operations, 1 indicates differences and 2 indicates invalid input.
-The diff compares operation paths relative to the API root and ignores OpenAPI `servers` URLs.
-Compose's `INTERSECTION_API_ROUTE_PREFIX` is deployment configuration. If it changes,
-update `intersectionApiUrl` in the Bruno environment and run the smoke checks against
-the new URL to verify that the deployment serves requests at that prefix.
+Changes to Compose's `INTERSECTION_API_ROUTE_PREFIX` are deployment configuration
+and do not count as contract changes. The checker ignores the OpenAPI `servers` URL,
+where Spring records the prefix, and still reports changes to the operation paths in
+`paths`. After changing the prefix, update `intersectionApiUrl` in the Bruno environment
+and run the smoke checks against the new URL.
 Investigate large removals for disabled features first.
 Review controller, model, permission and test changes since the last snapshot commit.
 Spec comparisons cannot detect all behavior changes. Check public endpoints and
