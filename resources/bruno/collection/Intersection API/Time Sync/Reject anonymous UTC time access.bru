@@ -1,0 +1,21 @@
+meta {
+  name: Reject anonymous UTC time access
+  type: http
+  seq: 2
+  tags: [
+    negative
+    authorization
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/timesync/utc-millis
+  body: none
+  auth: none
+}
+
+tests {
+  test("Anonymous callers cannot retrieve UTC time", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}
