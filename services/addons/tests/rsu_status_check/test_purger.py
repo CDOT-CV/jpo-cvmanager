@@ -30,16 +30,18 @@ def test_get_last_online_rsu_records(mock_query_db):
     # mock
     mock_query_db.return_value = [
         ({"ping_id": 1, "rsu_id": 1, "timestamp": "2023-07-06T00:00:00"},),
+        ({"ping_id": 2, "rsu_id": 2, "timestamp": "2023-07-06T00:00:00.175091"},),
     ]
-    rsu_dict = {1: None}
+    rsu_dict = {1: None, 2: None}
 
     # call
     result = purger.get_last_online_rsu_records(rsu_dict)
 
     # check
-    assert len(result) == 1
-    assert result[1]["ping_id"] == 1
-    assert result[1]["timestamp"].strftime("%Y/%m/%d") == "2023/07/06"
+    assert result == {
+        1: {"ping_id": 1, "timestamp": datetime(2023, 7, 6)},
+        2: {"ping_id": 2, "timestamp": datetime(2023, 7, 6, microsecond=175091)},
+    }
 
 
 @freeze_time("2023-07-06")

@@ -44,7 +44,7 @@ def get_last_online_rsu_records(rsu_dict):
         else:
             rsu_dict[row["rsu_id"]] = {
                 "ping_id": row["ping_id"],
-                "timestamp": datetime.strptime(row["timestamp"], "%Y-%m-%dT%H:%M:%S"),
+                "timestamp": datetime.fromisoformat(row["timestamp"]),
             }
     return rsu_dict
 
