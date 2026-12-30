@@ -36,6 +36,11 @@ Operational metrics and SCMS expiration reads have separate schedules.
 | `RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS` | `5000` | Timeout for each SNMP request attempt |
 | `RSU_STATUS_MONITOR_SNMP_RETRY` | `2` | SNMP read retries |
 
+SNMP polls have a shared task and transport deadline of at least 60 seconds.
+It grows with the configured attempt timeout and retry count to allow the full
+read budget plus time for engine discovery and setup. A combined budget above
+the library's one-day limit fails at startup.
+
 Enable either poll or both. The global monitoring switch controls both schedules.
 Both polls share the same task executor, session cache, and concurrency limit.
 The executor runs at most one task at a time per RSU endpoint. Add operational

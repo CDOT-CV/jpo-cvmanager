@@ -1,7 +1,6 @@
 package us.dot.its.jpo.rsustatusmonitor.tasks;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,7 +22,6 @@ import us.dot.its.jpo.rsustatusmonitor.services.PostgresService;
 import us.dot.its.jpo.rsustatusmonitor.services.RsuSnmpPollService;
 import us.dot.its.jpo.rsustatusmonitor.snmp.SnmpProperties;
 import us.dot.its.jpo.snmp.client.SnmpCredentials;
-import us.dot.its.jpo.snmp.client.SnmpRequestPolicy;
 import us.dot.its.jpo.snmp.execution.SnmpTask;
 import us.dot.its.jpo.snmp.execution.SnmpTaskExecutor;
 import us.dot.its.jpo.snmp.execution.SnmpTaskHandle;
@@ -58,9 +56,7 @@ public class RsuSnmpPollingTasks {
         this.operationalMetricsEnabled = operationalMetricsEnabled;
         this.scmsEnabled = scmsEnabled;
 
-        var defaults = SnmpTaskOptions.defaults();
-        var policy = new SnmpRequestPolicy(Duration.ofMillis(properties.timeout()), properties.retries(), true);
-        options = new SnmpTaskOptions(defaults.queueTimeout(), defaults.executionTimeout(), policy, defaults.maxRequests());
+        options = properties.taskOptions();
     }
 
     @Scheduled(fixedDelayString = "${monitor.interval}")

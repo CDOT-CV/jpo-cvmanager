@@ -25,14 +25,9 @@ services:
     restart: "no"
     environment:
       CONNECT_URL: ${CONNECT_URL:-http://kafka-connect:8083}
-      CONNECT_CREATE_ODE: "false"
-      CONNECT_CREATE_GEOJSONCONVERTER: "false"
-      CONNECT_CREATE_CONFLICTMONITOR: "false"
-      CONNECT_CREATE_INTERSECTION_API: "false"
-      CONNECT_CREATE_DEDUPLICATOR: "false"
-      CONNECT_CREATE_MECDEPOSIT: "false"
-      CONNECT_CREATE_RSUSTATUSMONITOR: "true"
       MONGO_DB_NAME: ${CM_DATABASE_NAME:-CV}
+    volumes:
+      - ./services/rsu-status-monitor/kafka-connectors-template.jinja:/app/kafka-connectors-template.jinja:ro
     depends_on:
       kafka-setup:
         condition: service_completed_successfully
