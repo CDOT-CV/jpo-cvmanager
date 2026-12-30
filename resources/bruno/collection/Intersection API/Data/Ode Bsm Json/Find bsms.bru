@@ -1,0 +1,39 @@
+meta {
+  name: Find bsms
+  type: http
+  seq: 4
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/ode-bsm-json
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~origin_ip: 192.0.2.1
+  ~vehicle_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~latitude: 39.74
+  ~longitude: -104.99
+  ~distance: 1
+  ~page: 0
+  ~size: 10000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /data/ode-bsm-json
+  Find BSMs
+}

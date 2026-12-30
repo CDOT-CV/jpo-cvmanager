@@ -1,0 +1,33 @@
+meta {
+  name: Count lane direction of travel assessments
+  type: http
+  seq: 4
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/data/cm-assessments/lane-direction-of-travel/count?intersection_id=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  ~start_time_utc_millis: 1735689600000
+  ~end_time_utc_millis: 1735693200000
+  ~test: false
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("number");
+  });
+}
+
+docs {
+  GET /data/cm-assessments/lane-direction-of-travel/count
+  Get Lane Direction of Travel Assessment Counts
+}
