@@ -1,0 +1,30 @@
+meta {
+  name: Intersection config unique
+  type: http
+  seq: 29
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/intersections/configuration/intersection/unique?intersection_id=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /intersections/configuration/intersection/unique
+  Retrieve All Unique Intersection Config Parameters
+}

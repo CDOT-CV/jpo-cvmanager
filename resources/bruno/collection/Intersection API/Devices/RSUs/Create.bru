@@ -1,0 +1,39 @@
+meta {
+  name: Create
+  type: http
+  seq: 10
+  tags: [
+    integration
+    device
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/devices/rsus/message-forwarding
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "rsu_ips": [
+      "192.0.2.1"
+    ],
+    "message_type": "BSM",
+    "destination_ip": "192.0.2.1",
+    "include_security": false
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /devices/rsus/message-forwarding
+  Create RSU message forwarding
+}
