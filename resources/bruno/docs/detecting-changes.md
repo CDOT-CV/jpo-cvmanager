@@ -9,7 +9,11 @@ python resources/bruno/scripts/check-diff.py resources/bruno/snapshots/intersect
 ```
 
 Exit 0 means matching operations, 1 indicates differences and 2 indicates invalid input.
-Investigate large removals for disabled features or a wrong base URL first.
+The diff compares operation paths relative to the API root and ignores OpenAPI `servers` URLs.
+Compose's `INTERSECTION_API_ROUTE_PREFIX` is deployment configuration. If it changes,
+update `intersectionApiUrl` in the Bruno environment and run the smoke checks against
+the new URL to verify that the deployment serves requests at that prefix.
+Investigate large removals for disabled features first.
 Review controller, model, permission and test changes since the last snapshot commit.
 Spec comparisons cannot detect all behavior changes. Check public endpoints and
 non-HTTP handlers separately. The export skips Spring Data REST schema processing

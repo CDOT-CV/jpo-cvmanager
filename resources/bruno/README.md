@@ -6,7 +6,9 @@ The collection Auth tab uses the webapp client and the seeded local account.
 Bruno fetches and refreshes tokens automatically. Keep the defaults local and never
 commit tokens or personal credentials.
 
-From `collection`, run `npx @usebruno/cli@4.4.0 run --env local --tags smoke`.
+From `collection`, run `npx @usebruno/cli@4.4.0 run --env local --tags="smoke,negative"`.
+The authenticated time check confirms that the UTC route is available, and the anonymous
+request to the same route expects HTTP 401. The pair also runs with WZDx disabled.
 Use a single request path with `run "Intersection API/...bru" --env local` for focused checks.
 Avoid unfiltered runs. Requests can send email, change data or operate equipment.
 Use disposable fixtures and simulated devices for those tests. Edit sample values directly
