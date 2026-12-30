@@ -107,10 +107,12 @@ class RsuSnmpPollingTasksTest {
     }
 
     @Test
-    void publishesAHealthyDeviceInTheNextBatchAfterTimeoutAndEmptyResponse() {
+    void refillsTheSlotAfterAnEmptyResponseWhileAnOfflineDeviceIsPending() {
         when(postgres.getRsusWithCredentials()).thenReturn(List.of(rsu(1, null), rsu(2, null), rsu(3, null)));
         var missing = new SnmpValue.ExceptionValue(SnmpValue.ExceptionValue.Kind.NO_SUCH_INSTANCE);
         agent.unreachable = Set.of("192.0.2.1");
+        agent.operationalMetricPeers = new CountDownLatch(2);
+        agent.healthyPollStarted = new CountDownLatch(1);
         agent.readings = Map.of(
                 "192.0.2.2", List.of(missing, missing, missing),
                 "192.0.2.3", List.of(new SnmpValue.IntegerValue(120), new SnmpValue.IntegerValue(-1),
@@ -160,6 +162,7 @@ class RsuSnmpPollingTasksTest {
     private static class Agent implements SnmpClient {
         private final AtomicInteger gets = new AtomicInteger();
         private CountDownLatch operationalMetricPeers;
+        private CountDownLatch healthyPollStarted;
         private Set<String> unreachable = Set.of();
         private Map<String, List<SnmpValue>> readings = Map.of();
 
@@ -180,7 +183,19 @@ class RsuSnmpPollingTasksTest {
             }
             assertEquals(List.of("1.3.6.1.4.1.1206.4.2.18.12.1.0", "1.3.6.1.4.1.1206.4.2.18.12.2.0",
                     "1.3.6.1.4.1.1206.4.2.18.16.3.0"), oids.stream().map(SnmpOid::value).toList());
+            if (healthyPollStarted != null && target.address().equals("192.0.2.3")) {
+                healthyPollStarted.countDown();
+            }
             if (unreachable.contains(target.address())) {
+                if (healthyPollStarted != null) {
+                    try {
+                        assertTrue(healthyPollStarted.await(5, TimeUnit.SECONDS),
+                                "The healthy device should start while the offline poll is pending");
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new SnmpException(SnmpException.Kind.CANCELLED, false);
+                    }
+                }
                 throw new SnmpException(SnmpException.Kind.TIMEOUT, false);
             }
             var values = readings.get(target.address());

@@ -2,8 +2,9 @@
 
 The Spring service reads the CV Manager RSU inventory from PostgreSQL and polls
 NTCIP 1218 devices over SNMPv3 using the shared `jpo-snmp` client and task executor.
-A polling cycle submits bounded batches and waits for their results before scheduling
-the next cycle. Operational metrics and SCMS expiration reads have separate schedules.
+A polling cycle limits outstanding requests and refills a slot as soon as a poll
+finishes. It completes before the next cycle on that schedule can start.
+Operational metrics and SCMS expiration reads have separate schedules.
 
 - Operational metrics reads request uptime, internal temperature, and operating mode in one GET.
   The service publishes usable measurements to the existing Kafka status topic, with
