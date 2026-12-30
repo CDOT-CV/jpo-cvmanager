@@ -137,12 +137,21 @@ def test_insert_scms_data(mock_write_db, mock_datetime):
     # call
     iss_health_checker.insert_scms_data(test_data)
 
-    expectedQuery = (
-        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) VALUES '
-        "('2022-11-03T00:00:00.000Z', TRUE, '2022-11-02T00:00:00.000Z', 1), "
-        "('2022-11-03T00:00:00.000Z', FALSE, NULL, 2)"
-    )
-    mock_write_db.assert_called_with(expectedQuery)
+    mock_write_db.assert_called_once_with(SCMS_INSERT, {
+        "observed_at": "2022-11-03T00:00:00.000Z",
+        "rsu_ids": [1, 2],
+        "health": [True, False],
+        "expirations": ["2022-11-02T00:00:00.000Z", None],
+    })
+
+
+SCMS_INSERT = (
+    'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) '
+    "SELECT CAST(:observed_at AS timestamp), samples.health, CAST(samples.expiration AS timestamp), r.rsu_id "
+    "FROM unnest(CAST(:rsu_ids AS integer[]), CAST(:health AS boolean[]), CAST(:expirations AS text[])) "
+    "AS samples(rsu_id, health, expiration) JOIN public.rsus r ON r.rsu_id = samples.rsu_id "
+    "ORDER BY r.rsu_id FOR KEY SHARE OF r"
+)
 
 
 @patch("addons.images.iss_health_check.iss_health_checker.datetime")
@@ -159,11 +168,10 @@ def test_insert_scms_data_no_rsu_id(mock_write_db, mock_datetime):
     # call
     iss_health_checker.insert_scms_data(test_data)
 
-    expectedQuery = (
-        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) VALUES '
-        "('2022-11-03T00:00:00.000Z', FALSE, NULL, 2)"
-    )
-    mock_write_db.assert_called_with(expectedQuery)
+    mock_write_db.assert_called_once_with(SCMS_INSERT, {
+        "observed_at": "2022-11-03T00:00:00.000Z",
+        "rsu_ids": [2], "health": [False], "expirations": [None],
+    })
 
 
 @patch("addons.images.iss_health_check.iss_health_checker.datetime")
@@ -180,11 +188,10 @@ def test_insert_scms_data_no_deviceHealth(mock_write_db, mock_datetime):
     # call
     iss_health_checker.insert_scms_data(test_data)
 
-    expectedQuery = (
-        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) VALUES '
-        "('2022-11-03T00:00:00.000Z', FALSE, NULL, 2)"
-    )
-    mock_write_db.assert_called_with(expectedQuery)
+    mock_write_db.assert_called_once_with(SCMS_INSERT, {
+        "observed_at": "2022-11-03T00:00:00.000Z",
+        "rsu_ids": [2], "health": [False], "expirations": [None],
+    })
 
 
 @patch("addons.images.iss_health_check.iss_health_checker.datetime")
@@ -196,13 +203,12 @@ def test_insert_scms_data_no_expiration(mock_write_db, mock_datetime):
             "rsu_id": 1,
             "deviceHealth": "Healthy",
         },
-        "DEF": {"rsu_id": 2, "deviceHealth": "Unhealthy", "expiration": "test"},
+        "DEF": {"rsu_id": 2, "deviceHealth": "Unhealthy", "expiration": "2022-11-02T00:00:00.000Z"},
     }
     # call
     iss_health_checker.insert_scms_data(test_data)
 
-    expectedQuery = (
-        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) VALUES '
-        "('2022-11-03T00:00:00.000Z', FALSE, 'test', 2)"
-    )
-    mock_write_db.assert_called_with(expectedQuery)
+    mock_write_db.assert_called_once_with(SCMS_INSERT, {
+        "observed_at": "2022-11-03T00:00:00.000Z",
+        "rsu_ids": [2], "health": [False], "expirations": ["2022-11-02T00:00:00.000Z"],
+    })

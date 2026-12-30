@@ -125,32 +125,21 @@ def insert_scms_data(data):
     now_ts = datetime.strftime(datetime.now(), "%Y-%m-%dT%H:%M:%S.000Z")
 
     query = (
-        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) VALUES'
+        'INSERT INTO public.scms_health("timestamp", health, expiration, rsu_id) '
+        "SELECT CAST(:observed_at AS timestamp), samples.health, CAST(samples.expiration AS timestamp), r.rsu_id "
+        "FROM unnest(CAST(:rsu_ids AS integer[]), CAST(:health AS boolean[]), CAST(:expirations AS text[])) "
+        "AS samples(rsu_id, health, expiration) JOIN public.rsus r ON r.rsu_id = samples.rsu_id "
+        "ORDER BY r.rsu_id FOR KEY SHARE OF r"
     )
-    for value in data.values():
-        if validate_scms_data(value) is False:
-            continue
-
-        # validate_scms_data guarantees deviceHealth is present
-        health = "TRUE" if value["deviceHealth"] == "Healthy" else "FALSE"
-
-        # If expiration isn't included in the device's SCMS profile, assume None
-        if "expiration" in value:
-            # Check if the expiration field is None
-            if value["expiration"]:
-                expiration = f"'{value["expiration"]}'"
-            else:
-                expiration = "NULL"
-        else:
-            expiration = "NULL"
-
-        query = query + f" ('{now_ts}', {health}, {expiration}, {value['rsu_id']}),"
-
-    query = query[:-1]  # remove comma
-    pgquery.write_db(query)
-    logger.info(
-        "SCMS data inserted {} messages into PostgreSQL...".format(len(data.values()))
-    )
+    valid_rows = [value for value in data.values() if validate_scms_data(value)]
+    if valid_rows:
+        params = {
+            "observed_at": now_ts,
+            "rsu_ids": [int(value["rsu_id"]) for value in valid_rows],
+            "health": [value["deviceHealth"] == "Healthy" for value in valid_rows],
+            "expirations": [value["expiration"] or None for value in valid_rows],
+        }
+        pgquery.write_db(query, params)
 
 
 def validate_scms_data(value):
