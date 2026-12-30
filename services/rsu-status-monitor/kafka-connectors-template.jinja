@@ -1,0 +1,33 @@
+{# This setup job owns only the RSU sinks. Keep shared ODE and GeoJSON connectors out of its apply. #}
+{% for collection in ["RmIntersectionStatusRecords", "RmMonitoringStatusRecords"] %}
+---
+apiVersion: "kafka.jikkou.io/v1beta1"
+kind: "KafkaConnector"
+metadata:
+  name: sink.{{ collection }}
+  labels:
+    kafka.jikkou.io/connect-cluster: {{ values.clusterName }}
+spec:
+  connectorClass: {{ system.env.KAFKA_CONNECT_CONNECTOR_CLASS | default(values.connectorClass) }}
+  tasksMax: {{ system.env.CONNECT_TASKS_MAX | default(values.tasksMax) }}
+  config:
+    collection: {{ collection }}
+    connection.uri: mongodb://{{ system.env.MONGO_CONNECTOR_USERNAME }}:{{ system.env.MONGO_CONNECTOR_PASSWORD }}@{{ system.env.MONGO_DB_IP }}:27017/
+    connector.class: com.mongodb.kafka.connect.MongoSinkConnector
+    database: {{ system.env.MONGO_DB_NAME }}
+    errors.log.enable: false
+    errors.log.include.messages: false
+    errors.tolerance: all
+    group.id: connector-consumer
+    key.converter: org.apache.kafka.connect.storage.StringConverter
+    key.converter.schemas.enable: false
+    mongo.errors.tolerance: all
+    topics: topic.{{ collection }}
+    value.converter: org.apache.kafka.connect.json.JsonConverter
+    value.converter.schemas.enable: false
+    transforms: TimestampConverter
+    transforms.TimestampConverter.field: timestamp
+    transforms.TimestampConverter.type: org.apache.kafka.connect.transforms.TimestampConverter$Value
+    transforms.TimestampConverter.target.type: Timestamp
+  state: "RUNNING"
+{% endfor %}
