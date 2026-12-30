@@ -24,7 +24,8 @@ class UpdatePostgresRsuSecurity(UpdatePostgresSnmpAbstractClass):
         query = (
             "INSERT INTO public.scms_health("
             "timestamp, health, expiration, rsu_id) "
-            "VALUES (:timestamp, :health, :expiration, :rsu_id)"
+            "SELECT CAST(:timestamp AS timestamp), :health, CAST(:expiration AS timestamp), rsu_id "
+            "FROM public.rsus WHERE rsu_id = :rsu_id FOR KEY SHARE"
         )
 
         for snmp_config in snmp_config_list:

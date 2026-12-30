@@ -17,14 +17,21 @@ class UpdatePostgresRsuHealth(UpdatePostgresSnmpAbstractClass):
         """
         Inserts a list of SNMP RSU health statuses into the PostgreSQL database.
         """
-        query = "INSERT INTO public.rsu_health (timestamp, health, rsu_id) VALUES (:timestamp, :health, :rsu_id)"
+        if not snmp_config_list:
+            return
+
+        query = (
+            "INSERT INTO public.rsu_health (timestamp, health, rsu_id) "
+            "SELECT CAST(:timestamp AS timestamp), :health, rsu_id "
+            "FROM public.rsus WHERE rsu_id = :rsu_id FOR KEY SHARE"
+        )
         params = [
             {
                 "timestamp": snmp_config["timestamp"],
                 "health": snmp_config["health"],
                 "rsu_id": snmp_config["rsu_id"],
             }
-            for snmp_config in snmp_config_list
+            for snmp_config in sorted(snmp_config_list, key=lambda config: config["rsu_id"])
         ]
 
         pgquery.write_db(query, params)
