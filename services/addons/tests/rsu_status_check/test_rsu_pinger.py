@@ -5,7 +5,7 @@ from addons.images.rsu_status_check import rsu_pinger
 
 @patch("addons.images.rsu_status_check.rsu_pinger.pgquery.write_db")
 def test_insert_ping_data(mock_write_db):
-    ping_data = {1: "0", 2: "1", 3: "1"}
+    ping_data = {3: "1", 1: "0", 2: "1"}
     time_str = "2023-11-01 00:00:00"
 
     # call
@@ -13,12 +13,15 @@ def test_insert_ping_data(mock_write_db):
 
     # check
     expected_query = (
-        "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES "
-        "(TO_TIMESTAMP('2023-11-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), FALSE, 1), "
-        "(TO_TIMESTAMP('2023-11-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TRUE, 2), "
-        "(TO_TIMESTAMP('2023-11-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TRUE, 3)"
+        "INSERT INTO public.ping (timestamp, result, rsu_id) "
+        "SELECT TO_TIMESTAMP(:ping_time, 'YYYY-MM-DD HH24:MI:SS'), samples.result, r.rsu_id "
+        "FROM unnest(CAST(:rsu_ids AS integer[]), CAST(:results AS boolean[])) AS samples(rsu_id, result) "
+        "JOIN public.rsus r ON r.rsu_id = samples.rsu_id "
+        "ORDER BY r.rsu_id FOR KEY SHARE OF r"
     )
-    mock_write_db.assert_called_with(expected_query)
+    mock_write_db.assert_called_once_with(expected_query, {
+        "ping_time": time_str, "rsu_ids": [3, 1, 2], "results": [True, False, True],
+    })
 
 
 def test_calculate_max_workers():

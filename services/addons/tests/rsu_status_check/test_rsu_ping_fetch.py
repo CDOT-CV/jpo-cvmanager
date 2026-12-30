@@ -57,22 +57,14 @@ def test_insert_rsu_ping(mock_write_db):
     rsu_ping_fetch.insert_rsu_ping(testJson)
 
     # check
+    query = (
+        "INSERT INTO public.ping (timestamp, result, rsu_id) "
+        "SELECT to_timestamp(:observed_at), :result, rsu_id "
+        "FROM public.rsus WHERE rsu_id = :rsu_id FOR KEY SHARE"
+    )
     expected_calls = [
-        call(
-            "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp(1632350648), TRUE, 230)"
-        ),
-        call(
-            "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp(1632350348), TRUE, 230)"
-        ),
-        call(
-            "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp(1632350048), TRUE, 230)"
-        ),
-        call(
-            "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp(1632349748), TRUE, 230)"
-        ),
-        call(
-            "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp(1632349448), TRUE, 230)"
-        ),
+        call(query, {"observed_at": timestamp, "result": True, "rsu_id": 230})
+        for timestamp in (1632350648, 1632350348, 1632350048, 1632349748, 1632349448)
     ]
     mock_write_db.assert_has_calls(expected_calls)
 

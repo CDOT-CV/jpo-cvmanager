@@ -17,15 +17,22 @@ def calculate_max_workers(rsu_count):
 
 
 def insert_ping_data(ping_data, ping_time):
-    # Build the insert query with the RSU ping data
-    query = "INSERT INTO public.ping (timestamp, result, rsu_id) VALUES"
-    for rsu_id, online_status in ping_data.items():
-        result = "TRUE" if online_status == "1" else "FALSE"
-        query += f" (TO_TIMESTAMP('{ping_time}', 'YYYY-MM-DD HH24:MI:SS'), {result}, {rsu_id}),"
-    query = query[:-1]
+    if not ping_data:
+        return
 
-    # Run query
-    pgquery.write_db(query)
+    query = (
+        "INSERT INTO public.ping (timestamp, result, rsu_id) "
+        "SELECT TO_TIMESTAMP(:ping_time, 'YYYY-MM-DD HH24:MI:SS'), samples.result, r.rsu_id "
+        "FROM unnest(CAST(:rsu_ids AS integer[]), CAST(:results AS boolean[])) AS samples(rsu_id, result) "
+        "JOIN public.rsus r ON r.rsu_id = samples.rsu_id "
+        "ORDER BY r.rsu_id FOR KEY SHARE OF r"
+    )
+    params = {
+        "ping_time": ping_time,
+        "rsu_ids": list(ping_data),
+        "results": [status == "1" for status in ping_data.values()],
+    }
+    pgquery.write_db(query, params)
 
 
 def ping_single_rsu(rsu, retries=2):

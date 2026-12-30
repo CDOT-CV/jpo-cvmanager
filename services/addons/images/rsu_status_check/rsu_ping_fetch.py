@@ -26,9 +26,16 @@ def insert_rsu_ping(request_json):
     logging.debug(f"Inserting {len(histories)} new Ping records for RsuData {rsu_id}")
     for history in histories:
         try:
-            result = "TRUE" if str(history["value"]) == "1" else "FALSE"
-            query = f'INSERT INTO public.ping (timestamp, result, rsu_id) VALUES (to_timestamp({history["clock"]}), {result}, {rsu_id})'
-            pgquery.write_db(query)
+            query = (
+                "INSERT INTO public.ping (timestamp, result, rsu_id) "
+                "SELECT to_timestamp(:observed_at), :result, rsu_id "
+                "FROM public.rsus WHERE rsu_id = :rsu_id FOR KEY SHARE"
+            )
+            pgquery.write_db(query, {
+                "observed_at": int(history["clock"]),
+                "result": str(history["value"]) == "1",
+                "rsu_id": rsu_id,
+            })
         except Exception as e:
             logging.exception(f"Error inserting Ping record: {e}")
             return False
