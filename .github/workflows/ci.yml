@@ -335,6 +335,7 @@ jobs:
           MAVEN_GITHUB_ORG: ${{ github.repository_owner }}
         run: |
           cd $GITHUB_WORKSPACE/services/rsu-status-monitor/rsu-status-monitor
+          mvn -f ../../intersection-api/snmp/pom.xml install -Dmaven.test.skip=true -s ./settings.xml
           mvn clean install -DskipTests -s ./settings.xml
           mvn dependency:go-offline -s ./settings.xml
 

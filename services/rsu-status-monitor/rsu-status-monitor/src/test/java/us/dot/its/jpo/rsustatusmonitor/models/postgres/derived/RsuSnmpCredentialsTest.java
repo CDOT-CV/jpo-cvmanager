@@ -70,5 +70,7 @@ public class RsuSnmpCredentialsTest {
         
         assertNotNull(result);
         assertTrue(result.contains("192.168.1.1"));
+        assertFalse(result.contains("pass"));
+        assertFalse(result.contains("encryptPass"));
     }
 }

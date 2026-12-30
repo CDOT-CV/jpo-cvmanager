@@ -6,7 +6,8 @@ rsu-status-monitor:
   snmp:
     retries: ${RSU_STATUS_MONITOR_SNMP_RETRY:2} # Number of times to retry
     timeout: ${RSU_STATUS_MONITOR_SNMP_TIMEOUT_MS:5000} # Number of milliseconds before timeout
-    port: ${RSU_STATUS_MONITOR_SNMP_PORT:161} # Port to use for SNMP Operations
+    port: ${RSU_STATUS_MONITOR_SNMP_PORT:161}
+    concurrency: ${RSU_STATUS_MONITOR_SNMP_CONCURRENCY:24}
 
 logging:
   level:
@@ -68,4 +69,4 @@ enable:
   monitoring: ${RSU_STATUS_MONITOR_ENABLE_MONITORING:true}
 
 monitor:
-  interval: ${INTERSECTION_API_MONITOR_INTERVAL:300000} # Number of Milliseconds between RSU Status Checks
+  interval: ${INTERSECTION_API_MONITOR_INTERVAL:300000}

@@ -29,7 +29,9 @@ vi.mock('recharts', () => {
 const BASE = new Date('2025-12-04T00:00:00Z').getTime()
 const HOUR = 3600
 
-const state = (timestamp: number, uptime: number): RsuState => ({
+type UptimeReading = RsuState & { uptime: number }
+
+const state = (timestamp: number, uptime: number): UptimeReading => ({
   timestamp,
   intersectionID: '12109',
   rsuIP: '10.0.0.180',
@@ -39,7 +41,7 @@ const state = (timestamp: number, uptime: number): RsuState => ({
 })
 
 // Builds a reboot (uptime drop) where the RSU was offline for `offlineSec` seconds
-const rebootAfter = (previous: RsuState, offlineSec: number, uptimeAfter = 100): RsuState =>
+const rebootAfter = (previous: UptimeReading, offlineSec: number, uptimeAfter = 100): UptimeReading =>
   state(previous.timestamp + (offlineSec + uptimeAfter) * 1000, uptimeAfter)
 
 const renderAndGenerate = async (data: RsuState[]) => {

@@ -99,6 +99,8 @@ class RsuStateRepositoryImplTest {
                         .append("$lte", Date.from(Instant.ofEpochMilli(END))))
                 .append("$and", List.of(
                         new Document("uptime", new Document("$ne", -1)),
-                        new Document("temperature", new Document("$ne", -1))));
+                        new Document("$or", List.of(
+                                new Document("temperature", new Document("$ne", -1)),
+                                new Document("statusSchemaVersion", new Document("$gte", 1))))));
     }
 }

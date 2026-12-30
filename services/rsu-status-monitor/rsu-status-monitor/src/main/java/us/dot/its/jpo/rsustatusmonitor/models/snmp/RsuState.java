@@ -6,6 +6,12 @@ import lombok.Setter;
 @Setter
 @Getter
 public class RsuState {
+    private static final int STATUS_SCHEMA_VERSION = 1;
+
+    public int getStatusSchemaVersion() {
+        return STATUS_SCHEMA_VERSION;
+    }
+
     /**
      * Time in UTC Milliseconds that the RSU State was generated
      */
@@ -24,16 +30,15 @@ public class RsuState {
     /**
      * Internal Temperature of the RSU Unit
      */
-    public double temperature;
+    public Double temperature;
 
     /**
      * Time in seconds since the RSU unit last rebooted
      */
-    public int uptime;
+    public Long uptime;
 
     /**
-     * The Mode of the RSU. There are 3 common modes, Operational(4), Standby (2)
-     * and Off (16)
+     * The operating mode reported by the RSU.
      */
-    public int mode;
+    public Integer mode;
 }

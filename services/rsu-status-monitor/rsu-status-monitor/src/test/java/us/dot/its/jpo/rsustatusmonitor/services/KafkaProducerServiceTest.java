@@ -2,6 +2,8 @@ package us.dot.its.jpo.rsustatusmonitor.services;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import us.dot.its.jpo.geojsonconverter.partitioner.RsuIntersectionKey;
 import us.dot.its.jpo.rsustatusmonitor.kafka.KafkaTopics;
 import us.dot.its.jpo.rsustatusmonitor.models.snmp.RsuState;
@@ -31,10 +34,14 @@ public class KafkaProducerServiceTest {
     private KafkaTopics kafkaTopics;
 
     private KafkaProducerService service;
+    private SimpleMeterRegistry meters;
 
     @BeforeEach
     public void setup() {
-        service = new KafkaProducerService(kafkaTemplate, objectMapper, kafkaTopics);
+        meters = new SimpleMeterRegistry();
+        service = new KafkaProducerService(kafkaTemplate, objectMapper, kafkaTopics, meters);
+        lenient().when(kafkaTemplate.send(any(), any(), any()))
+                .thenReturn(CompletableFuture.completedFuture(null));
     }
 
     @Test
@@ -92,6 +99,26 @@ public class KafkaProducerServiceTest {
         verify(objectMapper).writeValueAsString(key);
         verify(objectMapper).writeValueAsString(message);
         verify(kafkaTemplate).send(expectedTopic, serializedKey, serializedMessage);
+        assertEquals(1, meters.get("rsu.kafka.delivery").tag("outcome", "succeeded").counter().count());
+    }
+
+    @Test
+    void recordsDeliveryFailureAfterKafkaCompletesTheSend() throws JsonProcessingException {
+        var key = new RsuIntersectionKey();
+        var message = new RsuState();
+        var delivery = new CompletableFuture<SendResult<String, String>>();
+        when(kafkaTopics.getMonitoringStatus()).thenReturn("monitoring-status-topic");
+        when(objectMapper.writeValueAsString(key)).thenReturn("{}");
+        when(objectMapper.writeValueAsString(message)).thenReturn("{}");
+        when(kafkaTemplate.send("monitoring-status-topic", "{}", "{}")).thenReturn(delivery);
+
+        service.sendRsuStatus(key, message);
+        assertTrue(meters.find("rsu.kafka.delivery").counters().isEmpty());
+
+        delivery.completeExceptionally(new IllegalStateException("Kafka rejected the record"));
+
+        assertEquals(1, meters.get("rsu.kafka.delivery").tag("outcome", "failed").counter().count());
+        assertNull(meters.find("rsu.kafka.delivery").tag("outcome", "succeeded").counter());
     }
 
     @Test

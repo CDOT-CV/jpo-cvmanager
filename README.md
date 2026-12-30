@@ -33,7 +33,7 @@ This section is brief - for more detailed instructions, please see [Getting Star
 
 ### Requirements
 
-- Docker and Docker Compose installed on your machine
+- Docker and Docker Compose 2.24.4 or newer. The Compose files use `!override` to keep RSU provisioning opt-in.
 
 ### Steps
 
@@ -356,6 +356,11 @@ In addition to the groups defined in the table below, each service may also be a
 ##### Note on JPO-Utils Profiles
 
 While `kafka`, `kafka-setup`, `mongo`, `mongo-setup`, and `kafka-connect` are not included in the table above, they are required for the intersection API to run. These services are provided by the jpo-utils repository. To enable these services, you must include the `kafka_full`, `mongo_full`, and `kafka_connect_standalone` profiles.
+
+Add the `rsu_status_monitor` profile to the regular stack to collect NTCIP 1218
+operational metrics. Compose provisions the monitor's Kafka topic and MongoDB
+sink during startup. See the [RSU Status Monitor setup](services/rsu-status-monitor/README.md#local-compose-setup)
+for the webapp feature flag and RSU inventory requirements.
 
 ### Debugging
 
