@@ -1,0 +1,38 @@
+meta {
+  name: List requests
+  type: http
+  seq: 27
+  tags: [
+    integration
+    admin
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/admin/obu-ota-requests
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~page: 0
+  ~size: 100
+  ~serial: example
+  ~manufacturer: example
+  ~status: example
+  ~start: 2025-01-01T00:00:00Z
+  ~end: 2025-01-01T01:00:00Z
+  ~sort: request_datetime,desc
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /admin/obu-ota-requests
+  List OBU firmware download requests recorded by the OBU OTA server
+}

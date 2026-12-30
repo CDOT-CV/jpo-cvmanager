@@ -1,0 +1,27 @@
+meta {
+  name: Get upload options
+  type: http
+  seq: 25
+  tags: [
+    integration
+    admin
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/admin/obu-firmware/upload-options
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /admin/obu-firmware/upload-options
+  List manufacturers and file naming conventions accepted for OBU firmware uploads
+}

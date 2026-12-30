@@ -1,0 +1,32 @@
+meta {
+  name: Complete firmware upload
+  type: http
+  seq: 11
+  tags: [
+    integration
+    admin
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/admin/firmware/uploads/:uploadId/complete
+  body: none
+  auth: inherit
+}
+
+params:path {
+  uploadId: 00000000-0000-4000-8000-000000000001
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /admin/firmware/uploads/{uploadId}/complete
+  Verify a completed firmware upload
+}
