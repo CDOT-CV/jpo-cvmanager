@@ -1,0 +1,30 @@
+meta {
+  name: Get user emails not in organization
+  type: http
+  seq: 12
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/organizations/users/available
+  body: none
+  auth: inherit
+}
+
+headers {
+  Organization: 1
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  GET /organizations/users/available
+  Get Users Not In Organization
+}

@@ -1,0 +1,49 @@
+meta {
+  name: Update email subscriptions
+  type: http
+  seq: 27
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/users/unsubscribe/email-subscriptions
+  body: json
+  auth: none
+}
+
+body:json {
+  [
+    {
+      "category": "example",
+      "organization": "1",
+      "description": "example",
+      "immediate": false,
+      "hourly": false,
+      "daily": false,
+      "weekly": false,
+      "monthly": false,
+      "subscribed": false,
+      "organization_id": 1,
+      "required_role": "example",
+      "supports_immediate": false,
+      "supports_hourly": false,
+      "supports_daily": false,
+      "supports_weekly": false,
+      "supports_monthly": false
+    }
+  ]
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  POST /users/unsubscribe/email-subscriptions
+  Update email subscription preferences
+}

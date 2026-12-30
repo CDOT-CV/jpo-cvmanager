@@ -1,0 +1,40 @@
+meta {
+  name: Query
+  type: http
+  seq: 18
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/rsu-geo-msg-data
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "geometry": [
+      [
+        1
+      ]
+    ],
+    "start": "example",
+    "end": "example",
+    "msg_type": "BSM"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("array");
+  });
+}
+
+docs {
+  POST /rsu-geo-msg-data
+  Find processed BSM or PSM data within a polygon
+}

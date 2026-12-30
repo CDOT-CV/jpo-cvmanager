@@ -1,0 +1,32 @@
+meta {
+  name: Generate report
+  type: http
+  seq: 17
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/reports/intersection/generate?intersection_id=1&start_time_utc_millis=1735689600000&end_time_utc_millis=1735693200000
+  body: none
+  auth: inherit
+}
+
+params:query {
+  intersection_id: 1
+  start_time_utc_millis: 1735689600000
+  end_time_utc_millis: 1735693200000
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  GET /reports/intersection/generate
+  Generate a Report
+}

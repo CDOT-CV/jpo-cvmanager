@@ -1,0 +1,25 @@
+meta {
+  name: Get wzdx feed
+  type: http
+  seq: 31
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/wzdx-feed
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  GET /wzdx-feed
+  WZDx Feed
+}

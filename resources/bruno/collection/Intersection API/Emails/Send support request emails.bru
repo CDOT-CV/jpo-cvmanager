@@ -1,0 +1,39 @@
+meta {
+  name: Send support request emails
+  type: http
+  seq: 5
+  tags: [
+    integration
+    destructive
+  ]
+}
+
+post {
+  url: {{intersectionApiUrl}}/emails/support-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  ~Recaptcha-Token: example
+}
+
+body:json {
+  {
+    "email": "sample@example.org",
+    "subject": "example",
+    "message": "BSM"
+  }
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a("object");
+  });
+}
+
+docs {
+  POST /emails/support-requests
+  Send Support Request Email
+}

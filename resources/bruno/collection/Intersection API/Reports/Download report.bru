@@ -1,0 +1,29 @@
+meta {
+  name: Download report
+  type: http
+  seq: 16
+  tags: [
+    integration
+  ]
+}
+
+get {
+  url: {{intersectionApiUrl}}/reports/intersection/download?report_name=example
+  body: none
+  auth: inherit
+}
+
+params:query {
+  report_name: example
+}
+
+tests {
+  test("Expected response", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  GET /reports/intersection/download
+  Download a Report
+}
