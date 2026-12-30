@@ -7,6 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import us.dot.its.jpo.snmp.execution.SnmpExecutorOptions;
 import us.dot.its.jpo.snmp.execution.SnmpTaskExecutor;
 import us.dot.its.jpo.snmp.snmp4j.Snmp4jClient;
+import us.dot.its.jpo.snmp.snmp4j.Snmp4jOptions;
 import us.dot.its.jpo.rsustatusmonitor.snmp.SnmpProperties;
 
 @Configuration
@@ -14,8 +15,13 @@ import us.dot.its.jpo.rsustatusmonitor.snmp.SnmpProperties;
 public class PollingConfig {
 
     @Bean
-    public Snmp4jClient snmpClient() {
-        return new Snmp4jClient();
+    public Snmp4jClient snmpClient(SnmpProperties properties) {
+        var defaults = Snmp4jOptions.defaults();
+        var deadline = properties.taskOptions().executionTimeout();
+        return new Snmp4jClient(new Snmp4jOptions(defaults.requestTimeout(), defaults.readRetries(),
+                deadline, defaults.admissionTimeout(), defaults.maxConcurrentOperations(), defaults.maxSessions(),
+                defaults.maxTargetsPerSession(), defaults.maxWalkBindings(), defaults.maxWalkBytes(),
+                defaults.maxBulkRepetitions()));
     }
 
     @Bean
