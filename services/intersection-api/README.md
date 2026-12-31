@@ -267,23 +267,8 @@ mvn test "-Dtest=PrometheusRsuCountsAccuracyIT"
 
 A passing run prints a line like `RSU counts accuracy topic=topic.OdeBsmJson actual=... baseline=... new=...` and exits 0. First run can take a couple of minutes while Testcontainers pulls the Prometheus image and imports OpenMetrics into TSDB.
 
-## Updating the Asn.1 FFM Decoder Binaries
+## Updating the J2735 FFM Codec
 
-1. View the FFM project tags on https://github.com/usdot-jpo-ode/j2735-ffm-java/tags and record the desired tag
-2. Update the asnapplication binaries in the intersection-api resources directories
+Maven downloads the codec and its native libraries from [Maven Central](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib). To update them, change `j2735-ffm.version` in [api/pom.xml](api/pom.xml).
 
-Example sh script:
-
-```sh
-export TAG=j2735-ffm-java-2.0.2
-wget -O libasnapplication.so https://github.com/usdot-jpo-ode/j2735-ffm-java/raw/$TAG/lib/libasnapplication.so
-wget -O asnapplication.dll https://github.com/usdot-jpo-ode/j2735-ffm-java/raw/$TAG/lib/asnapplication.dll
-
-# Copy new files to main resources
-cp libasnapplication.so ./api/src/main/resources/asn1/libasnapplication.so
-cp asnapplication.dll ./api/src/main/resources/asn1/asnapplication.dll
-
-# Copy new files to test resources
-cp libasnapplication.so ./api/src/test/resources/asn1/libasnapplication.so
-cp asnapplication.dll ./api/src/test/resources/asn1/asnapplication.dll
-```
+Before you run the API from an IDE, run `mvn process-resources` in the `api` directory to copy the native libraries to `target/classes/asn1`. Repeat this after a clean or a full rebuild.

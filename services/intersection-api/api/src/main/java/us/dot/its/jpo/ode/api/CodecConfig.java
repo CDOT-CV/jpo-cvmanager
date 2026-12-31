@@ -1,5 +1,6 @@
 package us.dot.its.jpo.ode.api;
 
+import j2735ffm.LibraryDetector;
 import j2735ffm.MessageFrameCodec;
 import lombok.extern.slf4j.Slf4j;
 
@@ -20,10 +21,6 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnProperty(name = "enable.asn1-decoder", havingValue = "true", matchIfMissing = true)
 public class CodecConfig {
 
-    private static boolean isWindows() {
-        return System.getProperty("os.name").toLowerCase().contains("win");
-    }
-
     @Value("${j2735.api.text-buffer-size}")
     private long textBufferSize;
 
@@ -36,17 +33,16 @@ public class CodecConfig {
     private Path getAsnCodecResourcePath() throws IOException {
 
         // Extract binary from resources directory
-        String libraryName = isWindows() ? "asnapplication.dll" : "libasnapplication.so";
+        String libraryName = LibraryDetector.getLibraryFilename("asnapplication");
         log.info("Loading native ASN.1 library from classpath resource: " + libraryName);
         try (InputStream in = getClass().getResourceAsStream("/asn1/" + libraryName)) {
             if (in == null) {
                 throw new FileNotFoundException(libraryName + " not found in classpath resources");
             }
 
-            Path tempFile = Files.createTempFile("asnapplication-", isWindows() ? ".dll" : ".so");
+            Path tempFile = Files.createTempFile(null, "-" + libraryName);
             Files.copy(in, tempFile, StandardCopyOption.REPLACE_EXISTING);
-            System.load(tempFile.toAbsolutePath().toString());
-            log.info("Loaded native DLL from extracted temp file: " + tempFile);
+            log.info("Extracted native ASN.1 library to temp file: " + tempFile);
             return tempFile;
         }
     }
