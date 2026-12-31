@@ -22,7 +22,9 @@ import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.keycloak.CvManagerAuthToken;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Organization;
 import us.dot.its.jpo.ode.api.repositories.IntersectionRepository;
+import us.dot.its.jpo.ode.api.repositories.RsuCredentialRepository;
 import us.dot.its.jpo.ode.api.repositories.RsuRepository;
+import us.dot.its.jpo.ode.api.repositories.SnmpCredentialRepository;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -41,6 +43,12 @@ class PermissionServiceTest {
 
     @Mock
     private RsuRepository rsuRepository;
+
+    @Mock
+    private RsuCredentialRepository rsuCredentialRepository;
+
+    @Mock
+    private SnmpCredentialRepository snmpCredentialRepository;
 
     @Mock
     private SecurityContext securityContext;
@@ -532,6 +540,98 @@ class PermissionServiceTest {
                 .thenReturn(true);
 
         assertTrue(permissionService.isRsuOwner("192.168.1.1", "OPERATOR"));
+    }
+
+    // ==================== hasRsuCredential Tests ====================
+
+    @Test
+    void testHasRsuCredential_SuperUser() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.isSuperUser()).thenReturn(true);
+
+        assertTrue(permissionService.hasRsuCredential("cred", "ADMIN"));
+        verify(rsuCredentialRepository, never()).existsByNicknameAndOwnerOrganizationIn(any(), anyList());
+    }
+
+    @Test
+    void testHasRsuCredential_AdminOfOwningOrganization() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(testOrg));
+        when(rsuCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertTrue(permissionService.hasRsuCredential("cred", "ADMIN"));
+    }
+
+    @Test
+    void testHasRsuCredential_AdminOfViewerOrganization() {
+        Organization viewerOrg = new Organization();
+        viewerOrg.setName("ViewerOrg");
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(viewerOrg));
+        // Owned by testOrg only, so a check against any other organization list does not match
+        lenient().when(rsuCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertFalse(permissionService.hasRsuCredential("cred", "ADMIN"));
+        verify(rsuCredentialRepository).existsByNicknameAndOwnerOrganizationIn("cred", List.of(viewerOrg));
+    }
+
+    @Test
+    void testHasRsuCredential_NonAdminOfOwningOrganization() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        lenient().when(authToken.getQualifiedOrgList(UserRole.OPERATOR)).thenReturn(List.of(testOrg));
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
+        lenient().when(rsuCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertFalse(permissionService.hasRsuCredential("cred", "ADMIN"));
+    }
+
+    // ==================== hasSnmpCredential Tests ====================
+
+    @Test
+    void testHasSnmpCredential_SuperUser() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.isSuperUser()).thenReturn(true);
+
+        assertTrue(permissionService.hasSnmpCredential("cred", "ADMIN"));
+        verify(snmpCredentialRepository, never()).existsByNicknameAndOwnerOrganizationIn(any(), anyList());
+    }
+
+    @Test
+    void testHasSnmpCredential_AdminOfOwningOrganization() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(testOrg));
+        when(snmpCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertTrue(permissionService.hasSnmpCredential("cred", "ADMIN"));
+    }
+
+    @Test
+    void testHasSnmpCredential_AdminOfViewerOrganization() {
+        Organization viewerOrg = new Organization();
+        viewerOrg.setName("ViewerOrg");
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of(viewerOrg));
+        // Owned by testOrg only, so a check against any other organization list does not match
+        lenient().when(snmpCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertFalse(permissionService.hasSnmpCredential("cred", "ADMIN"));
+        verify(snmpCredentialRepository).existsByNicknameAndOwnerOrganizationIn("cred", List.of(viewerOrg));
+    }
+
+    @Test
+    void testHasSnmpCredential_NonAdminOfOwningOrganization() {
+        doReturn(authToken).when(permissionService).getCvManagerAuthToken();
+        lenient().when(authToken.getQualifiedOrgList(UserRole.OPERATOR)).thenReturn(List.of(testOrg));
+        when(authToken.getQualifiedOrgList(UserRole.ADMIN)).thenReturn(List.of());
+        lenient().when(snmpCredentialRepository.existsByNicknameAndOwnerOrganizationIn("cred", List.of(testOrg)))
+                .thenReturn(true);
+
+        assertFalse(permissionService.hasSnmpCredential("cred", "ADMIN"));
     }
 
     // ==================== findUnauthorizedRsus Tests ====================

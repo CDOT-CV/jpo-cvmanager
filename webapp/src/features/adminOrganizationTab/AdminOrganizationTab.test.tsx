@@ -93,7 +93,7 @@ describe('AdminOrganizationTab', () => {
     renderComponent()
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
 
-    expect(mocks.dispatch).toHaveBeenCalledTimes(4)
+    expect(mocks.dispatch).toHaveBeenCalledTimes(5)
     const actions = mocks.dispatch.mock.calls.map(([action]) => action)
     expect(actions.map((action) => action.payload)).toEqual([
       ['Organization', 'RsuList', 'AvailableRsuList', 'Rsu', 'UserList', 'AvailableUserList', 'User'],
@@ -103,6 +103,7 @@ describe('AdminOrganizationTab', () => {
       ],
       [{ type: 'User', id: 'LIST' }],
       [{ type: 'Rsu', id: 'LIST' }],
+      ['Credential'],
     ])
   })
 

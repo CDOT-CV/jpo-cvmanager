@@ -5,6 +5,7 @@ import {
   ADMIN_INTERSECTION_TAG,
   adminIntersectionApiSlice,
 } from './adminIntersectionApiSlice'
+import { CREDENTIAL_API_TAG, credentialApiSlice } from './credentialApiSlice'
 import { organizationApiSlice } from './organizationApiSlice'
 import { RSU_API_RSU_LIST_ID, RSU_API_RSU_TAG, rsuApiSlice } from './rsuApiSlice'
 import { USER_API_USER_LIST_ID, USER_API_USER_TAG, userApiSlice } from './userApiSlice'
@@ -76,7 +77,14 @@ export const getRsuInvalidationTags = (patch: OrganizationPatch) => {
 }
 
 /**
- * Invalidates the intersection, user, and RSU API caches affected by a patched organization so
+ * Builds the credentialApi cache tags to invalidate for a patch. An organization's credential list
+ * includes the credentials its RSUs use, so it changes when RSUs are added or removed.
+ */
+export const getCredentialInvalidationTags = (patch: OrganizationPatch) =>
+  hasItems(patch.rsus_to_add) || hasItems(patch.rsus_to_remove) ? [CREDENTIAL_API_TAG] : []
+
+/**
+ * Invalidates the intersection, user, RSU, and credential API caches affected by a patched organization so
  * dropdowns and organization lists refresh. Only slices with changes in the patch are invalidated.
  */
 export const invalidateCachesForOrganizationPatch = (dispatch: Dispatch<AnyAction>, patch: OrganizationPatch) => {
@@ -94,10 +102,15 @@ export const invalidateCachesForOrganizationPatch = (dispatch: Dispatch<AnyActio
   if (rsuTags.length > 0) {
     dispatch(rsuApiSlice.util.invalidateTags(rsuTags))
   }
+
+  const credentialTags = getCredentialInvalidationTags(patch)
+  if (credentialTags.length > 0) {
+    dispatch(credentialApiSlice.util.invalidateTags(credentialTags))
+  }
 }
 
 /**
- * Invalidates every cached intersection, user, and RSU entry after an organization is deleted.
+ * Invalidates every cached intersection, user, RSU, and credential entry after an organization is deleted.
  * The deleted organization's members are unknown to the client, so all entries of each tag type
  * (lists, available lists, and per-item organization info) are invalidated, not specific ids.
  */
@@ -105,6 +118,7 @@ export const invalidateCachesForOrganizationDelete = (dispatch: Dispatch<AnyActi
   dispatch(adminIntersectionApiSlice.util.invalidateTags([ADMIN_INTERSECTION_TAG]))
   dispatch(userApiSlice.util.invalidateTags([USER_API_USER_TAG]))
   dispatch(rsuApiSlice.util.invalidateTags([RSU_API_RSU_TAG]))
+  dispatch(credentialApiSlice.util.invalidateTags([CREDENTIAL_API_TAG]))
 }
 
 /**

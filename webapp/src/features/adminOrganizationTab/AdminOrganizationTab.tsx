@@ -7,6 +7,7 @@ import AdminEditOrganization from '../adminEditOrganization/AdminEditOrganizatio
 import AdminOrganizationTabIntersection from '../adminOrganizationTabIntersection/AdminOrganizationTabIntersection'
 import AdminOrganizationTabRsu from '../adminOrganizationTabRsu/AdminOrganizationTabRsu'
 import AdminOrganizationTabUser from '../adminOrganizationTabUser/AdminOrganizationTabUser'
+import AdminOrganizationTabCredential from '../adminOrganizationTabCredential/AdminOrganizationTabCredential'
 
 import { alpha, Button, useTheme } from '@mui/material'
 import AddCircleOutline from '@mui/icons-material/AddCircleOutline'
@@ -28,6 +29,7 @@ import {
   ADMIN_INTERSECTION_TAG,
   adminIntersectionApiSlice,
 } from '../api/adminIntersectionApiSlice'
+import { CREDENTIAL_API_TAG, credentialApiSlice } from '../api/credentialApiSlice'
 import {
   ORGANIZATION_API_AVAILABLE_RSU_LIST_TAG,
   ORGANIZATION_API_AVAILABLE_USER_LIST_TAG,
@@ -98,6 +100,7 @@ const AdminOrganizationTab = () => {
     )
     dispatch(userApiSlice.util.invalidateTags([{ type: USER_API_USER_TAG, id: USER_API_USER_LIST_ID }]))
     dispatch(rsuApiSlice.util.invalidateTags([{ type: RSU_API_RSU_TAG, id: RSU_API_RSU_LIST_ID }]))
+    dispatch(credentialApiSlice.util.invalidateTags([CREDENTIAL_API_TAG]))
   }
 
   const handleOrgDelete = async (orgId: number, orgName: string) => {
@@ -234,6 +237,7 @@ const AdminOrganizationTab = () => {
                       selectedOrgName={selectedOrg.name}
                       key="rsu"
                     />
+                    <AdminOrganizationTabCredential selectedOrg={selectedOrg.name} key="credential" />
                   </ConditionalRenderRsu>
                   <ConditionalRenderIntersection>
                     <AdminOrganizationTabIntersection
