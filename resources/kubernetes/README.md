@@ -10,6 +10,8 @@ The YAML files use GCP specific specifications for various values such as "netwo
 
 Set environment variables according to each application's README. For ISS credentials, encryption keys, and upgrades, see the [health checker setup](../../services/addons/images/iss_health_check/README.md).
 
+The standalone database manifest uses PostgreSQL 18 with PostGIS 3.7. Before applying it to an existing PVC, check the PostgreSQL major, installed extensions, and collation compatibility. If the database uses an older PostgreSQL major, back it up and test restoring it onto a fresh PVC before switching the service.
+
 ## Database Migrations (Flyway)
 
 Schema initialization and migrations are managed by Flyway via `cv-manager-flyway.yaml`. This replaces the old `pg-init-tables` ConfigMap approach, which only ran on a fresh (empty) database and contained a stale schema missing many tables.
