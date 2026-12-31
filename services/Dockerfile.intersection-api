@@ -1,4 +1,4 @@
-FROM maven:3.9.6-eclipse-temurin-22-jammy AS builder
+FROM maven:3.9.16-eclipse-temurin-25-noble AS builder
 
 WORKDIR /home/intersection-api
 
@@ -24,9 +24,8 @@ RUN mvn -s settings.xml install -DskipTests
 
 
 # Create a new stage for runtime
-FROM eclipse-temurin:22-jre-noble
+FROM eclipse-temurin:25-jre-noble
 
-# JDK 22 is EOL, so this base image is no longer rebuilt upstream (last published 2024-08).
 # Apply current Ubuntu security updates (e.g. libbrotli1, CVE-2026-111497). Build with
 # --pull/--no-cache so a cached layer does not keep stale packages.
 RUN apt-get update \

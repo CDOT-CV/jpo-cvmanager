@@ -20,7 +20,7 @@
     <description>RSU Status Monitor for better RSU management integration with the JPO CV Manager</description>
 
     <properties>
-        <java.version>22</java.version>
+        <java.version>25</java.version>
         
         <!-- CVE overrides (https://github.com/CDOT-CV/jpo-cvmanager/pull/435): remove once SpringBoot updates its dependencies to these minimum versions -->
         <spring-framework.version>7.0.9</spring-framework.version>
@@ -126,7 +126,6 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>1.18.30</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -236,6 +235,22 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </path>
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

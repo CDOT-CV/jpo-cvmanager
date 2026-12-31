@@ -7,7 +7,7 @@
     <version>1.0.0-alpha1</version>
     <name>JPO SNMP library</name>
     <properties>
-        <maven.compiler.release>22</maven.compiler.release>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jacoco.version>0.8.15</jacoco.version>
         <argLine></argLine>

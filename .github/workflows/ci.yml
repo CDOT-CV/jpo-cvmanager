@@ -214,11 +214,11 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 22
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "22"
+          java-version: "25"
           cache: maven
           cache-dependency-path: services/intersection-api/snmp/pom.xml
 
@@ -255,20 +255,20 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 22
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "22"
+          java-version: "25"
 
       - name: Cache Maven packages
         uses: actions/cache@v4
         with:
           path: ~/.m2
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ hashFiles('**/settings.xml') }}-${{ runner.os }}-java-22
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ hashFiles('**/settings.xml') }}-${{ runner.os }}-java-25
           restore-keys: |
-            ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ runner.os }}-java-22
-            ${{ runner.os }}-maven-${{ runner.os }}-java-22
+            ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ runner.os }}-java-25
+            ${{ runner.os }}-maven-${{ runner.os }}-java-25
             ${{ runner.os }}-maven
 
       - name: Install Dependencies
@@ -313,7 +313,7 @@ jobs:
     if: ${{ always() && !failure() && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     container:
-      image: maven:3.9.9-eclipse-temurin-22
+      image: maven:3.9.16-eclipse-temurin-25-noble
       options: --user root
     steps:
       - name: Checkout Repository
@@ -323,10 +323,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ hashFiles('**/settings.xml') }}-${{ runner.os }}-java-22
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ hashFiles('**/settings.xml') }}-${{ runner.os }}-java-25
           restore-keys: |
-            ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ runner.os }}-java-22
-            ${{ runner.os }}-maven-${{ runner.os }}-java-22
+            ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}-${{ runner.os }}-java-25
+            ${{ runner.os }}-maven-${{ runner.os }}-java-25
             ${{ runner.os }}-maven
 
       - name: Install Dependencies
