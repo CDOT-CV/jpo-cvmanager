@@ -2836,7 +2836,7 @@
       "clientSessionMaxLifespan": "0",
       "organizationsEnabled": "false"
     },
-    "keycloakVersion": "26.8.2",
+    "keycloakVersion": "26.8.3",
     "userManagedAccessAllowed": false,
     "organizationsEnabled": false,
     "clientProfiles": {
