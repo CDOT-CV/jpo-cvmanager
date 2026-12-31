@@ -54,14 +54,15 @@ const CredentialTable = ({ type, selectedOrg, onAdd, onEdit }: CredentialTablePr
   const isSuperUser = !!useSelector(selectAuthLoginData)?.data?.super_user
 
   // Refetch on mount so the RSUs column reflects RSU edits made elsewhere in the admin pages
-  const { data, isFetching, isError, error, refetch } = useListCredentialsQuery(
+  // currentData, not data, which would keep showing the previous organization's credentials after a switch
+  const { currentData, isFetching, isError, error, refetch } = useListCredentialsQuery(
     { type, organization: selectedOrg },
     { refetchOnMountOrArgChange: true }
   )
   const [deleteCredential] = useDeleteCredentialMutation()
 
   // The table adds bookkeeping fields to its rows, which the frozen query result does not allow
-  const tableData = useMemo(() => (data ?? []).map((credential) => ({ ...credential })), [data])
+  const tableData = useMemo(() => (currentData ?? []).map((credential) => ({ ...credential })), [currentData])
 
   const onDelete = async (credential: CredentialSummary) => {
     const loadingToast = toast.loading(`Deleting ${typeLabel} credential ${credential.nickname}...`)

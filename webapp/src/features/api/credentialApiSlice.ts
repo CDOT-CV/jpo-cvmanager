@@ -34,9 +34,7 @@ export interface CreateCredentialParams {
 export interface UpdateCredentialParams {
   type: CredentialType
   nickname: string
-  username?: string
-  /** Leave undefined or empty to keep the current password. */
-  password?: string
+  username: string
 }
 
 export interface DeleteCredentialParams {
@@ -101,11 +99,10 @@ export const credentialApiSlice = createApi({
       onQueryStarted: refreshRsuAllowedSelections,
     }),
     updateCredential: builder.mutation<void, UpdateCredentialParams>({
-      query: ({ type, nickname, username, password }) => ({
+      query: ({ type, nickname, username }) => ({
         url: `/${type}/update`,
         method: 'POST',
-        // The API stores an empty string as the new password, so a blank password must be omitted
-        body: { nickname, ...(username ? { username } : {}), ...(password ? { password } : {}) },
+        body: { nickname, username },
       }),
       transformResponse: () => undefined,
       invalidatesTags: (result, error, { type }) => [listTag(type)],

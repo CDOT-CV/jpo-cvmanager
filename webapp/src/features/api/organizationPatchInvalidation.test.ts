@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { adminIntersectionApiSlice } from './adminIntersectionApiSlice'
+import { credentialApiSlice } from './credentialApiSlice'
 import {
+  getCredentialInvalidationTags,
   getIntersectionInvalidationTags,
   getRsuInvalidationTags,
   getUserInvalidationTags,
@@ -131,6 +133,17 @@ describe('getRsuInvalidationTags', () => {
   })
 })
 
+describe('getCredentialInvalidationTags', () => {
+  it('returns the credential tag when RSUs are added or removed', () => {
+    expect(getCredentialInvalidationTags(patch({ rsus_to_add: ['10.0.0.1'] }))).toEqual(['Credential'])
+    expect(getCredentialInvalidationTags(patch({ rsus_to_remove: ['10.0.0.1'] }))).toEqual(['Credential'])
+  })
+
+  it('returns no tags when RSU membership did not change', () => {
+    expect(getCredentialInvalidationTags(patch({ tim_deposit: true, rsus_to_add: [] }))).toEqual([])
+  })
+})
+
 describe('invalidateCachesForOrganizationPatch', () => {
   it('dispatches nothing when the patch has no relevant changes', () => {
     const dispatch = vi.fn()
@@ -155,32 +168,34 @@ describe('invalidateCachesForOrganizationPatch', () => {
     expect(dispatch).toHaveBeenCalledWith(userApiSlice.util.invalidateTags(getUserInvalidationTags(p)))
   })
 
-  it('only invalidates the rsu api for rsu changes', () => {
+  it('only invalidates the rsu and credential apis for rsu changes', () => {
     const dispatch = vi.fn()
     const p = patch({ rsus_to_add: ['10.0.0.1'] })
     invalidateCachesForOrganizationPatch(dispatch, p)
-    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledTimes(2)
+    expect(dispatch).toHaveBeenCalledWith(credentialApiSlice.util.invalidateTags(['Credential']))
     expect(dispatch).toHaveBeenCalledWith(rsuApiSlice.util.invalidateTags(getRsuInvalidationTags(p)))
   })
 
-  it('invalidates all three apis when all change', () => {
+  it('invalidates all four apis when all change', () => {
     const dispatch = vi.fn()
     invalidateCachesForOrganizationPatch(
       dispatch,
       patch({ intersections_to_add: [1], users_to_modify: [{ email: 'a@x.com', role: 'USER' }], rsus_to_remove: ['x'] })
     )
-    expect(dispatch).toHaveBeenCalledTimes(3)
+    expect(dispatch).toHaveBeenCalledTimes(4)
   })
 })
 
 describe('invalidateCachesForOrganizationDelete', () => {
-  it('invalidates every intersection, user, and rsu tag', () => {
+  it('invalidates every intersection, user, rsu, and credential tag', () => {
     const dispatch = vi.fn()
     invalidateCachesForOrganizationDelete(dispatch)
-    expect(dispatch).toHaveBeenCalledTimes(3)
+    expect(dispatch).toHaveBeenCalledTimes(4)
     expect(dispatch).toHaveBeenCalledWith(adminIntersectionApiSlice.util.invalidateTags(['AdminIntersection']))
     expect(dispatch).toHaveBeenCalledWith(userApiSlice.util.invalidateTags(['User']))
     expect(dispatch).toHaveBeenCalledWith(rsuApiSlice.util.invalidateTags(['Rsu']))
+    expect(dispatch).toHaveBeenCalledWith(credentialApiSlice.util.invalidateTags(['Credential']))
   })
 })
 
@@ -216,7 +231,7 @@ describe('organizationPatchInvalidationMiddleware', () => {
   it('dispatches invalidations after a fulfilled patchOrganization', () => {
     const { dispatch, result } = run(fulfilledPatch(patch({ rsus_to_add: ['10.0.0.1'] })))
     expect(result).toBe('next-result')
-    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('does not dispatch for a fulfilled patchOrganization with no relevant changes', () => {

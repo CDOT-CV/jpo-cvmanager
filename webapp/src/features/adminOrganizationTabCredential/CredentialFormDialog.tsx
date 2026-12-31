@@ -15,6 +15,9 @@ import '../../styles/fonts/museo-slab.css'
 // Column length of nickname, username and password in the credential tables
 const MAX_FIELD_LENGTH = 128
 
+// SNMPv3 rejects shorter passphrases, so a shorter password would save but never work on an RSU
+const MIN_SNMP_PASSWORD_LENGTH = 8
+
 export type CredentialFormValues = {
   nickname: string
   username: string
@@ -27,7 +30,7 @@ interface CredentialFormDialogProps {
   typeLabel: string
   /** Organization that will own a newly created credential. */
   organization: string
-  /** The credential being edited. Omit to add a new one. */
+  /** The credential being edited; only its username can change. Omit to add a new one. */
   credential?: CredentialSummary
   onClose: () => void
 }
@@ -65,17 +68,11 @@ const CredentialFormDialog = (props: CredentialFormDialogProps) => {
     const username = data.username.trim()
     try {
       if (isEdit) {
-        const usernameChanged = username !== credential.username
-        if (!usernameChanged && !data.password) {
+        if (username === credential.username) {
           toast.error('No changes to apply')
           return
         }
-        await updateCredential({
-          type,
-          nickname: credential.nickname,
-          username: usernameChanged ? username : undefined,
-          password: data.password || undefined,
-        }).unwrap()
+        await updateCredential({ type, nickname: credential.nickname, username }).unwrap()
         toast.success(`${typeLabel} Credential Updated Successfully`)
       } else {
         await createCredential({
@@ -147,27 +144,35 @@ const CredentialFormDialog = (props: CredentialFormDialogProps) => {
               </p>
             )}
           </FormControl>
-          <FormControl fullWidth margin="normal">
-            <TextField
-              label="Password"
-              placeholder={isEdit ? 'Leave blank to keep the current password' : 'Enter Password'}
-              type="password"
-              color="info"
-              variant="outlined"
-              required={!isEdit}
-              autoComplete="new-password"
-              {...register('password', {
-                required: isEdit ? false : 'Please enter a password',
-                maxLength: maxLength('Password'),
-              })}
-              slotProps={{ inputLabel: { shrink: true } }}
-            />
-            {errors.password && (
-              <p className="errorMsg" role="alert">
-                {errors.password.message}
-              </p>
-            )}
-          </FormControl>
+          {!isEdit && (
+            <FormControl fullWidth margin="normal">
+              <TextField
+                label="Password"
+                placeholder="Enter Password"
+                type="password"
+                color="info"
+                variant="outlined"
+                required
+                autoComplete="new-password"
+                {...register('password', {
+                  required: 'Please enter a password',
+                  maxLength: maxLength('Password'),
+                  ...(type === 'snmp' && {
+                    minLength: {
+                      value: MIN_SNMP_PASSWORD_LENGTH,
+                      message: `SNMP passwords must be at least ${MIN_SNMP_PASSWORD_LENGTH} characters`,
+                    },
+                  }),
+                })}
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+              {errors.password && (
+                <p className="errorMsg" role="alert">
+                  {errors.password.message}
+                </p>
+              )}
+            </FormControl>
+          )}
         </form>
       </DialogContent>
       <DialogActions sx={{ padding: '20px', mt: 1 }}>

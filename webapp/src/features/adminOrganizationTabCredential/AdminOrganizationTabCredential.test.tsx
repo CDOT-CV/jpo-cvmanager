@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.mocked(useListCredentialsQuery).mockImplementation(
     ({ type }: any) =>
       ({
-        data:
+        currentData:
           type === 'rsu'
             ? [
                 { nickname: 'owned-ssh', username: 'admin', ownerOrganization: 'OrgA', rsuIps: ['10.0.0.1', '10.0.0.2'] },

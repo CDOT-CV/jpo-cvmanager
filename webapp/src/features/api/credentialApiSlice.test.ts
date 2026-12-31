@@ -101,22 +101,8 @@ describe('credentialApiSlice', () => {
     expect(JSON.stringify(store.getState()[credentialApiSlice.reducerPath])).not.toContain('"password":"secret"')
   })
 
-  test('updateCredential omits a blank password and an unchanged username', async () => {
-    ;(global.fetch as jest.Mock).mockImplementationOnce(() => mockJsonResponse({}))
-    const store = makeStore()
-
-    await store
-      .dispatch(credentialApiSlice.endpoints.updateCredential.initiate({ type: 'rsu', nickname: 'cred', password: '' }))
-      .unwrap()
-
-    const req = lastRequest()
-    expect(req.url).toBe(`${BASE_URL}/rsu/update`)
-    expect(req.method).toBe('POST')
-    expect(await req.json()).toEqual({ nickname: 'cred' })
-  })
-
-  test('updateCredential sends the fields that changed', async () => {
-    ;(global.fetch as jest.Mock).mockImplementationOnce(() => mockJsonResponse({}))
+  test('updateCredential posts the username and does not keep the echoed password', async () => {
+    ;(global.fetch as jest.Mock).mockImplementationOnce(() => mockJsonResponse({ nickname: 'cred', password: 'secret' }))
     const store = makeStore()
 
     await store
@@ -125,12 +111,15 @@ describe('credentialApiSlice', () => {
           type: 'rsu',
           nickname: 'cred',
           username: 'newUser',
-          password: 'newSecret',
         })
       )
       .unwrap()
 
-    expect(await lastRequest().json()).toEqual({ nickname: 'cred', username: 'newUser', password: 'newSecret' })
+    const req = lastRequest()
+    expect(req.url).toBe(`${BASE_URL}/rsu/update`)
+    expect(req.method).toBe('POST')
+    expect(await req.json()).toEqual({ nickname: 'cred', username: 'newUser' })
+    expect(JSON.stringify(store.getState()[credentialApiSlice.reducerPath])).not.toContain('secret')
   })
 
   test('deleteCredential posts the nickname', async () => {

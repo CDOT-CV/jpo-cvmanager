@@ -56,7 +56,7 @@ export type AdminEditRsuFormType = {
 
 /**
  * Read-only details of the credential picked in a credential group select. Credentials are managed
- * by their owning organization in the Organizations tab, so only that organization gets the link.
+ * by their owning organization in the RSU Credentials tab, so only that organization gets the link.
  */
 const CredentialNote = ({ credential, canManage }: { credential?: CredentialSummary; canManage: boolean }) =>
   credential ? (

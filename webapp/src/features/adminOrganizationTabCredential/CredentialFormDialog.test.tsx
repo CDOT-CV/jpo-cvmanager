@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 import toast from 'react-hot-toast'
 import CredentialFormDialog from './CredentialFormDialog'
 import { testTheme } from '../../styles'
-import { CredentialSummary, useCreateCredentialMutation, useUpdateCredentialMutation } from '../api/credentialApiSlice'
+import { CredentialSummary, CredentialType, useCreateCredentialMutation, useUpdateCredentialMutation } from '../api/credentialApiSlice'
 
 vi.mock('../api/credentialApiSlice', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/credentialApiSlice')>()),
@@ -23,15 +23,22 @@ const existing: CredentialSummary = {
   rsuIps: ['10.0.0.1'],
 }
 
-const renderDialog = (credential?: CredentialSummary) =>
+const renderDialog = (credential?: CredentialSummary, type: CredentialType = 'rsu') =>
   render(
     <ThemeProvider theme={testTheme}>
-      <CredentialFormDialog type="rsu" typeLabel="SSH" organization="OrgA" credential={credential} onClose={onClose} />
+      <CredentialFormDialog
+        type={type}
+        typeLabel={type === 'rsu' ? 'SSH' : 'SNMP'}
+        organization="OrgA"
+        credential={credential}
+        onClose={onClose}
+      />
     </ThemeProvider>
   )
 
 const setField = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const submit = () => fireEvent.submit(document.getElementById('rsu-credential-form')!)
+const submit = (type: CredentialType = 'rsu') =>
+  fireEvent.submit(document.getElementById(`${type}-credential-form`)!)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -63,6 +70,23 @@ describe('adding a credential', () => {
 
     expect(await screen.findByText('Nickname must be 128 characters or fewer')).toBeInTheDocument()
     expect(createCredential).not.toHaveBeenCalled()
+  })
+
+  it('rejects an SNMP password shorter than SNMPv3 allows', async () => {
+    renderDialog(undefined, 'snmp')
+
+    setField(/Nickname/, 'snmp-new')
+    setField(/Username/, 'admin')
+    setField(/Password/, '1234567')
+    submit('snmp')
+
+    expect(await screen.findByText('SNMP passwords must be at least 8 characters')).toBeInTheDocument()
+    expect(createCredential).not.toHaveBeenCalled()
+
+    setField(/Password/, '12345678')
+    submit('snmp')
+
+    await waitFor(() => expect(createCredential).toHaveBeenCalled())
   })
 
   it('creates the credential for the selected organization and closes', async () => {
@@ -109,17 +133,17 @@ describe('adding a credential', () => {
 })
 
 describe('editing a credential', () => {
-  it('locks the nickname and never shows the current password', () => {
+  it('locks the nickname and offers no password field', () => {
     renderDialog(existing)
 
     expect(screen.getByText('Edit SSH Credential')).toBeInTheDocument()
     expect(screen.getByLabelText(/Nickname/)).toBeDisabled()
     expect(screen.getByLabelText(/Nickname/)).toHaveValue('ssh-main')
     expect(screen.getByLabelText(/Username/)).toHaveValue('admin')
-    expect(screen.getByLabelText(/Password/)).toHaveValue('')
+    expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument()
   })
 
-  it('keeps the current password when the field is left blank', async () => {
+  it('sends only the new username', async () => {
     renderDialog(existing)
 
     setField(/Username/, 'newadmin')
@@ -130,26 +154,9 @@ describe('editing a credential', () => {
         type: 'rsu',
         nickname: 'ssh-main',
         username: 'newadmin',
-        password: undefined,
       })
     )
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-  })
-
-  it('sends only the password when only the password changes', async () => {
-    renderDialog(existing)
-
-    setField(/Password/, 'newSecret')
-    submit()
-
-    await waitFor(() =>
-      expect(updateCredential).toHaveBeenCalledWith({
-        type: 'rsu',
-        nickname: 'ssh-main',
-        username: undefined,
-        password: 'newSecret',
-      })
-    )
   })
 
   it('does not call the API when nothing changed', async () => {

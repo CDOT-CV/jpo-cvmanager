@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.mocked(useListCredentialsQuery).mockImplementation(
     ({ type }: any) =>
       ({
-        data:
+        currentData:
           type === 'rsu'
             ? [
                 { nickname: 'owned-ssh', username: 'admin', ownerOrganization: 'OrgA', rsuIps: ['10.0.0.1'] },
@@ -203,14 +203,14 @@ describe('actions', () => {
     expect(screen.getByText('Edit SSH Credential')).toBeInTheDocument()
     expect(screen.getByLabelText(/Nickname/)).toHaveValue('owned-ssh')
     expect(screen.getByLabelText(/Username/)).toHaveValue('admin')
-    expect(screen.getByLabelText(/Password/)).toHaveValue('')
+    expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument()
   })
 
   it('says so when the credentials cannot be loaded, instead of showing an empty list', () => {
     vi.mocked(useListCredentialsQuery).mockImplementation(
       ({ type }: any) =>
         ({
-          data: undefined,
+          currentData: undefined,
           isFetching: false,
           isError: type === 'rsu',
           error: type === 'rsu' ? { status: 500, data: { detail: 'No endpoint GET /credentials/rsu/list.' } } : undefined,
@@ -223,6 +223,24 @@ describe('actions', () => {
       screen.getByText('Failed to load SSH credentials: No endpoint GET /credentials/rsu/list.')
     ).toBeInTheDocument()
     expect(screen.queryByText(/Failed to load SNMP credentials/)).not.toBeInTheDocument()
+  })
+
+  it('does not show the previous organization\'s credentials while the new list is unavailable', () => {
+    vi.mocked(useListCredentialsQuery).mockImplementation(
+      () =>
+        ({
+          // RTK Query keeps the last organization's result in data after the argument changes
+          data: [{ nickname: 'previous-org-ssh', username: 'admin', ownerOrganization: 'OrgB', rsuIps: [] }],
+          currentData: undefined,
+          isFetching: false,
+          isError: true,
+          error: { status: 500 },
+          refetch,
+        }) as any
+    )
+    renderSection(authState([], true))
+
+    expect(screen.queryByText(/previous-org-ssh/)).not.toBeInTheDocument()
   })
 
   it('refreshes the list', () => {

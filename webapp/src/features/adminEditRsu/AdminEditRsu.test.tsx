@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminEditRsu from './AdminEditRsu'
 import { Provider } from 'react-redux'
 import { ThemeProvider } from '@mui/material'
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   loading: true,
   rsu: null as any,
   allowed: null as any,
+  credentials: [] as any[],
   authLoginData: {
     data: {
       organizations: [
@@ -32,6 +33,10 @@ vi.mock('../api/rsuApiSlice', async (importOriginal) => ({
   useGetRsuQuery: () => ({ data: mocks.rsu, isLoading: mocks.loading }),
   useGetRsuAllowedSelectionsQuery: () => ({ data: mocks.allowed, isLoading: mocks.loading }),
   usePatchRsuMutation: () => [vi.fn(), { isLoading: false }],
+}))
+vi.mock('../api/credentialApiSlice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/credentialApiSlice')>()),
+  useListCredentialsQuery: ({ type }: { type: string }) => ({ data: mocks.credentials.filter((c) => c.type === type) }),
 }))
 
 const rsuInfo = {
@@ -159,5 +164,32 @@ describe('AdminEditRsu ownership guard', () => {
     renderEditPage('Org Two', true)
     expect(screen.queryByText(/Unknown RSU IP address/)).not.toBeInTheDocument()
     expect(document.body.querySelector('#organizations')).not.toBeNull()
+  })
+
+  describe('credential notes', () => {
+    afterEach(() => {
+      mocks.credentials = []
+    })
+
+    it('links to credential management only for credentials the current organization owns', () => {
+      mocks.credentials = [
+        { type: 'rsu', nickname: 'ssh', username: 'sshuser', ownerOrganization: 'Org One', rsuIps: [] },
+        { type: 'snmp', nickname: 'snmp', username: 'snmpuser', ownerOrganization: 'Org Two', rsuIps: [] },
+      ]
+      renderEditPage('Org One')
+
+      expect(screen.getByText(/Username: sshuser · Owned by Org One/)).toBeInTheDocument()
+      expect(screen.getByText(/Username: snmpuser · Owned by Org Two/)).toBeInTheDocument()
+      const links = screen.getAllByText('Manage credentials')
+      expect(links).toHaveLength(1)
+      expect(links[0]).toHaveAttribute('href', '/dashboard/admin/credentials')
+      expect(links[0].parentElement).toHaveTextContent('sshuser')
+    })
+
+    it('omits the notes when the credentials are not available', () => {
+      renderEditPage('Org One')
+
+      expect(screen.queryByText(/Owned by/)).not.toBeInTheDocument()
+    })
   })
 })
