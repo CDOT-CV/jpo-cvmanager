@@ -24,10 +24,12 @@
         
         <!-- CVE overrides (https://github.com/CDOT-CV/jpo-cvmanager/pull/435): remove once SpringBoot updates its dependencies to these minimum versions -->
         <spring-framework.version>7.0.9</spring-framework.version>
-        <tomcat.version>11.0.25</tomcat.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <!-- End of CVE overrides -->
 
         <!-- CVE overrides for remaining Trivy findings; remove once resolved dependencies are patched upstream. -->
+        <!-- Apache Kafka fixes for CVE-2026-110985, CVE-2026-111108, and CVE-2026-111115. -->
+        <kafka.version>4.2.2</kafka.version>
         <snappy-java.version>1.1.10.9</snappy-java.version>
         <lz4-java.version>1.11.4</lz4-java.version>
         <!-- CVE override: use the Guava release patched for CVE-2026-102554. -->

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,12 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
 import us.dot.its.jpo.ode.api.TestcontainersConfiguration;
-import us.dot.its.jpo.ode.api.models.postgres.tables.FirmwareUploadStatus;
 import us.dot.its.jpo.ode.api.models.postgres.tables.Manufacturer;
 import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareDeviceType;
 import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareFileMetadata;
 import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareImage;
-import us.dot.its.jpo.ode.api.models.postgres.tables.ObuFirmwareUpload;
 
 @SpringBootTest(properties = "firmware-upload.cleanup.enabled=false")
 @ActiveProfiles("integration-test")
@@ -33,9 +30,6 @@ class ObuFirmwareImageRepositoryTest {
 
     @Autowired
     private ObuFirmwareImageRepository repository;
-
-    @Autowired
-    private ObuFirmwareUploadRepository uploads;
 
     @Autowired
     private ManufacturerRepository manufacturerRepository;
@@ -53,10 +47,8 @@ class ObuFirmwareImageRepositoryTest {
     }
 
     @Test
-    void storesCatalogMetadataAndFindsImagesByFileNameAndUpload() {
-        var upload = saveUpload("ob4-generic-ro-secureboot-y20.48.2-b228647.tar.sig");
+    void storesCatalogMetadataAndFindsImagesByFileName() {
         var image = image("ob4-generic-ro-secureboot-y20.48.2-b228647.tar.sig", "gcp");
-        image.setVerifiedUpload(upload);
         image.setPublished(true);
         image.setPublishedAt(NOW);
         image.setPublishedBy("admin");
@@ -70,8 +62,6 @@ class ObuFirmwareImageRepositoryTest {
         assertThat(found.getPublished()).isTrue();
         assertThat(found.isLocal()).isFalse();
         assertThat(repository.existsByManufacturerIdAndFileName(manufacturer.getId(), image.getFileName())).isTrue();
-        assertThat(repository.findByVerifiedUploadId(upload.getId())).map(ObuFirmwareImage::getId)
-                .contains(image.getId());
         assertThat(repository.findByIdForUpdate(image.getId())).isPresent();
         assertThat(repository.findDestinationForUpdate("gcp", "bucket", image.getObjectName())).hasSize(1);
     }
@@ -134,23 +124,4 @@ class ObuFirmwareImageRepositoryTest {
         return new ObuFirmwareFileMetadata(ObuFirmwareDeviceType.OBU, "y20.48.2-b228647", "ob4-generic", false, true);
     }
 
-    private ObuFirmwareUpload saveUpload(String fileName) {
-        var upload = new ObuFirmwareUpload();
-        upload.setId(UUID.randomUUID());
-        upload.setManufacturer(manufacturer);
-        upload.setFileName(fileName);
-        upload.setMetadata(metadata());
-        upload.setContentType("application/octet-stream");
-        upload.setStorageProvider("gcp");
-        upload.setStorageContainer("bucket");
-        upload.setObjectName("ota/OBU Image Repository Vendor/y20.48.2-b228647/" + fileName);
-        upload.setExpectedSize(1024L);
-        upload.setChecksumAlgorithm("CRC32C");
-        upload.setExpectedChecksum("ImIEBA==");
-        upload.setStatus(FirmwareUploadStatus.VERIFIED);
-        upload.setCreatedBy("admin");
-        upload.setCreatedAt(NOW);
-        upload.setExpiresAt(NOW);
-        return uploads.saveAndFlush(upload);
-    }
 }

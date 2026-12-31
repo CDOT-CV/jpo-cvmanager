@@ -1,12 +1,16 @@
 package us.dot.its.jpo.ode.api.controllers;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,12 +37,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import us.dot.its.jpo.conflictmonitor.monitor.models.notifications.ConnectionOfTravelNotification;
 import us.dot.its.jpo.ode.api.TestcontainersConfiguration;
 import us.dot.its.jpo.ode.api.models.UserRole;
 import us.dot.its.jpo.ode.api.models.emails.EmailSendResponse;
 import us.dot.its.jpo.ode.api.models.emails.contents.ApiErrorEmailContents;
-import us.dot.its.jpo.ode.api.models.emails.contents.IntersectionNotificationSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.RsuErrorSummaryEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.SupportRequestEmailContents;
 import us.dot.its.jpo.ode.api.models.emails.contents.message_counts.MessageCountCountsItem;
@@ -86,6 +88,21 @@ class EmailControllerTest {
         when(emailService.sendSupportRequest(any())).thenReturn(SUCCESS);
     }
 
+    @Test
+    void robotsTxtIsPublicAndListsEmailRoutes() throws Exception {
+        mockMvc.perform(get("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+                .andExpect(content().string(containsString("User-agent: *")))
+                .andExpect(content().string(containsString("Disallow: /emails/")))
+                .andExpect(content().string(containsString("Disallow: /users/unsubscribe/")));
+
+        mockMvc.perform(head("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+                .andExpect(content().string(""));
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // POST /emails/message-counts
     // @PreAuthorize: @PermissionService.isSuperUser() ||
@@ -97,12 +114,12 @@ class EmailControllerTest {
     class MessageCounts {
 
         @Test
-        @DisplayName("returns 403 when unauthenticated")
-        void unauthenticated_returns403() throws Exception {
+        @DisplayName("returns 401 when unauthenticated")
+        void unauthenticated_returns401() throws Exception {
             mockMvc.perform(post("/emails/message-counts")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validMessageCountBody())))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -167,12 +184,12 @@ class EmailControllerTest {
     class FirmwareUpgradeFailures {
 
         @Test
-        @DisplayName("returns 403 when unauthenticated")
-        void unauthenticated_returns403() throws Exception {
+        @DisplayName("returns 401 when unauthenticated")
+        void unauthenticated_returns401() throws Exception {
             mockMvc.perform(post("/emails/firmware-upgrade-failures")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(validFirmwareUpgradeJson()))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -237,12 +254,12 @@ class EmailControllerTest {
     class ApiErrors {
 
         @Test
-        @DisplayName("returns 403 when unauthenticated")
-        void unauthenticated_returns403() throws Exception {
+        @DisplayName("returns 401 when unauthenticated")
+        void unauthenticated_returns401() throws Exception {
             mockMvc.perform(post("/emails/api-errors")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validApiErrorBody())))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -307,12 +324,12 @@ class EmailControllerTest {
     class RsuErrors {
 
         @Test
-        @DisplayName("returns 403 when unauthenticated")
-        void unauthenticated_returns403() throws Exception {
+        @DisplayName("returns 401 when unauthenticated")
+        void unauthenticated_returns401() throws Exception {
             mockMvc.perform(post("/emails/rsu-errors")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(validRsuErrorBody())))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -462,13 +479,6 @@ class EmailControllerTest {
     }
 
     // ── Request body helpers ──────────────────────────────────────────────────
-
-    private IntersectionNotificationSummaryEmailContents validIntersectionNotificationBody() {
-        // ConnectionOfTravelNotification is a concrete Notification subtype safe to
-        // instantiate
-        return new IntersectionNotificationSummaryEmailContents(
-                List.of(new ConnectionOfTravelNotification()));
-    }
 
     private MessageCountEmailContents validMessageCountBody() {
         MessageCountCountsItem counts = new MessageCountCountsItem(); // int/double fields default to 0
