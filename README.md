@@ -48,6 +48,8 @@ This section is brief - for more detailed instructions, please see [Getting Star
 git submodule update --init --recursive
 ```
 
+Compose now uses PostgreSQL 18. If your existing Compose database uses PostgreSQL 15, follow the [database upgrade procedure](resources/db/README.md#upgrade-a-local-compose-database-from-postgresql-15-to-18) before starting CV Manager.
+
 4. Run the following command to start the CV Manager:
 
 ```sh
