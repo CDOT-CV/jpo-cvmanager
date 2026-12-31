@@ -20,7 +20,7 @@ WORKDIR /home/custom-user-provider
 RUN mvn clean package -DskipTests
 
 ################## Build custom user provider into keycloak ##################
-FROM quay.io/keycloak/keycloak:26.8.3 as builder
+FROM quay.io/keycloak/keycloak:26.8.4 as builder
 
 ARG KEYCLOAK_LOGIN_THEME_NAME
 ENV KC_DB=postgres
@@ -33,7 +33,7 @@ COPY ${KEYCLOAK_LOGIN_THEME_NAME} /opt/keycloak/providers/theme.jar
 RUN /opt/keycloak/bin/kc.sh build --health-enabled=true
 
 ################## Integrate realm and theme ##################
-FROM quay.io/keycloak/keycloak:26.8.3
+FROM quay.io/keycloak/keycloak:26.8.4
 COPY --from=ubi-micro-build /mnt/rootfs /
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 COPY realm.json /opt/keycloak/data/import/realm.json
