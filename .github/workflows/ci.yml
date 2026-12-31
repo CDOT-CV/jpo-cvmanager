@@ -313,7 +313,7 @@ jobs:
     if: ${{ always() && !failure() && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     container:
-      image: maven:3.10.2-eclipse-temurin-25-noble
+      image: maven:3.9.16-eclipse-temurin-25-noble
       options: --user root
     steps:
       - name: Checkout Repository
