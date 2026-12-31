@@ -2,7 +2,7 @@
 #
 # PostgreSQL (PostGIS) is provided automatically by Testcontainers via the tc: JDBC URL
 # scheme — no container code required. Testcontainers intercepts the URL, pulls the
-# postgis/postgis:17-3.5 image, and wires the connection before Hibernate runs DDL.
+# postgis/postgis:17-3.7 image, and wires the connection before Hibernate runs DDL.
 #
 # MongoDB is provided by a shared MongoDBContainer bean declared in TestcontainersConfiguration.
 # The @ServiceConnection annotation on that bean automatically overrides spring.data.mongodb.uri
@@ -61,9 +61,9 @@ spring:
     username: test
     password: test
     authentication-database: admin
-  # PostgreSQL — Testcontainers starts a postgis/postgis:17-3.5 container automatically
+  # PostgreSQL — Testcontainers starts a postgis/postgis:17-3.7 container automatically
   datasource:
-    url: jdbc:tc:postgis:17-3.5:///testdb
+    url: jdbc:tc:postgis:17-3.7:///testdb
     username: postgres
     password: postgres
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver

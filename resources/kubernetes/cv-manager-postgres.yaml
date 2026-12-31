@@ -77,8 +77,7 @@ spec:
       containers:
         - name: 'cv-manager-postgis'
           imagePullPolicy: Always
-          # Do not update this postgis image, this is using the official image
-          image: postgis/postgis:latest
+          image: postgis/postgis:18-3.7
           resources:
             requests:
               memory: '4Gi'

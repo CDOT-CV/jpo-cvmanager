@@ -114,17 +114,19 @@ services:
     profiles:
       - basic
       - cvmanager_postgres
-    image: postgis/postgis:15-master
+    image: postgis/postgis:18-3.7
     restart: always
     ports:
       - "5432:5432"
     environment:
       POSTGRES_USER: ${PG_DB_USER:-postgres}
       POSTGRES_PASSWORD: ${PG_DB_PASS:-postgres}
+      # Keep the data directory at the volume root so older volumes fail the version check.
+      PGDATA: /var/lib/postgresql/data
     volumes:
       - pgdb:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -204,4 +206,5 @@ services:
 
 volumes:
   pgdb:
+    name: ${CV_MANAGER_PG_VOLUME:-${COMPOSE_PROJECT_NAME}_pgdb}
     driver: local

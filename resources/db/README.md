@@ -4,6 +4,66 @@ CV Manager uses [Flyway](https://flywaydb.org/) to manage PostgreSQL schema chan
 
 **IMPORTANT**: Once a migration has been merged or applied to any shared environment, never rename it or modify its contents. Create a new migration instead.
 
+## Upgrade a local Compose database
+
+New Compose installations start on PostgreSQL 18 with PostGIS 3.7. Existing local
+PostgreSQL 15 and 16 installations can use the upgrade script with Docker Compose and
+Python 3.10 or newer. Run it from the repository root with the same Compose
+project name and database credentials you used before. Keep a copy of your
+previous Compose configuration and record the old image and volume for rollback.
+
+1. Stop any external writers, then stop the Compose project. Use `stop` so the
+   script can identify the old image from its container.
+
+   ```sh
+   docker compose stop
+   ```
+
+2. Run the upgrade with a new backup directory in a private location outside
+   the repository. Allow room for a temporary copy of the old volume, the
+   logical backups, and the new volume. Use your system's Python 3 executable.
+
+   ```sh
+   python3 resources/db/upgrade_compose_postgres.py --backup-dir ../cv-manager-postgres-backup
+   ```
+
+   Pass `--project-name` if you used `docker compose -p`. If the old container
+   is already gone or has been recreated with PostgreSQL 18, pass
+   `--source-image` with the exact upstream PostGIS image that last served the
+   source volume. Keep the original volume stopped throughout the
+   upgrade. The script uses a private copy to create logical backups and
+   restores them into a new volume. The backup includes role password hashes
+   and application data. Keep it private.
+
+   If the script reports the legacy `postgis_tiger_geocoder` extension, check
+   whether the database uses it or contains geocoder data you need to retain.
+   If you have confirmed the geocoder is unused, retry with a **new** backup
+   directory and `--omit-tiger-geocoder`. This keeps complete original dumps,
+   then removes the extension and its extension-owned data from the temporary
+   copy using `DROP EXTENSION ... RESTRICT`. If there are dependent objects or
+   other missing extensions, resolve them before cutting over. The script
+   stops before handing over a target volume.
+
+3. On success, set `CV_MANAGER_PG_VOLUME` in your Compose `.env` to the
+   verified volume name printed by the script, then start your usual Compose
+   profiles. Compose runs Flyway as usual. Verify application login and the
+   expected database records before reopening access to writers.
+
+   ```sh
+   docker compose --profile basic up -d
+   ```
+
+Keep the original volume and the backups. To roll back before accepting writes
+on PostgreSQL 18, stop the upgraded project and start the previous Compose
+configuration and image with the original volume. If the upgraded database has
+accepted writes, reconcile those changes before reverting. Use `docker compose stop`
+or `docker compose down` during the upgrade. The `-v` option removes volumes.
+
+The Docker integration test covers seeded restores from PostgreSQL 15 and 16
+to 18, roles and grants, multiple databases, an incompatible extension, and a
+retry. Run it with
+`python3 -B resources/db/test_compose_postgres_upgrade.py`.
+
 ## Directory layout
 
 ```
