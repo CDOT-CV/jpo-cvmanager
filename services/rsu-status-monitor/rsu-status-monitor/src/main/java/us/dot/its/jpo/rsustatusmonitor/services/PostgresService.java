@@ -3,9 +3,13 @@ package us.dot.its.jpo.rsustatusmonitor.services;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import us.dot.its.jpo.rsustatusmonitor.models.postgres.derived.RsuSnmpCredentials;
 
 @Service
@@ -33,6 +37,40 @@ public class PostgresService {
         TypedQuery<RsuSnmpCredentials> query = entityManager.createQuery(findRsuSnmpCredentials,
                 RsuSnmpCredentials.class);
         return query.getResultList();
+    }
+
+    @Transactional
+    public void appendScmsExpiration(int rsuId, Instant observedAt, Instant expiration) {
+        entityManager.createNativeQuery("""
+                INSERT INTO public.scms_health (timestamp, health, expiration, rsu_id)
+                VALUES (:observedAt, :health, :expiration, :rsuId)
+                """)
+                .setParameter("observedAt", LocalDateTime.ofInstant(observedAt, ZoneOffset.UTC))
+                // The estimate rounds down to the UTC hour, so health may turn false before actual expiry.
+                // Treat that final partial hour conservatively because the certificate may expire before the next poll.
+                .setParameter("health", expiration.isAfter(observedAt))
+                .setParameter("expiration", LocalDateTime.ofInstant(expiration, ZoneOffset.UTC))
+                .setParameter("rsuId", rsuId)
+                .executeUpdate();
+    }
+
+    @Transactional
+    public int purgeScmsHistoryBefore(Instant cutoff) {
+        // The latest observation remains available even if the RSU stops responding.
+        return entityManager.createNativeQuery("""
+                WITH latest AS MATERIALIZED (
+                    SELECT DISTINCT ON (rsu_id) scms_health_id
+                    FROM public.scms_health
+                    ORDER BY rsu_id, timestamp DESC NULLS LAST, scms_health_id DESC
+                )
+                DELETE FROM public.scms_health history
+                WHERE history.timestamp < :cutoff
+                    AND NOT EXISTS (
+                        SELECT 1 FROM latest WHERE latest.scms_health_id = history.scms_health_id
+                    )
+                """)
+                .setParameter("cutoff", LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC))
+                .executeUpdate();
     }
 
     public Optional<RsuSnmpCredentials> getRsuCredentialsByIp(String ipAddress) {

@@ -1,7 +1,10 @@
 package us.dot.its.jpo.rsustatusmonitor.services;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -33,6 +36,31 @@ public class PostgresServiceTest {
 
     @InjectMocks
     private PostgresService service;
+
+    @Test
+    void appendsScmsExpirationAndHealthAsUtc() {
+        Query insert = mock(Query.class, RETURNS_SELF);
+        when(entityManager.createNativeQuery(contains("INSERT INTO public.scms_health"))).thenReturn(insert);
+
+        service.appendScmsExpiration(17, Instant.parse("2026-12-18T22:05:00Z"), Instant.parse("2026-12-19T04:00:00Z"));
+
+        verify(insert).setParameter("observedAt", LocalDateTime.parse("2026-12-18T22:05:00"));
+        verify(insert).setParameter("expiration", LocalDateTime.parse("2026-12-19T04:00:00"));
+        verify(insert).setParameter("health", true);
+        verify(insert).setParameter("rsuId", 17);
+        verify(insert).executeUpdate();
+    }
+
+    @Test
+    void purgesScmsHistoryUsingUtcCutoff() {
+        Query delete = mock(Query.class, RETURNS_SELF);
+        when(entityManager.createNativeQuery(contains("DELETE FROM public.scms_health"))).thenReturn(delete);
+        when(delete.executeUpdate()).thenReturn(3);
+
+        assertEquals(3, service.purgeScmsHistoryBefore(Instant.parse("2026-12-21T00:00:00Z")));
+
+        verify(delete).setParameter("cutoff", LocalDateTime.parse("2026-12-21T00:00:00"));
+    }
 
     @Test
     public void testGetRsusWithCredentials_AllRsus_Success() {
