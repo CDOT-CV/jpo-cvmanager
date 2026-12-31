@@ -115,7 +115,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>17</java.version>
 
-        <keycloak.version>26.8.2</keycloak.version>
+        <keycloak.version>26.8.3</keycloak.version>
         <byte-buddy.version>1.17.6</byte-buddy.version>
         <jacoco.version>0.8.15</jacoco.version>
 

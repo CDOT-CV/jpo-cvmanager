@@ -133,11 +133,11 @@ Several CV-Manager services utilize the Intersection API to generate emails. Thi
 
 ## Upgrading
 
-### Keycloak 26.8.2
+### Keycloak 26.8.3
 
 Keep both Dockerfile image tags and the custom provider's `keycloak.version`
-aligned at 26.8.2. This resolves the five Keycloak-related CVEs identified in the
-Trivy baseline without replacing individual server libraries.
+aligned at 26.8.3. This resolves CVE-2026-127227 and the five Keycloak-related
+CVEs identified in the Trivy baseline without replacing individual server libraries.
 
 For existing deployments:
 
