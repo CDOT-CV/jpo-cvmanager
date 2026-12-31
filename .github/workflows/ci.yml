@@ -410,9 +410,14 @@ jobs:
     needs: test_change_limit
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        postgis-image:
+          - postgis/postgis:15-3.7
+          - postgis/postgis:18-3.7
     services:
       postgres:
-        image: postgis/postgis:15-3.4
+        image: ${{ matrix.postgis-image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
