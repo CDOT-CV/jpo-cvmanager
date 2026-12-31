@@ -19,7 +19,7 @@
 	<name>intersection-api</name>
 	<description>CV Manager Intersection API for CIMMS conflict visualization</description>
 	<properties>
-		<java.version>22</java.version>
+		<java.version>25</java.version>
 
         <!-- CVE overrides (https://github.com/CDOT-CV/jpo-cvmanager/pull/435): remove once SpringBoot updates its dependencies to these minimum versions -->
 		<spring-framework.version>7.0.9</spring-framework.version>
@@ -43,7 +43,6 @@
 
 		<jacoco.version>0.8.15</jacoco.version>
 		<jpoode.version>7.0.0-alpha1</jpoode.version>
-		<lombok.version>1.18.30</lombok.version>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 		<sonar.language>java</sonar.language>
@@ -125,7 +124,6 @@
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
-			<version>1.18.30</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

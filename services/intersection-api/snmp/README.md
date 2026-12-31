@@ -2,8 +2,7 @@
 
 Java SNMP library for Connected Vehicle devices.
 
-- Requires Java 22; uses SNMP4J internally.
-  - JDK 22 was chosen for compatibility with the Intersection API. This library can move to JDK 25 when the Intersection API does.
+- Requires Java 25; uses SNMP4J internally.
 - Supports generic SNMPv3 operations and NTCIP 1218 RSU helpers.
 - No Spring or database dependency. RSU 4.1 is not supported.
 - Maven: `usdot.jpo.ode:jpo-snmp:1.0.0-alpha1`.
@@ -166,7 +165,7 @@ See [adding recipes](docs/recipes.md) for new device procedures.
 
 ## Build and test
 
-From the repository root, with Java 22 and configured Maven settings:
+From the repository root, with Java 25 and configured Maven settings:
 
 ```powershell
 mvn -f services/intersection-api/snmp/pom.xml clean verify
@@ -174,5 +173,5 @@ mvn -f services/intersection-api/snmp/pom.xml clean verify
 
 - Use `install` for a separate local application build.
 - Tests use local SNMPv3 agents; no physical device is required.
-- Docker interoperability tests use a Net-SNMP agent on JDK 25, compiling with the same Java 22 release target.
+- Docker interoperability tests use a Net-SNMP agent.
 - CI includes SonarCloud analysis and coverage.

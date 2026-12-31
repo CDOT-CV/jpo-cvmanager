@@ -244,7 +244,7 @@ This class is named `*IT` and is **not** included in a plain `mvn test` run. Run
 
 #### Prerequisites
 
-- Java 22 (`JAVA_HOME`) and Maven (see [api/README.md](api/README.md#running-locally))
+- Java 25 (`JAVA_HOME`) and Maven (see [api/README.md](api/README.md#running-locally))
 - Docker engine running, with access to pull `prom/prometheus:v3.1.0`
 - On Docker Desktop for Windows, use **Linux** containers. The Prometheus image is Linux-only.
 - GitHub packages credentials in `~/.m2/settings.xml` (same as a normal test compile)

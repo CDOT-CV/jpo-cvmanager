@@ -11,7 +11,7 @@ For more information on this api, see the parent [README.md](../README.md)
 
 The intersection API requires the following dependencies be installed to run locally
 
-- Java 22 (JAVA_HOME)
+- Java 25 (JAVA_HOME)
 - Maven
 - Docker **(Just for unit tests, Engine must be running)**
 
