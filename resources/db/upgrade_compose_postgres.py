@@ -150,19 +150,20 @@ def upgrade(args):
         docker("volume", "create", source, stdout=subprocess.DEVNULL)
         created_volumes.append(source)
         # PostgreSQL starts on a private copy. Even crash recovery cannot change the original.
-        docker(
+        source_major = int(output(
             "run", "--rm", "--network", "none", "--entrypoint", "sh",
             "--mount", f"type=volume,src={source_volume},dst=/source,readonly",
             "--mount", f"type=volume,src={source},dst=/copy",
             target_image, "-ec",
-            'test "$(cat /source/PG_VERSION)" = 15 || { echo "Expected PostgreSQL 15 at the volume root" >&2; exit 1; }; '
+            'major=$(cat /source/PG_VERSION); '
+            'case "$major" in 15|16) ;; *) echo "Expected a PostgreSQL 15 or 16 volume" >&2; exit 1 ;; esac; '
             'test -z "$(find /source -type l -print -quit)" || { echo "Volumes with symlinks require a manual upgrade" >&2; exit 1; }; '
-            'cp -a /source/. /copy/',
-        )
+            'cp -a /source/. /copy/; printf "%s" "$major"',
+        ))
         ensure_stopped(project, source_volume)
         start(source, source_image, source, "postgres")
-        if query(source, user, "template1", "SELECT current_setting('server_version_num')::int / 10000") != "15":
-            raise RuntimeError("Expected a PostgreSQL 15 source server.")
+        if int(query(source, user, "template1", "SHOW server_version_num")) // 10_000 != source_major:
+            raise RuntimeError(f"The source image does not match PostgreSQL {source_major} on disk.")
         if query(source, user, "template1", "SELECT count(*) FROM pg_database WHERE NOT datallowconn AND datname <> 'template0'") != "0":
             raise RuntimeError("The source contains a database that disallows connections. Upgrade it manually.")
         databases = json.loads(query(source, user, "template1", """
@@ -191,6 +192,10 @@ def upgrade(args):
         # Restore into an empty cluster. The source dumps provide the PostGIS objects.
         start(target, target_image, target_volume, maintenance,
               extra=("--tmpfs", "/docker-entrypoint-initdb.d"))
+        target_major = int(query(target, user, maintenance, "SHOW server_version_num")) // 10_000
+        if target_major < source_major:
+            raise RuntimeError(f"Target PostgreSQL {target_major} is older than source PostgreSQL {source_major}.")
+        print(f"Restoring PostgreSQL {source_major} into PostgreSQL {target_major}", flush=True)
         available = set(json.loads(query(target, user, maintenance, "SELECT json_agg(name) FROM pg_available_extensions")))
         for database, detail in details.items():
             missing = detail["extensions"].keys() - available
@@ -259,7 +264,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-name", help="Compose project name, if started with -p")
     parser.add_argument("--backup-dir", type=Path, required=True, help="New private directory for database and role backups")
-    parser.add_argument("--source-image", help="Original PostgreSQL 15 PostGIS image, when the stopped Compose container is unavailable")
+    parser.add_argument("--source-image", help="Original PostGIS image, when the stopped Compose container is unavailable")
     parser.add_argument("--omit-tiger-geocoder", action="store_true",
                         help="Omit unsupported Tiger geocoder data after backing it up. Use only if confirmed unused.")
     try:

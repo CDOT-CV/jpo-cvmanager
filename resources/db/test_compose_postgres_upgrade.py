@@ -1,4 +1,4 @@
-"""Docker integration test for the local PostgreSQL 15 to 18 upgrade."""
+"""Docker integration tests for supported local PostgreSQL upgrades."""
 
 import json
 import os
@@ -13,7 +13,10 @@ import uuid
 from upgrade_compose_postgres import DATA_DIR, ROOT, docker, output, query, wait_for_postgres
 
 
-OLD_IMAGE = "postgis/postgis:15-3.4@sha256:3f4a5d48e0be9580ed70ed618cd039ce57bbb2dd113053d3836e28513f1f87cd"
+LEGACY_IMAGES = {
+    15: "postgis/postgis:15-3.4@sha256:3f4a5d48e0be9580ed70ed618cd039ce57bbb2dd113053d3836e28513f1f87cd",
+    16: "postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5",
+}
 USER = "upgrade_admin"
 
 
@@ -42,7 +45,14 @@ class ComposePostgresUpgradeTest(unittest.TestCase):
         self.assertEqual(query(postgres, USER, "postgres",
                                "SELECT count(*) FROM flyway_schema_history WHERE success"), "16")
 
-    def test_restore_and_cutover_with_legacy_tiger_geocoder(self):
+    def test_upgrade_from_postgresql_15(self):
+        self.restore_and_cutover(15)
+
+    def test_upgrade_from_postgresql_16(self):
+        self.restore_and_cutover(16)
+
+    def restore_and_cutover(self, source_major):
+        source_image = LEGACY_IMAGES[source_major]
         project = f"cv-upgrade-test-{uuid.uuid4().hex[:10]}"
         source_volume = f"{project}_pgdb"
         postgres = f"{project}-postgres"
@@ -63,7 +73,7 @@ class ComposePostgresUpgradeTest(unittest.TestCase):
             "--label", "com.docker.compose.oneoff=False",
             "--label", "com.docker.compose.config-hash=upgrade-test",
             "-e", "POSTGRES_USER=upgrade_admin", "-e", "POSTGRES_PASSWORD=upgrade-test-only",
-            "-e", "POSTGRES_DB=postgres", "-v", f"{source_volume}:{DATA_DIR}", OLD_IMAGE,
+            "-e", "POSTGRES_DB=postgres", "-v", f"{source_volume}:{DATA_DIR}", source_image,
         )
         wait_for_postgres(postgres, "upgrade_admin")
         self.flyway(project, postgres, "migrate")
@@ -104,7 +114,7 @@ class ComposePostgresUpgradeTest(unittest.TestCase):
             self.assertIn("database files are incompatible with server", wrong_version.stderr)
             self.addCleanup(subprocess.run, ["docker", "network", "rm", f"{project}_default"], check=False)
 
-            blocked = upgrade("blocked", "--source-image", OLD_IMAGE)
+            blocked = upgrade("blocked", "--source-image", source_image)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertIn("requires extensions missing", blocked.stderr)
             self.assertIn("postgis_tiger_geocoder", blocked.stderr)
@@ -115,6 +125,7 @@ class ComposePostgresUpgradeTest(unittest.TestCase):
             restored = upgrade("retry", "--omit-tiger-geocoder")
             match = re.search(r"^Verified target volume: (\S+)", restored.stdout, re.MULTILINE)
             self.assertEqual(restored.returncode, 0, restored.stdout + restored.stderr)
+            self.assertIn(f"Restoring PostgreSQL {source_major} into PostgreSQL 18", restored.stdout)
             self.assertIsNotNone(match, restored.stdout)
             target_volume = match.group(1)
             cutover_env = {**test_env, "CV_MANAGER_PG_VOLUME": target_volume}

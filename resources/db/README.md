@@ -4,10 +4,10 @@ CV Manager uses [Flyway](https://flywaydb.org/) to manage PostgreSQL schema chan
 
 **IMPORTANT**: Once a migration has been merged or applied to any shared environment, never rename it or modify its contents. Create a new migration instead.
 
-## Upgrade a local Compose database from PostgreSQL 15 to 18
+## Upgrade a local Compose database
 
 New Compose installations start on PostgreSQL 18 with PostGIS 3.7. Existing local
-PostgreSQL 15 installations can use the upgrade script with Docker Compose and
+PostgreSQL 15 and 16 installations can use the upgrade script with Docker Compose and
 Python 3.10 or newer. Run it from the repository root with the same Compose
 project name and database credentials you used before. Keep a copy of your
 previous Compose configuration and record the old image and volume for rollback.
@@ -24,13 +24,13 @@ previous Compose configuration and record the old image and volume for rollback.
    logical backups, and the new volume. Use your system's Python 3 executable.
 
    ```sh
-   python3 resources/db/upgrade_compose_postgres.py --backup-dir ../cv-manager-pg15-backup
+   python3 resources/db/upgrade_compose_postgres.py --backup-dir ../cv-manager-postgres-backup
    ```
 
    Pass `--project-name` if you used `docker compose -p`. If the old container
    is already gone or has been recreated with PostgreSQL 18, pass
    `--source-image` with the exact upstream PostGIS image that last served the
-   PostgreSQL 15 volume. Keep the original volume stopped throughout the
+   source volume. Keep the original volume stopped throughout the
    upgrade. The script uses a private copy to create logical backups and
    restores them into a new volume. The backup includes role password hashes
    and application data. Keep it private.
@@ -59,8 +59,9 @@ configuration and image with the original volume. If the upgraded database has
 accepted writes, reconcile those changes before reverting. Use `docker compose stop`
 or `docker compose down` during the upgrade. The `-v` option removes volumes.
 
-The Docker integration test covers a seeded 15-to-18 restore, roles and grants,
-multiple databases, an incompatible extension, and a retry. Run it with
+The Docker integration test covers seeded restores from PostgreSQL 15 and 16
+to 18, roles and grants, multiple databases, an incompatible extension, and a
+retry. Run it with
 `python3 -B resources/db/test_compose_postgres_upgrade.py`.
 
 ## Directory layout
