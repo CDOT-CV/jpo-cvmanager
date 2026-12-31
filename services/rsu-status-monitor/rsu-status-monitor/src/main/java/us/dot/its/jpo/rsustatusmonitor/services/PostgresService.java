@@ -46,6 +46,8 @@ public class PostgresService {
                 VALUES (:observedAt, :health, :expiration, :rsuId)
                 """)
                 .setParameter("observedAt", LocalDateTime.ofInstant(observedAt, ZoneOffset.UTC))
+                // The estimate rounds down to the UTC hour, so health may turn false before actual expiry.
+                // Treat that final partial hour conservatively because the certificate may expire before the next poll.
                 .setParameter("health", expiration.isAfter(observedAt))
                 .setParameter("expiration", LocalDateTime.ofInstant(expiration, ZoneOffset.UTC))
                 .setParameter("rsuId", rsuId)
