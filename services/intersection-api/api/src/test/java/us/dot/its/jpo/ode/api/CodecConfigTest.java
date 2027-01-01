@@ -3,40 +3,34 @@ package us.dot.its.jpo.ode.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import j2735ffm.ConvertException;
 import j2735ffm.MessageFrameCodec;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.xmlunit.builder.DiffBuilder;
+import org.xmlunit.diff.Diff;
 
 /** Decodes with the native library. The codec has no macOS library. */
 @DisabledOnOs(OS.MAC)
+@SpringJUnitConfig(classes = CodecConfig.class, initializers = ConfigDataApplicationContextInitializer.class)
+@TestPropertySource(properties = "spring.config.location=file:src/main/resources/application.yaml")
 class CodecConfigTest {
 
     private static final Path RESOURCES = Path.of("src/test/resources");
-    private static final XmlMapper XML = new XmlMapper();
 
-    // The codec allows one native library path per JVM, so all tests share one codec.
-    private static MessageFrameCodec codec;
-
-    @BeforeAll
-    static void createCodec() {
-        CodecConfig config = new CodecConfig();
-        ReflectionTestUtils.setField(config, "libraryDirectory", "target/libs");
-        ReflectionTestUtils.setField(config, "textBufferSize", 262144L);
-        ReflectionTestUtils.setField(config, "uperBufferSize", 8192L);
-        ReflectionTestUtils.setField(config, "errorBufferSize", 256L);
-        codec = config.messageFrameCodec();
-    }
+    @Autowired
+    private MessageFrameCodec codec;
 
     @ParameterizedTest
     @CsvSource({ "Bsm,0014", "Map,0012", "Psm,0020", "Spat,0013", "Srm,001d", "Ssm,001e", "Tim,001f" })
@@ -48,7 +42,8 @@ class CodecConfigTest {
         String frame = uper.substring(uper.indexOf(messageId));
         String xer = codec.uperToXer(HexFormat.of().parseHex(frame));
 
-        assertThat(XML.readTree(xer)).isEqualTo(XML.readTree(expected));
+        Diff diff = DiffBuilder.compare(expected).withTest(xer).ignoreWhitespace().checkForIdentical().build();
+        assertThat(diff.hasDifferences()).as(diff.toString()).isFalse();
     }
 
     @Test
