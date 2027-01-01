@@ -271,4 +271,4 @@ A passing run prints a line like `RSU counts accuracy topic=topic.OdeBsmJson act
 
 Maven downloads the codec and its native libraries from [Maven Central](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib). To update them, change `j2735-ffm.version` in [api/pom.xml](api/pom.xml).
 
-Before you run the API from an IDE, run `mvn process-resources` in the `api` directory to copy the native libraries to `target/classes/asn1`. Repeat this after a clean or a full rebuild.
+Before you run the API from an IDE, run `mvn compile` in this directory to copy the native libraries to `api/target/classes/asn1`. Repeat this after a clean or a full rebuild.

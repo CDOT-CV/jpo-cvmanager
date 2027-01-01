@@ -12,11 +12,14 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Decodes with the native library. */
+/** Decodes with the native library. The codec has no macOS library. */
+@DisabledOnOs(OS.MAC)
 class CodecConfigTest {
 
     private static final Path RESOURCES = Path.of("src/test/resources");
