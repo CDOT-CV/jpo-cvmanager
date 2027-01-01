@@ -40,9 +40,11 @@ RUN apt-get update \
 
 ENV EMAIL_RATE_LIMIT_PER_USER=12
 ENV EMAIL_RATE_LIMIT_PER_INSTANCE=120
+ENV J2735_LIBRARY_DIRECTORY=/home/libs
 
 COPY --from=builder /home/intersection-api/src/main/resources/application.yaml /home
 COPY --from=builder /home/intersection-api/target/intersection-api.jar /home
+COPY --from=builder /home/intersection-api/target/libs/*.so /home/libs/
 
 ENTRYPOINT ["java", \
     "-Djava.rmi.server.hostname=$DOCKER_HOST_IP", \

@@ -267,23 +267,20 @@ mvn test "-Dtest=PrometheusRsuCountsAccuracyIT"
 
 A passing run prints a line like `RSU counts accuracy topic=topic.OdeBsmJson actual=... baseline=... new=...` and exits 0. First run can take a couple of minutes while Testcontainers pulls the Prometheus image and imports OpenMetrics into TSDB.
 
-## Updating the Asn.1 FFM Decoder Binaries
+## Updating the J2735 FFM Codec
 
-1. View the FFM project tags on https://github.com/usdot-jpo-ode/j2735-ffm-java/tags and record the desired tag
-2. Update the asnapplication binaries in the intersection-api resources directories
+Maven downloads the codec and its native libraries from [Maven Central](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib). To update them, change `j2735-ffm.version` in [api/pom.xml](api/pom.xml).
 
-Example sh script:
+The Maven build copies the native libraries to `api/target/libs`, and the Docker build copies them to `/home/libs`. The API loads them from `J2735_LIBRARY_DIRECTORY`, which defaults to `target/libs`. The Docker image sets it to `/home/libs`.
 
-```sh
-export TAG=j2735-ffm-java-2.0.2
-wget -O libasnapplication.so https://github.com/usdot-jpo-ode/j2735-ffm-java/raw/$TAG/lib/libasnapplication.so
-wget -O asnapplication.dll https://github.com/usdot-jpo-ode/j2735-ffm-java/raw/$TAG/lib/asnapplication.dll
+In Kubernetes and other deployments:
 
-# Copy new files to main resources
-cp libasnapplication.so ./api/src/main/resources/asn1/libasnapplication.so
-cp asnapplication.dll ./api/src/main/resources/asn1/asnapplication.dll
+- Do not mount a volume over `/home` or `/home/libs`. It hides the libraries, and the API does not start.
+- If you supply your own `application.yaml`, include this setting:
 
-# Copy new files to test resources
-cp libasnapplication.so ./api/src/test/resources/asn1/libasnapplication.so
-cp asnapplication.dll ./api/src/test/resources/asn1/asnapplication.dll
-```
+  ```yaml
+  j2735.api:
+    library-directory: ${J2735_LIBRARY_DIRECTORY:target/libs}
+  ```
+
+Before you run the API from an IDE, run `mvn compile` in this directory. If the working directory is not `api`, set `J2735_LIBRARY_DIRECTORY` to the full path of `api/target/libs`. Run `mvn compile` again after `mvn clean`.

@@ -43,6 +43,7 @@
 
 		<jacoco.version>0.8.15</jacoco.version>
 		<jpoode.version>7.0.0-alpha1</jpoode.version>
+		<j2735-ffm.version>3.0.0</j2735-ffm.version>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 		<sonar.language>java</sonar.language>
@@ -408,9 +409,9 @@
             <scope>test</scope>
         </dependency>
 		<dependency>
-			<groupId>usdot.jpo.ode</groupId>
+			<groupId>com.neaeraconsulting</groupId>
 			<artifactId>j2735-2024-ffm-lib</artifactId>
-			<version>2.0.2</version>
+			<version>${j2735-ffm.version}</version>
 		</dependency>
 		<dependency>
             <groupId>net.javacrumbs.json-unit</groupId>
@@ -560,6 +561,60 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
+			</plugin>
+			<!-- Copy the native J2735 codec libraries to target/libs -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>copy-native-libraries</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/libs</outputDirectory>
+							<artifactItems>
+								<artifactItem>
+									<groupId>com.neaeraconsulting</groupId>
+									<artifactId>j2735-2024-ffm-lib</artifactId>
+									<version>${j2735-ffm.version}</version>
+									<classifier>linux-x86_64</classifier>
+									<type>so</type>
+									<destFileName>libasnapplication.so</destFileName>
+								</artifactItem>
+								<artifactItem>
+									<groupId>com.neaeraconsulting</groupId>
+									<artifactId>j2735-2024-ffm-lib</artifactId>
+									<version>${j2735-ffm.version}</version>
+									<classifier>linux-aarch64</classifier>
+									<type>so</type>
+									<destFileName>libasnapplication-arm64.so</destFileName>
+								</artifactItem>
+								<artifactItem>
+									<groupId>com.neaeraconsulting</groupId>
+									<artifactId>j2735-2024-ffm-lib</artifactId>
+									<version>${j2735-ffm.version}</version>
+									<classifier>windows-x86_64</classifier>
+									<type>dll</type>
+									<destFileName>asnapplication.dll</destFileName>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<archive>
+						<manifestEntries>
+							<Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+						</manifestEntries>
+					</archive>
+				</configuration>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
