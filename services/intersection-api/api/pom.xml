@@ -562,7 +562,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 			</plugin>
-			<!-- Package the native J2735 codec libraries as classpath resources -->
+			<!-- Copy the native J2735 codec libraries to target/libs -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-dependency-plugin</artifactId>
@@ -574,7 +574,7 @@
 							<goal>copy</goal>
 						</goals>
 						<configuration>
-							<outputDirectory>${project.build.outputDirectory}/asn1</outputDirectory>
+							<outputDirectory>${project.build.directory}/libs</outputDirectory>
 							<artifactItems>
 								<artifactItem>
 									<groupId>com.neaeraconsulting</groupId>

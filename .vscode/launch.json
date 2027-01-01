@@ -78,7 +78,8 @@
         "INTERSECTION_SMTP_AUTH": "true",
         "INTERSECTION_SMTP_STARTTLS": "false",
         "INTERSECTION_SMTP_CHECK_SERVER_IDENTITY": "false",
-        "PROMETHEUS_URL": "http://localhost:9090"
+        "PROMETHEUS_URL": "http://localhost:9090",
+        "J2735_LIBRARY_DIRECTORY": "${workspaceFolder}/services/intersection-api/api/target/libs"
       }
     }
   ],

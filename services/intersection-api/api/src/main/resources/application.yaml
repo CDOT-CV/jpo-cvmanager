@@ -186,6 +186,7 @@ email:
     api-key: ${POSTMARK_API_KEY:}
 
 j2735.api:
+  library-directory: ${J2735_LIBRARY_DIRECTORY:target/libs}
   text-buffer-size: ${J2735_ASN_TEXT_BUFFER_SIZE:262144}
   uper-buffer-size: ${J2735_UPER_BUFFER_SIZE:8192}
   error-buffer-size: ${J2735_ERROR_BUFFER_SIZE:256}

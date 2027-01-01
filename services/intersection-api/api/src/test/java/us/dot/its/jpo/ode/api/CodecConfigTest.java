@@ -29,8 +29,9 @@ class CodecConfigTest {
     private static MessageFrameCodec codec;
 
     @BeforeAll
-    static void createCodec() throws IOException {
+    static void createCodec() {
         CodecConfig config = new CodecConfig();
+        ReflectionTestUtils.setField(config, "libraryDirectory", "target/libs");
         ReflectionTestUtils.setField(config, "textBufferSize", 262144L);
         ReflectionTestUtils.setField(config, "uperBufferSize", 8192L);
         ReflectionTestUtils.setField(config, "errorBufferSize", 256L);
